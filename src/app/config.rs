@@ -71,6 +71,8 @@ pub enum Command {
     Summary(SummaryArgs),
     /// Print how one session went, and exit.
     Session(SessionArgs),
+    /// Print a README badge of the codename as Markdown, and exit.
+    Badge,
 }
 
 #[derive(Debug, Clone)]
@@ -181,6 +183,27 @@ mod tests {
 
         assert!(Args::try_parse_from(["agent-walker", "session"]).is_err());
         assert!(Args::try_parse_from(["agent-walker", "--json", "session", "abc"]).is_err());
+    }
+
+    #[test]
+    fn badge_is_a_subcommand_without_flags() {
+        let parsed = Args::try_parse_from(["agent-walker", "badge"]).unwrap();
+        assert!(matches!(parsed.command, Some(Command::Badge)));
+        assert!(!parsed.json);
+
+        let parsed = Args::try_parse_from(["agent-walker", "badge", "--no-cache"]).unwrap();
+        assert!(matches!(parsed.command, Some(Command::Badge)));
+        assert!(parsed.no_cache);
+
+        for argv in [
+            vec!["agent-walker", "badge", "--json"],
+            vec!["agent-walker", "badge", "Lion"],
+            vec!["agent-walker", "--json", "badge"],
+            vec!["agent-walker", "--share=out.png", "badge"],
+            vec!["agent-walker", "--render=80", "badge"],
+        ] {
+            assert!(Args::try_parse_from(&argv).is_err(), "{argv:?}");
+        }
     }
 
     #[test]

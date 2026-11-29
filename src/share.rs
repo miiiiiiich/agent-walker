@@ -1,6 +1,7 @@
 mod actions;
 mod badge_art;
 mod card;
+mod profile_badge;
 mod raster;
 mod svg;
 
@@ -11,6 +12,7 @@ mod tests;
 
 pub use actions::{copy_image, default_save_path, save};
 pub use card::ShareCard;
+pub(crate) use profile_badge::markdown as profile_badge_markdown;
 pub use raster::render_png;
 pub(crate) use svg::{ops_color, svg as card_svg};
 

@@ -49,6 +49,15 @@ pub fn run(args: &Args) -> Result<()> {
         return crate::summary_view::run(summary, &report, config.local_offset);
     }
 
+    if let Some(Command::Badge) = &args.command {
+        // The codename reads token volume and hours, never prices, so the
+        // badge skips the price refresh (a network fetch) the others wait for.
+        let (report, _) = load_report_inner(&config, ANALYSIS_WINDOW_DAYS, None)?;
+        let codename = crate::codename::for_summary(&report.combined);
+        let line = crate::share::profile_badge_markdown(&codename)?;
+        return crate::printed::print_text(&format!("{line}\n"));
+    }
+
     if let Some(Command::Session(session)) = &args.command {
         let (report, collections) = load_report_with_collections(&config, ANALYSIS_WINDOW_DAYS)?;
         return crate::session_view::run(
@@ -106,7 +115,7 @@ fn load_report_with_collections(
     // CONTEXT uses prices during aggregation, so collection overlaps refresh
     // but every summary waits for the same completed pricing refresh.
     let pricing_refresh = crate::cost::spawn_pricing_refresh();
-    load_report_inner(config, days, pricing_refresh)
+    load_report_inner(config, days, Some(pricing_refresh))
 }
 
 fn collect_all(config: &Config, mtime_floor: Option<SystemTime>) -> Result<Vec<Collection>> {
@@ -230,10 +239,15 @@ fn history_days(days: u16) -> u64 {
 fn load_report_inner(
     config: &Config,
     days: u16,
-    pricing_refresh: std::thread::JoinHandle<()>,
+    pricing_refresh: Option<std::thread::JoinHandle<()>>,
 ) -> Result<(AppSummary, Vec<Collection>)> {
+    let join_pricing = || {
+        if let Some(refresh) = pricing_refresh {
+            let _ = refresh.join();
+        }
+    };
     if config.demo {
-        let _ = pricing_refresh.join();
+        join_pricing();
         return Ok(crate::demo::demo_report_with_collections(config, days));
     }
 
@@ -248,7 +262,7 @@ fn load_report_inner(
     }
     let collections = collect_all(config, mtime_floor)?;
     // Join the pricing refresh so every summary below prices the same way.
-    let _ = pricing_refresh.join();
+    join_pricing();
 
     // The per-provider summaries and the combined one are independent, and
     // together they are the only work left once every collector is back.
