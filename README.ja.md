@@ -4,6 +4,7 @@
 [![downloads](https://img.shields.io/npm/dt/agent-walker)](https://tanstack.com/stats/npm?packageGroups=%5B%7B%22packages%22%3A%5B%7B%22name%22%3A%22agent-walker%22%7D%5D%7D%5D&range=30-days)
 [![CI](https://github.com/miiiiiiich/agent-walker/actions/workflows/ci.yml/badge.svg)](https://github.com/miiiiiiich/agent-walker/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#ライセンス)
+[![agent-walker](https://img.shields.io/badge/agent--walker-000000?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48cGF0aCBmaWxsPSIjYmE5NGZmIiBkPSJtOTMgNS01IDEtNCAzLTUgNS01IDEwLTkgNi03IDgtOSAxMy0xNSAxNy0yIDYgMCAxIDIgMS0xOCAxOS0zIDQtMSAzIDEyLTcgNTAtMzEgNS00IDUtNyA1LTExLTEgOC01IDgtMTAgMTAtNDYgMjktMTggMjMtMiAzIDQtMSA2LTUgMSAyIDQtMiA4LTggMTQtMTYgMTYtMTAgNSAwIDExIDEyLTEgMi01IDEtMSA0IDItMiA1IDAgMTMgMCA0IDEtMS0yLTEtMS03LTEtNC0yLTYtNy0xLTQgMi00IDktNSA2LTYgOC0xMiAzLTcgMS04IDEtMTYgMi01IDQtMiAxMi0yLTItMy0zLTItOS0zLTYtM3oiLz48L3N2Zz4%3D)](https://github.com/miiiiiiich/agent-walker)
 
 **English: [README.md](README.md)**
 
@@ -75,6 +76,7 @@ agent-walker が読むのは、エージェントがこのマシンに書いた�
 |---|---|
 | `summary` | コードネームと数字を出力して終了。`--json` を付けると JSON で出力（試験的） |
 | `session <id>` | そのセッションの動きを出力して終了。`--json` を付けると JSON で出力（試験的） |
+| `badge` | GitHub 用の静的バッジを生成して終了 |
 | `--share <path>` | share 画像を PNG に書き出して終了 |
 | `--json` | 集計と日時付きイベントを JSON に出力（試験的） |
 | `--days <N>`（`--json` のみ） | 集計日数（既定 30）。TUI は 30 日固定 |
