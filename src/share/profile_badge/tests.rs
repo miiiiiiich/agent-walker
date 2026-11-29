@@ -183,15 +183,15 @@ fn unknown_animal_is_an_error() {
 }
 
 #[test]
-fn base64_matches_rfc_4648_vectors() {
+fn base64_pads_each_tail_length() {
     for (input, encoded) in [
         ("", ""),
-        ("f", "Zg=="),
-        ("fo", "Zm8="),
-        ("foo", "Zm9v"),
-        ("foob", "Zm9vYg=="),
-        ("fooba", "Zm9vYmE="),
-        ("foobar", "Zm9vYmFy"),
+        ("a", "YQ=="),
+        ("ab", "YWI="),
+        ("abc", "YWJj"),
+        ("abcd", "YWJjZA=="),
+        ("abcde", "YWJjZGU="),
+        ("abcdef", "YWJjZGVm"),
         ("\u{ff}\u{fe}", "w7/Dvg=="),
     ] {
         assert_eq!(base64(input.as_bytes()), encoded, "{input:?}");
