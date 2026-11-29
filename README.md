@@ -4,6 +4,7 @@
 [![downloads](https://img.shields.io/npm/dt/agent-walker)](https://tanstack.com/stats/npm?packageGroups=%5B%7B%22packages%22%3A%5B%7B%22name%22%3A%22agent-walker%22%7D%5D%7D%5D&range=30-days)
 [![CI](https://github.com/miiiiiiich/agent-walker/actions/workflows/ci.yml/badge.svg)](https://github.com/miiiiiiich/agent-walker/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![agent-walker](https://img.shields.io/badge/agent--walker-000000?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4Ij48cGF0aCBmaWxsPSIjYmE5NGZmIiBkPSJtOTMgNS01IDEtNCAzLTUgNS01IDEwLTkgNi03IDgtOSAxMy0xNSAxNy0yIDYgMCAxIDIgMS0xOCAxOS0zIDQtMSAzIDEyLTcgNTAtMzEgNS00IDUtNyA1LTExLTEgOC01IDgtMTAgMTAtNDYgMjktMTggMjMtMiAzIDQtMSA2LTUgMSAyIDQtMiA4LTggMTQtMTYgMTYtMTAgNSAwIDExIDEyLTEgMi01IDEtMSA0IDItMiA1IDAgMTMgMCA0IDEtMS0yLTEtMS03LTEtNC0yLTYtNy0xLTQgMi00IDktNSA2LTYgOC0xMiAzLTcgMS04IDEtMTYgMi01IDQtMiAxMi0yLTItMy0zLTItOS0zLTYtM3oiLz48L3N2Zz4%3D)](https://github.com/miiiiiiich/agent-walker)
 
 **日本語: [README.ja.md](README.ja.md)**
 
@@ -75,6 +76,7 @@ agent-walker reads only the logs your agents write on this machine, and sends th
 |---|---|
 | `summary` | print the codename and numbers, and exit; add `--json` for JSON (experimental) |
 | `session <id>` | print how one session went, and exit; add `--json` for JSON (experimental) |
+| `badge` | generate a static badge for GitHub, and exit |
 | `--share <path>` | write the share image to a PNG and exit |
 | `--json` | export the summary and dated events as JSON (experimental) |
 | `--days <N>` (with `--json` only) | window in days (default 30); TUI stays at 30 |

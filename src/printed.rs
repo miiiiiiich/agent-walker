@@ -38,6 +38,10 @@ pub(crate) fn print(lines: &[Line<'_>], color: bool) -> Result<()> {
     print_bytes(&mut io::stdout().lock(), &render(lines, color)?)
 }
 
+pub(crate) fn print_text(text: &str) -> Result<()> {
+    print_bytes(&mut io::stdout().lock(), text.as_bytes())
+}
+
 fn render(lines: &[Line<'_>], color: bool) -> Result<Vec<u8>> {
     let mut bytes = vec![b'\n'];
     bytes.extend(text::lines(lines, color)?);

@@ -8,11 +8,7 @@ fn animals() -> Vec<&'static str> {
     crate::codename::all_animals().collect()
 }
 
-/// The watermark embeds bundled badge SVGs as raw XML, so they must stay
-/// path-only — no script/handler/external-ref vectors can sneak in via a
-/// regenerated asset.
-#[test]
-fn bundled_badges_are_path_only() {
+pub(super) fn assert_path_only(name: &str, svg: &str) {
     const FORBIDDEN: [&str; 13] = [
         "<script",
         "<foreignobject",
@@ -28,17 +24,22 @@ fn bundled_badges_are_path_only() {
         "onmouse",
         "onerror",
     ];
+    let lower = svg.to_ascii_lowercase();
+    assert!(lower.contains("<path"), "{name}: no <path>");
+    for token in FORBIDDEN {
+        assert!(!lower.contains(token), "{name}: forbidden token {token:?}");
+    }
+}
+
+/// The watermark embeds bundled badge SVGs as raw XML, so they must stay
+/// path-only — no script/handler/external-ref vectors can sneak in via a
+/// regenerated asset.
+#[test]
+fn bundled_badges_are_path_only() {
     for animal in animals() {
         let art =
             badge_art::badge_inner(animal).unwrap_or_else(|| panic!("missing badge: {animal}"));
-        let lower = art.to_ascii_lowercase();
-        assert!(lower.contains("<path"), "{animal}: no <path>");
-        for token in FORBIDDEN {
-            assert!(
-                !lower.contains(token),
-                "{animal}: forbidden token {token:?}"
-            );
-        }
+        assert_path_only(animal, art);
     }
     assert!(badge_art::badge_inner("Nope").is_none());
 }
