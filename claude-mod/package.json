@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.325",
-    "@biomejs/biome": "2.6.7",
+    "@biomejs/biome": "2.6.8",
     "typescript": "7.0.2"
   },
   "trustedDependencies": [
