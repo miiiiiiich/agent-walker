@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration as StdDuration, Instant, SystemTime};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context as _, Result, anyhow};
 use rayon::prelude::*;
 use time::UtcOffset;
 
@@ -25,9 +25,16 @@ use crate::ui;
 
 mod config;
 
-pub use config::{ANALYSIS_WINDOW_DAYS, Args, Command, Config};
+#[expect(
+    clippy::pub_use,
+    clippy::useless_attribute,
+    reason = "lib.rs hands Args to the binaries, so it is public here too. useless_attribute: clippy does not list pub_use among the lints a use item may carry."
+)]
+pub use config::Args;
+pub(crate) use config::{ANALYSIS_WINDOW_DAYS, Config};
 use config::{
-    default_agy_dir, default_claude_dir, default_codex_dir, default_opencode_dir, demo_enabled,
+    Command, default_agy_dir, default_claude_dir, default_codex_dir, default_opencode_dir,
+    demo_enabled,
 };
 
 pub fn run(args: &Args) -> Result<()> {
@@ -60,7 +67,7 @@ pub fn run(args: &Args) -> Result<()> {
         return summary_view::run(summary, &report, config.local_offset);
     }
 
-    if let Some(Command::Badge) = &args.command {
+    if matches!(&args.command, Some(Command::Badge)) {
         // The codename reads token volume and hours, never prices, so the
         // badge skips the price refresh (a network fetch) the others wait for.
         let (report, _) = load_report_inner(&config, ANALYSIS_WINDOW_DAYS, None)?;

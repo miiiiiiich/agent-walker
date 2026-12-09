@@ -13,7 +13,7 @@ mod litellm;
 mod remote;
 mod validate;
 
-pub use remote::spawn_pricing_refresh;
+pub(crate) use remote::spawn_pricing_refresh;
 
 static LOADED: OnceLock<RwLock<Option<Snapshot>>> = OnceLock::new();
 

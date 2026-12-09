@@ -102,15 +102,15 @@ mod tests {
     #[test]
     fn resolve_root_propagates_fallback_error() {
         let result: Result<PathBuf> = resolve_root(None, || Err(anyhow!("home not found")));
-        assert!(result.is_err());
+        result.expect_err("the fallback's error should propagate");
     }
 
     #[cfg(unix)]
     #[test]
     fn resolve_root_preserves_non_utf8_env_path() {
-        use std::os::unix::ffi::OsStringExt;
+        use std::os::unix::ffi::OsStringExt as _;
         let bytes = vec![b'/', b't', b'm', b'p', b'/', 0xff, 0xfe, b'/', b'x'];
-        let raw = OsString::from_vec(bytes.clone());
+        let raw = OsString::from_vec(bytes);
         let result = resolve_root(Some(raw.clone()), || {
             panic!("fallback must not be called for a non-UTF-8 path")
         });

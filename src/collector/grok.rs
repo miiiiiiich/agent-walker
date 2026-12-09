@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, DirEntry};
-use std::io::{BufReader, ErrorKind, Read};
+use std::io::{BufReader, ErrorKind, Read as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -163,7 +163,7 @@ fn sort_forks_ancestor_first(fork_copies: &mut [PathBuf], dir_meta: &HashMap<Pat
         })
         .collect();
     let depth_of = |path: &PathBuf| -> usize {
-        let mut depth = 0usize;
+        let mut depth = 0_usize;
         let mut current = dir_meta
             .get(path)
             .and_then(|meta| meta.parent_session_id.clone());

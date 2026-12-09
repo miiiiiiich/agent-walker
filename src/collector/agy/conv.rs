@@ -545,7 +545,7 @@ pub(super) mod tests {
     fn rows_with_and_without_a_display_name_share_one_label() {
         let mut with_name = served_only_gen_blob("gemini-3.8-flash-tiered", "r1", None);
         let chat = message_field(&with_name, 1).expect("generation").to_vec();
-        let mut named = chat.clone();
+        let mut named = chat;
         named.extend(lenf(21, b"Gemini 3.8 Flash (Low)"));
         with_name = lenf(1, &named);
         let without_name = served_only_gen_blob("gemini-3.8-flash-tiered", "r2", None);
@@ -812,7 +812,7 @@ pub(super) mod tests {
             );
         }
 
-        for stores in [[cli.clone(), app.clone()], [app.clone(), cli.clone()]] {
+        for stores in [[cli.clone(), app.clone()], [app, cli]] {
             let mut stats = ScanStats::default();
             let events = collect_usage(&stores, Some(floor), UtcOffset::UTC, &mut stats).events;
             let times: Vec<_> = events

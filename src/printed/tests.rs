@@ -53,7 +53,7 @@ fn a_reader_that_closed_early_is_not_an_error() {
             Ok(())
         }
     }
-    assert!(print_bytes(&mut Failing(ErrorKind::BrokenPipe), b"x").is_ok());
+    print_bytes(&mut Failing(ErrorKind::BrokenPipe), b"x").expect("a closed pipe is not an error");
     assert!(print_bytes(&mut Failing(ErrorKind::PermissionDenied), b"x").is_err());
 }
 

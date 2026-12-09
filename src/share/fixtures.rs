@@ -58,7 +58,7 @@ pub(crate) fn sample_summary() -> Summary {
             ProjectStat {
                 path: "orchestra".to_owned(),
                 name: "orchestra".to_owned(),
-                usage: usage.clone(),
+                usage,
             },
         ],
         sessions: 42,

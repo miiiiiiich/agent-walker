@@ -123,7 +123,7 @@ fn context_annotation(context: &ContextSummary, summary: &Summary, width: u16) -
         format!("{window} · {cached} · {effective} effective input"),
         format!("{window} · {cached} · {effective} effective"),
         format!("{window} · {cached}"),
-        window.clone(),
+        window,
     ]
     .into_iter()
     .find(|text| text.chars().count() <= budget)

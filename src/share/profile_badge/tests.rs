@@ -174,12 +174,12 @@ fn unranked_still_gets_a_badge() {
     summary.recent_window_active_days = 0;
     let codename = for_summary(&summary);
     assert_eq!(codename.rank, Rank::Unranked);
-    assert!(markdown(&codename).is_ok());
+    markdown(&codename).expect("an unranked codename should still get a badge");
 }
 
 #[test]
 fn unknown_animal_is_an_error() {
-    assert!(markdown(&codename("Eclipse", "Nope")).is_err());
+    markdown(&codename("Eclipse", "Nope")).expect_err("an unknown animal should be refused");
 }
 
 #[test]

@@ -300,7 +300,7 @@ mod tests {
             ("f", r#""exec""#, None, "f"),
             ("g", r#"{"custom":"host-app"}"#, None, "g"),
         ];
-        for (offset, (id, source, _, _)) in (0u64..).zip(&cases) {
+        for (offset, (id, source, _, _)) in (0_u64..).zip(&cases) {
             write_lines(
                 &temp.path().join(format!("rollout-{id}.jsonl")),
                 &[
@@ -321,7 +321,7 @@ mod tests {
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
 
         assert_eq!(collection.usage_events.len(), cases.len());
-        for (offset, (id, _, agent, session)) in (0u64..).zip(&cases) {
+        for (offset, (id, _, agent, session)) in (0_u64..).zip(&cases) {
             let event = collection
                 .usage_events
                 .iter()

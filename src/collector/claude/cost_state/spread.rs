@@ -258,7 +258,7 @@ fn spread_run(
             event.usage.add_assign(&usage);
             if Some(at) > event.timestamp {
                 event.timestamp = Some(at);
-                event.project = latest.project.clone().or(event.project.take());
+                event.project = latest.project.clone().or_else(|| event.project.take());
             }
         }
     }

@@ -20,7 +20,7 @@ use crate::model::{Collection, PaceEvent, Provider, ScanStats, SourceKind};
 use crate::paths;
 use crate::timestamp::parse_rfc3339;
 
-pub use cost_state::CostStateLog;
+pub(in crate::collector) use cost_state::CostStateLog;
 use line::{is_interrupt_marker, parse_line};
 use turns::{TurnState, is_human_turn};
 

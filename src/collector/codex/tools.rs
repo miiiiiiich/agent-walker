@@ -331,7 +331,7 @@ mod tests {
         for (call, inner) in [
             ("c1", r#"{"command":["bash","-lc","grep -rn foo src"]}"#),
             ("c2", r#"{"command":["cargo","build"]}"#),
-            ("c3", r"not json"),
+            ("c3", "not json"),
             ("c4", r#"{"command":["/usr/bin/cat","README.md"]}"#),
             ("c5", r#"{"command":["bash","-c","grep x"]}"#),
             ("c6", r#"{"command":["sudo","cargo","build"]}"#),

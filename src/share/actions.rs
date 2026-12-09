@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 
 use super::card::ShareCard;
 use super::raster::{render_pixmap, render_png};
@@ -36,7 +36,8 @@ pub fn copy_image(card: &ShareCard) -> Result<()> {
         .context("set clipboard image")
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::fs;
     use std::os::unix::fs::symlink;

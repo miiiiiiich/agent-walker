@@ -247,7 +247,7 @@ fn card_renders_with_charts_and_numbers() {
     assert!(svg_text.contains(">Turns<"));
     assert!(!svg_text.contains("TASK TIME"));
     assert!(!svg_text.contains("orchestra"));
-    assert!(render_png(&card).is_ok());
+    render_png(&card).expect("the card should render");
 }
 
 /// Width the layout assumes for `text` at `size` — the same 0.6em monospace
@@ -418,7 +418,7 @@ fn header_carries_per_day_rates() {
     let untimed = ShareCard::from_summary(&summary);
     assert_eq!(untimed.working, None);
     assert_eq!(untimed.tokens_per_min, None);
-    assert!(render_png(&untimed).is_ok());
+    render_png(&untimed).expect("the card without active time should render");
 }
 
 #[test]

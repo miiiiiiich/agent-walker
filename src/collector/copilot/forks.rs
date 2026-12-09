@@ -185,7 +185,7 @@ pub(in crate::collector::copilot) mod tests {
     }
 
     fn lines(lines: &[String]) -> String {
-        lines.join("\n") + "\n"
+        format!("{}\n", lines.join("\n"))
     }
 
     fn marker(message: &str) -> Option<(Option<String>, Option<String>)> {

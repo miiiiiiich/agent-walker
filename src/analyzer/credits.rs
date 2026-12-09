@@ -31,7 +31,7 @@ pub(super) fn credits_history(
     }
 
     let mut days = Vec::new();
-    let mut total_nano = 0u64;
+    let mut total_nano = 0_u64;
     let mut peak: Option<(Date, f64)> = None;
     let mut date = window_start;
     while date <= period_end {

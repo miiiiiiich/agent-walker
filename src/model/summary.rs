@@ -205,7 +205,9 @@ impl ActiveTimeSummary {
         let gaps = &self.pace_gaps_ms;
         let at = |percentile: usize| {
             let rank = gaps.len().saturating_mul(percentile).div_ceil(100);
-            gaps.get(rank.saturating_sub(1)).or(gaps.last()).copied()
+            gaps.get(rank.saturating_sub(1))
+                .or_else(|| gaps.last())
+                .copied()
         };
         Some((at(50)?, at(90)?))
     }
@@ -235,7 +237,7 @@ impl ActiveTimeSummary {
     /// working time. Providers with tokens but no turn durations
     /// (Antigravity) stay out — their tokens would inflate the rate without
     /// adding a minute to divide by.
-    pub fn merged<'a>(parts: impl IntoIterator<Item = &'a ActiveTimeSummary>) -> Option<Self> {
+    pub fn merged<'a>(parts: impl IntoIterator<Item = &'a Self>) -> Option<Self> {
         let mut out: Option<Self> = None;
         for part in parts.into_iter().filter(|part| part.turns > 0) {
             let acc = out.get_or_insert_with(|| Self {
@@ -396,7 +398,7 @@ impl Orchestration {
         let levels = self.time_by_level;
         // Seconds come from untrusted logs; stay on the saturating discipline
         // the rest of the aggregation uses, even though wall-clock can't realistically overflow.
-        let total = levels.iter().copied().fold(0u64, u64::saturating_add);
+        let total = levels.iter().copied().fold(0_u64, u64::saturating_add);
         (total > 0).then(|| {
             let four_plus = levels[3]
                 .saturating_add(levels[4])
@@ -477,12 +479,10 @@ impl ContextSummary {
 
     /// Element-wise sum — the Total tab adds provider summaries because the
     /// expiry threshold is per provider and the bands are shared.
-    pub fn merged<'a>(
-        parts: impl IntoIterator<Item = &'a ContextSummary>,
-    ) -> Option<ContextSummary> {
-        let mut out: Option<ContextSummary> = None;
+    pub fn merged<'a>(parts: impl IntoIterator<Item = &'a Self>) -> Option<Self> {
+        let mut out: Option<Self> = None;
         for part in parts {
-            let acc = out.get_or_insert_with(|| ContextSummary {
+            let acc = out.get_or_insert_with(|| Self {
                 bands: part
                     .bands
                     .iter()
@@ -491,7 +491,7 @@ impl ContextSummary {
                         ..ContextBand::default()
                     })
                     .collect(),
-                ..ContextSummary::default()
+                ..Self::default()
             });
             acc.calls += part.calls;
             acc.context_tokens = acc.context_tokens.saturating_add(part.context_tokens);

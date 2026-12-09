@@ -324,7 +324,7 @@ impl FromObject for MaybeEntry {
                 continue;
             }
             let (tier, field) = service_tier(&key);
-            let Some(slot) = slot(field) else {
+            let Some(target) = slot(field) else {
                 map.next_value::<IgnoredAny>()?;
                 continue;
             };
@@ -333,7 +333,7 @@ impl FromObject for MaybeEntry {
                 Scalar::ChatMode | Scalar::Other => None,
             };
             let keys = entry.keys_mut(tier);
-            match slot {
+            match target {
                 Slot::Base(slot) => {
                     if let Some(listed) = keys.rates.get_mut(slot) {
                         *listed = rate;
@@ -346,7 +346,7 @@ impl FromObject for MaybeEntry {
                 } => keys.set_tier(slot, label, above_prompt_tokens, rate),
             }
         }
-        Ok(MaybeEntry(Some(entry)))
+        Ok(Self(Some(entry)))
     }
 }
 
@@ -418,7 +418,7 @@ mod tests {
                 .collect();
             format!("{{{}}}", body.join(","))
         };
-        assert!(read(&table(MAX_TABLE_ENTRIES)).is_ok());
+        read(&table(MAX_TABLE_ENTRIES)).expect("a table at the entry bound should be read");
         let refused = read(&table(MAX_TABLE_ENTRIES + 1))
             .err()
             .expect("over the bound");

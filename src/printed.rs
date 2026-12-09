@@ -1,9 +1,9 @@
 //! What the commands that print and exit write to the terminal.
 
 use std::env;
-use std::io::{self, ErrorKind, IsTerminal, Write};
+use std::io::{self, ErrorKind, IsTerminal as _, Write};
 
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 use crossterm::terminal;
 use ratatui::text::Line;
 
