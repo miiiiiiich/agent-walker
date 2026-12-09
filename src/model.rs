@@ -97,8 +97,8 @@ impl TokenUsage {
 mod events;
 mod summary;
 
-pub use events::*;
-pub use summary::*;
+pub(crate) use events::*;
+pub(crate) use summary::*;
 
 #[cfg(test)]
 mod tests {

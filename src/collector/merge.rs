@@ -146,10 +146,9 @@ pub fn merge_into(collection: &mut Collection, per_file: Vec<(PathBuf, Option<Fi
                 &mut seen_usage,
                 keyed.key,
                 keyed.event,
-                |existing, incoming| {
+                |existing, mut incoming| {
                     let timestamp = older_timestamp(existing.timestamp, incoming.timestamp);
                     if incoming.usage.token_volume() > existing.usage.token_volume() {
-                        let mut incoming = incoming;
                         fill_usage_metadata(&mut incoming, existing);
                         *existing = incoming;
                     } else {

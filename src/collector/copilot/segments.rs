@@ -147,8 +147,8 @@ mod tests {
             tool("t-2", "2026-07-27T12:30:00.000Z"),
             shutdown("e-2", "2026-07-27T13:00:00.000Z", 1_500, 150),
         ];
-        write_session(temp.path(), "s1", &(head.join("\n") + "\n"));
-        write_segment(temp.path(), "s1", 1, &(archived.join("\n") + "\n"));
+        write_session(temp.path(), "s1", &format!("{}\n", head.join("\n")));
+        write_segment(temp.path(), "s1", 1, &format!("{}\n", archived.join("\n")));
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
 

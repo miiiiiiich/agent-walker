@@ -1,6 +1,6 @@
 use std::io::{self, ErrorKind, Write};
 
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 use serde::Serialize;
 use time::{Date, OffsetDateTime, UtcOffset};
 

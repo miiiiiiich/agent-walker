@@ -72,9 +72,10 @@ pub(super) fn collect_usage_record(
     };
     let key = match string_path(value, &["payload", "response_id"]) {
         Some(response_id) => Some(format!("codex-usage:v3:{response_id}")),
-        None => context.key_session_id.and_then(|sid| {
-            positional_key("codex-record", sid, context.timestamp, context.line_index)
-        }),
+        None => context
+            .key_session_id
+            .zip(context.timestamp)
+            .map(|(sid, ts)| positional_key("codex-record", sid, ts, context.line_index)),
     };
     events.usage_events.push(KeyedUsageEvent {
         key,
@@ -121,7 +122,9 @@ pub(super) fn collect_usage_event(
     // keys deduplicate whole-file copies only.
     let key = match (session_id, token_count_fingerprint(value)) {
         (Some(sid), Some(pair)) => Some(format!("codex-usage:v2:{sid}:{pair}")),
-        (Some(sid), None) => positional_key("codex", sid, context.timestamp, context.line_index),
+        (Some(sid), None) => context
+            .timestamp
+            .map(|ts| positional_key("codex", sid, ts, context.line_index)),
         _ => None,
     };
     events.usage_events.push(KeyedUsageEvent {
@@ -166,7 +169,7 @@ fn collect_rate_limit_sample(
             window = u64_field(primary, "window_minutes"),
             resets = u64_field(primary, "resets_at"),
         )),
-        (Some(sid), _, _) => positional_key("codex-limit", sid, Some(timestamp), line_index),
+        (Some(sid), _, _) => Some(positional_key("codex-limit", sid, timestamp, line_index)),
         _ => None,
     };
     events.rate_limit_samples.push(KeyedRateLimitSample {
@@ -237,15 +240,13 @@ fn usage_fingerprint(value: &Value) -> String {
 pub(super) fn positional_key(
     prefix: &str,
     session_id: &str,
-    timestamp: Option<OffsetDateTime>,
+    timestamp: OffsetDateTime,
     line_index: usize,
-) -> Option<String> {
-    timestamp.map(|ts| {
-        format!(
-            "{prefix}:{session_id}:{ts}:{line_index}",
-            ts = ts.unix_timestamp_nanos(),
-        )
-    })
+) -> String {
+    format!(
+        "{prefix}:{session_id}:{ts}:{line_index}",
+        ts = timestamp.unix_timestamp_nanos(),
+    )
 }
 
 fn parse_token_usage(value: &Value) -> Option<TokenUsage> {

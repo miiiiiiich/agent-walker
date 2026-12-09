@@ -33,27 +33,27 @@ pub enum Rank {
 impl Rank {
     pub fn letters(self) -> Option<&'static str> {
         match self {
-            Rank::SS => Some("SS"),
-            Rank::S => Some("S"),
-            Rank::A => Some("A"),
-            Rank::B => Some("B"),
-            Rank::C => Some("C"),
-            Rank::D => Some("D"),
-            Rank::E => Some("E"),
-            Rank::Unranked => None,
+            Self::SS => Some("SS"),
+            Self::S => Some("S"),
+            Self::A => Some("A"),
+            Self::B => Some("B"),
+            Self::C => Some("C"),
+            Self::D => Some("D"),
+            Self::E => Some("E"),
+            Self::Unranked => None,
         }
     }
 
     pub fn color_rgb(self) -> Option<(u8, u8, u8)> {
         match self {
-            Rank::SS => Some((0xa6, 0x78, 0xf0)), // 濃紫 (大徳)
-            Rank::S => Some((0xc9, 0xb3, 0xee)),  // 薄紫 (小徳)
-            Rank::A => Some((0x6b, 0x9b, 0xd8)),  // 青 (仁)
-            Rank::B => Some((0xd9, 0x70, 0x70)),  // 赤 (礼)
-            Rank::C => Some((0xdf, 0xc1, 0x69)),  // 黄 (信)
-            Rank::D => Some((0xd8, 0xd6, 0xcf)),  // 白 (義)
-            Rank::E => Some((0x4d, 0x52, 0x5a)),  // 黒/墨 (智)
-            Rank::Unranked => None,
+            Self::SS => Some((0xa6, 0x78, 0xf0)), // 濃紫 (大徳)
+            Self::S => Some((0xc9, 0xb3, 0xee)),  // 薄紫 (小徳)
+            Self::A => Some((0x6b, 0x9b, 0xd8)),  // 青 (仁)
+            Self::B => Some((0xd9, 0x70, 0x70)),  // 赤 (礼)
+            Self::C => Some((0xdf, 0xc1, 0x69)),  // 黄 (信)
+            Self::D => Some((0xd8, 0xd6, 0xcf)),  // 白 (義)
+            Self::E => Some((0x4d, 0x52, 0x5a)),  // 黒/墨 (智)
+            Self::Unranked => None,
         }
     }
 
@@ -62,8 +62,8 @@ impl Rank {
     /// badge and the TUI nameplate draw it with this lifted shade.
     pub fn display_rgb(self) -> Option<(u8, u8, u8)> {
         match self {
-            Rank::E => Some((0x7a, 0x80, 0x88)),
-            Rank::SS | Rank::S | Rank::A | Rank::B | Rank::C | Rank::D | Rank::Unranked => {
+            Self::E => Some((0x7a, 0x80, 0x88)),
+            Self::SS | Self::S | Self::A | Self::B | Self::C | Self::D | Self::Unranked => {
                 self.color_rgb()
             }
         }
@@ -181,9 +181,9 @@ fn step_index(tokens_per_day: f64, band_min: f64, band_max: f64, steps: usize) -
 }
 
 fn ops(hourly: &[u64; 24]) -> &'static str {
-    let mut aurora = 0u64; // 05–10
-    let mut sol = 0u64; // 11–17
-    let mut luna = 0u64; // 18–04
+    let mut aurora = 0_u64; // 05–10
+    let mut sol = 0_u64; // 11–17
+    let mut luna = 0_u64; // 18–04
     for (hour, value) in hourly.iter().enumerate() {
         if (5..11).contains(&hour) {
             aurora = aurora.saturating_add(*value);
@@ -285,10 +285,10 @@ mod tests {
     #[test]
     fn every_animal_is_reachable() {
         let mut reached: Vec<&str> = vec![codename_at(1_000_000).animal];
-        let mut tokens_per_day = 3_000_000_f64;
-        while tokens_per_day < 20_000_000_000.0 {
+        let sweep = iter::successors(Some(3_000_000_f64), |tokens| Some(tokens * 1.02))
+            .take_while(|&tokens| tokens < 20_000_000_000.0);
+        for tokens_per_day in sweep {
             reached.push(codename_at(tokens_per_day as u64).animal);
-            tokens_per_day *= 1.02;
         }
         let mut expected: Vec<&str> = all_animals().collect();
         reached.sort_unstable();
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn night_heavy_hours_pick_luna() {
-        let mut hourly = [0u64; 24];
+        let mut hourly = [0_u64; 24];
         hourly[23] = 800;
         hourly[0] = 400;
         hourly[1] = 300;
@@ -320,7 +320,7 @@ mod tests {
 
     #[test]
     fn balanced_day_and_night_is_eclipse() {
-        let mut hourly = [0u64; 24];
+        let mut hourly = [0_u64; 24];
         hourly[13] = 500; // Sol
         hourly[20] = 480; // Luna
         assert_eq!(ops(&hourly), "Eclipse");

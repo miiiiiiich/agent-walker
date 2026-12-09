@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fs;
+use std::iter;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -724,9 +725,10 @@ fn tied_parents_are_chosen_the_same_way_every_time() {
         ],
     );
 
-    let runs: Vec<u64> = (0..32)
-        .map(|_| reads_of(&collect(temp.path(), None, false, UtcOffset::UTC), "fk"))
-        .collect();
+    let runs: Vec<u64> =
+        iter::repeat_with(|| reads_of(&collect(temp.path(), None, false, UtcOffset::UTC), "fk"))
+            .take(32)
+            .collect();
 
     assert_eq!(runs, vec![20; 32]);
 }

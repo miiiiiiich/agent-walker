@@ -357,7 +357,7 @@ mod tests {
         assert_eq!(parses.load(Ordering::SeqCst), 1);
         #[cfg(unix)]
         {
-            use std::os::unix::fs::PermissionsExt;
+            use std::os::unix::fs::PermissionsExt as _;
             assert_eq!(
                 fs::metadata(&cache).unwrap().permissions().mode() & 0o777,
                 0o600
@@ -491,7 +491,7 @@ mod tests {
         reason = "Reads back a file the test wrote into a temp dir, not an agent log."
     )]
     fn store_ignores_a_symlink_planted_at_the_old_temp_name() {
-        use std::os::unix::fs::{PermissionsExt, symlink};
+        use std::os::unix::fs::{PermissionsExt as _, symlink};
         use std::process;
 
         let dir = tempfile::tempdir().unwrap();
@@ -519,7 +519,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn created_cache_dir_is_owner_only() {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::PermissionsExt as _;
 
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("agent-walker").join("claude.bin");

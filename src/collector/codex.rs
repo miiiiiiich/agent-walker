@@ -27,7 +27,7 @@ mod usage;
 
 use billing::applied_tier;
 use fork::{Origin, in_fork_burst, is_copied_fork, starts_own_history};
-pub use migrated::HeldWindow;
+pub(in crate::collector) use migrated::HeldWindow;
 use migrated::{HeldRows, settle};
 use rollout::{is_rollout_file, open_rollout, plain_rollout_path, supersedes};
 use tools::{ToolState, collect_tool_event};
@@ -118,7 +118,7 @@ fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
     let mut tool_state = ToolState::default();
     let mut current_model = None;
     let mut current_project = None;
-    let mut session_meta_count = 0usize;
+    let mut session_meta_count = 0_usize;
     let mut fork_instant: Option<OffsetDateTime> = None;
     let mut own_history_start: Option<u64> = None;
     let mut own_thread_id: Option<String> = None;

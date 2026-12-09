@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 use resvg::tiny_skia;
 
 use super::card::ShareCard;

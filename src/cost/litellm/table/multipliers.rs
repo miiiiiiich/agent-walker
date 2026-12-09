@@ -20,7 +20,7 @@ impl<'de> Deserialize<'de> for Multipliers {
 
 impl FromObject for Multipliers {
     fn read<'de, A: MapAccess<'de>>(mut map: A) -> Result<Self, A::Error> {
-        let mut multipliers = Multipliers::default();
+        let mut multipliers = Self::default();
         while let Some(key) = map.next_key::<String>()? {
             let slot = match key.as_str() {
                 "fast" => &mut multipliers.fast,

@@ -1,7 +1,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension as _, params};
 use serde_json::Value;
 use time::{OffsetDateTime, UtcOffset};
 

@@ -125,13 +125,14 @@ mod tests {
     fn days_requires_json() {
         let error = Args::try_parse_from(["agent-walker", "--days", "60"]).unwrap_err();
         assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
-        assert!(Args::try_parse_from(["agent-walker"]).is_ok());
+        Args::try_parse_from(["agent-walker"]).expect("no flags should parse");
         let defaults = Args::try_parse_from(["agent-walker", "--json"]).unwrap();
         assert_eq!(defaults.days, ANALYSIS_WINDOW_DAYS);
         let custom = Args::try_parse_from(["agent-walker", "--json", "--days", "60"]).unwrap();
         assert_eq!(custom.days, 60);
         for invalid in ["0", "65536"] {
-            assert!(Args::try_parse_from(["agent-walker", "--json", "--days", invalid]).is_err());
+            Args::try_parse_from(["agent-walker", "--json", "--days", invalid])
+                .expect_err("--days out of range should be rejected");
         }
     }
 
@@ -177,8 +178,10 @@ mod tests {
         assert_eq!(session.id, "abc");
         assert!(session.json);
 
-        assert!(Args::try_parse_from(["agent-walker", "session"]).is_err());
-        assert!(Args::try_parse_from(["agent-walker", "--json", "session", "abc"]).is_err());
+        Args::try_parse_from(["agent-walker", "session"])
+            .expect_err("session without an id should be rejected");
+        Args::try_parse_from(["agent-walker", "--json", "session", "abc"])
+            .expect_err("the top-level --json should not take a subcommand");
     }
 
     #[test]
@@ -222,19 +225,22 @@ mod tests {
         assert!(args.no_cache);
         assert!(args.verbose);
         // Clap's conflict covers global flags too, so they go after the subcommand.
-        assert!(Args::try_parse_from(["agent-walker", "--no-cache", "summary"]).is_err());
+        Args::try_parse_from(["agent-walker", "--no-cache", "summary"])
+            .expect_err("a global flag before the subcommand should be rejected");
     }
 
     #[test]
     fn json_is_public_and_exclusive() {
-        use clap::CommandFactory;
+        use clap::CommandFactory as _;
 
         let help = Args::command().render_long_help().to_string();
         assert!(help.contains("--json"));
         assert!(help.contains("--days <N>"));
-        assert!(Args::try_parse_from(["agent-walker", "--snapshot"]).is_err());
+        Args::try_parse_from(["agent-walker", "--snapshot"])
+            .expect_err("--snapshot should be rejected");
         for flag in ["--render", "--share=out.png"] {
-            assert!(Args::try_parse_from(["agent-walker", "--json", flag]).is_err());
+            Args::try_parse_from(["agent-walker", "--json", flag])
+                .expect_err("--json should not combine with --render or --share");
         }
     }
 }

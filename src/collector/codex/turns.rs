@@ -27,7 +27,9 @@ pub(super) fn collect_effort_event(
     };
     let key = match (session_id, string_path(value, &["payload", "turn_id"])) {
         (Some(sid), Some(turn_id)) => Some(format!("codex-effort:v2:{sid}:{turn_id}")),
-        (Some(sid), None) => positional_key("codex-effort", sid, timestamp, line_index),
+        (Some(sid), None) => {
+            timestamp.map(|ts| positional_key("codex-effort", sid, ts, line_index))
+        }
         _ => None,
     };
     events.effort_events.push(KeyedEffortEvent {
@@ -75,7 +77,9 @@ pub(super) fn collect_permission_event(
     };
     let key = match (session_id, string_path(value, &["payload", "turn_id"])) {
         (Some(sid), Some(turn_id)) => Some(format!("codex-permission:v2:{sid}:{turn_id}")),
-        (Some(sid), None) => positional_key("codex-permission", sid, timestamp, line_index),
+        (Some(sid), None) => {
+            timestamp.map(|ts| positional_key("codex-permission", sid, ts, line_index))
+        }
         _ => None,
     };
     events.permission_events.push(KeyedPermissionEvent {

@@ -10,10 +10,10 @@ pub(crate) mod fixtures;
 #[cfg(test)]
 mod tests;
 
-pub use actions::{copy_image, default_save_path, save};
-pub use card::ShareCard;
+pub(crate) use actions::{copy_image, default_save_path, save};
+pub(crate) use card::ShareCard;
 pub(crate) use profile_badge::markdown as profile_badge_markdown;
-pub use raster::render_png;
+pub(crate) use raster::render_png;
 pub(crate) use svg::{ops_color, svg as card_svg};
 
 pub(crate) const REPO_URL: &str = "github.com/miiiiiiich/agent-walker";

@@ -4,7 +4,7 @@
 //! tolerance come from a sweep over every animal: coarser drops thin legs and
 //! antennae at badge size, finer only lengthens the URL.
 
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 
 use crate::share::badge_art;
 

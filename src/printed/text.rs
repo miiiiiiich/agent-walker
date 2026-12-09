@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
-use std::io::{self, Write};
+use std::io::{self, Write as _};
 
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 use crossterm::queue;
 use crossterm::style::{Attribute, Color as TermColor, Print, SetAttribute, SetForegroundColor};
 use ratatui::style::{Color, Modifier, Style};

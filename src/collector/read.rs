@@ -1,7 +1,7 @@
 //! Bounded reading of agent log files, shared by every line-based collector.
 
 use std::fs::{self, File};
-use std::io::{self, BufRead, Read};
+use std::io::{self, BufRead, Read as _};
 use std::path::Path;
 
 use super::FileEvents;
@@ -43,7 +43,7 @@ fn open_checked(path: &Path) -> io::Result<File> {
 /// file never block.
 #[cfg(unix)]
 fn open_nonblocking(path: &Path) -> io::Result<File> {
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::OpenOptionsExt as _;
 
     fs::OpenOptions::new()
         .read(true)
@@ -253,7 +253,7 @@ pub(in crate::collector) mod tests {
         let device = temp.path().join("device.jsonl");
         symlink("/dev/zero", &device).expect("symlink should be created");
         let directory = temp.path().join("dir.jsonl");
-        fs::create_dir(&directory).expect("dir should be created");
+        fs::create_dir_all(&directory).expect("dir should be created");
 
         let opened = finishes_quickly(move || {
             [fifo, device, directory].map(|path| open_regular(&path).is_ok())

@@ -107,7 +107,7 @@ fn open_with_return_cap(path: &Path, deadline: Instant, max_returned: u64) -> Op
 
 #[cfg(unix)]
 fn sole_regular_file(meta: &Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::fs::MetadataExt as _;
 
     meta.is_file() && meta.nlink() == 1
 }
@@ -151,7 +151,7 @@ impl Store {
     /// before the caller copies them out; an error once the store's budget is
     /// spent, after which the caller stops reading (`spent`).
     pub(in crate::collector) fn charge(&self, row: &Row, columns: usize) -> rusqlite::Result<()> {
-        let mut bytes = 0u64;
+        let mut bytes = 0_u64;
         for index in 0..columns {
             if let ValueRef::Text(value) | ValueRef::Blob(value) = row.get_ref(index)? {
                 bytes = bytes.saturating_add(value.len() as u64);
@@ -309,13 +309,14 @@ mod tests {
             .pragma_query_value(None, "trusted_schema", |row| row.get(0))
             .expect("pragma reads");
         assert!(!trusted);
-        assert!(store.execute("INSERT INTO real VALUES (1)", []).is_err());
-        assert!(
-            store
-                .query_row("SELECT length(zeroblob(100000000))", [], |row| row
-                    .get::<_, i64>(0))
-                .is_err()
-        );
+        store
+            .execute("INSERT INTO real VALUES (1)", [])
+            .expect_err("the connection should be read-only");
+        store
+            .query_row("SELECT length(zeroblob(100000000))", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .expect_err("a huge value should be refused");
     }
 
     #[cfg(unix)]
@@ -353,7 +354,7 @@ mod tests {
         fs::write(&victim, "keep me").expect("victim should be written");
 
         let store_dir = temp.path().join("linked-shm");
-        fs::create_dir(&store_dir).expect("dir should be created");
+        fs::create_dir_all(&store_dir).expect("dir should be created");
         let wal_store = store_dir.join("store.db");
         write_store(
             &wal_store,

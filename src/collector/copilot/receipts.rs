@@ -218,7 +218,7 @@ pub(super) mod tests {
     }
 
     fn write(temp: &TempDir, session: &str, lines: &[String]) {
-        write_session(temp.path(), session, &(lines.join("\n") + "\n"));
+        write_session(temp.path(), session, &format!("{}\n", lines.join("\n")));
     }
 
     #[test]

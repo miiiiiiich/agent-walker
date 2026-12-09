@@ -1,5 +1,5 @@
 //! Keep network egress here so changes to what leaves the machine can be audited by file.
-use std::io::Read;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
@@ -425,7 +425,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_snapshot_is_stored_owner_only() {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::PermissionsExt as _;
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("cache").join("agent-walker");
         let file = cache.join("pricing.json");
@@ -452,7 +452,7 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("agent-walker");
-        fs::create_dir(&cache).unwrap();
+        fs::create_dir_all(&cache).unwrap();
         let victim = dir.path().join("victim");
         fs::write(&victim, "original").unwrap();
         let file = cache.join("pricing.json");

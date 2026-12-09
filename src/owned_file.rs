@@ -7,8 +7,8 @@
 use std::collections::hash_map::RandomState;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
-use std::hash::BuildHasher;
-use std::io::{self, Read, Write};
+use std::hash::BuildHasher as _;
+use std::io::{self, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process;
 
@@ -41,7 +41,7 @@ pub fn write_replacing(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
 /// a chmod by path would follow a symlink and change whatever it points at.
 #[cfg(unix)]
 pub fn create_private_dir(dir: &Path) -> io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
+    use std::os::unix::fs::DirBuilderExt as _;
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -84,7 +84,7 @@ pub fn read_regular(path: &Path, max_len: u64) -> io::Result<Vec<u8>> {
 /// component and `O_NONBLOCK` makes opening a FIFO return at once.
 #[cfg(unix)]
 fn open_no_follow(path: &Path) -> io::Result<File> {
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::OpenOptionsExt as _;
     File::options()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -154,7 +154,7 @@ fn temp_name(name: &OsStr) -> OsString {
 
 #[cfg(unix)]
 fn open_new(path: &Path, mode: u32) -> io::Result<File> {
-    use std::os::unix::fs::OpenOptionsExt;
+    use std::os::unix::fs::OpenOptionsExt as _;
     File::options()
         .write(true)
         .create_new(true)
@@ -167,9 +167,10 @@ fn open_new(path: &Path, _mode: u32) -> io::Result<File> {
     File::options().write(true).create_new(true).open(path)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
     use std::process::Command;
     use std::sync::mpsc;
     use std::thread;
@@ -264,7 +265,7 @@ mod tests {
     fn failed_rename_removes_the_temp() {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("claude.bin");
-        fs::create_dir(&target).unwrap();
+        fs::create_dir_all(&target).unwrap();
         fs::write(target.join("inside"), b"x").unwrap();
 
         assert!(write_replacing(&target, b"new", PRIVATE_MODE).is_err());
@@ -284,7 +285,7 @@ mod tests {
         let link = dir.path().join("link");
         symlink(&regular, &link).unwrap();
 
-        assert!(open_no_follow(&regular).is_ok());
+        open_no_follow(&regular).expect("a regular file should open");
         assert_eq!(
             open_no_follow(&link).unwrap_err().kind(),
             io::ErrorKind::InvalidInput

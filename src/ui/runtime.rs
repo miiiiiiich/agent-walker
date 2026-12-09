@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::io;
 use std::panic;
 
-use anyhow::{Context, Result};
+use anyhow::{Context as _, Result};
 use crossterm::cursor::{Hide, Show};
 use crossterm::event::{self, Event, KeyEventKind};
 use crossterm::execute;

@@ -63,7 +63,7 @@ pub(super) fn orchestration(
     let mut active: i32 = 0;
     let mut peak: i32 = 0;
     let mut active_secs: i64 = 0;
-    let mut level_secs = [0i64; 6];
+    let mut level_secs = [0_i64; 6];
     let mut prev: Option<OffsetDateTime> = None;
     for (time, delta) in events {
         if let Some(previous) = prev {

@@ -125,7 +125,7 @@ fn percentile_ms(sorted_values: &[u64], percentile: usize) -> Option<u64> {
     let rank = sorted_values.len().saturating_mul(percentile).div_ceil(100);
     sorted_values
         .get(rank.saturating_sub(1))
-        .or(sorted_values.last())
+        .or_else(|| sorted_values.last())
         .copied()
 }
 

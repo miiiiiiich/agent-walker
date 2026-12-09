@@ -20,8 +20,8 @@ struct ProtoReader<'a> {
 
 impl<'a> ProtoReader<'a> {
     fn read_varint(&mut self) -> Option<u64> {
-        let mut result = 0u64;
-        let mut shift = 0u32;
+        let mut result = 0_u64;
+        let mut shift = 0_u32;
         loop {
             let byte = *self.buf.get(self.pos)?;
             self.pos += 1;

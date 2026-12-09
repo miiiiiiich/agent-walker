@@ -4,7 +4,7 @@
 
 use std::mem;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context as _, Result, bail, ensure};
 
 pub(in crate::share::profile_badge) type Point = [f64; 2];
 

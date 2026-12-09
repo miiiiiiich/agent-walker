@@ -47,7 +47,7 @@ fn within_structure_budget(text: &[u8]) -> bool {
     if text.len() <= MAX_STRUCTURE {
         return true;
     }
-    let mut count = 0usize;
+    let mut count = 0_usize;
     let mut in_string = false;
     let mut escaped = false;
     for &byte in text {
