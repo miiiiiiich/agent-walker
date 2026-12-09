@@ -96,6 +96,10 @@ pub(super) fn drop_covered_copies(per_file: &mut [(PathBuf, Option<FileEvents>)]
     if standing.is_empty() {
         return;
     }
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "Each journal's exits are filtered on its own against the pooled set"
+    )]
     for models in truncated.first_exits.values_mut() {
         models.retain(|_, exit| standing.contains(&exit.key));
     }

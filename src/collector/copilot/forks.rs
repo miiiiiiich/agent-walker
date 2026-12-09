@@ -32,9 +32,8 @@ impl Forks {
                 }
             }
         }
-        for (fork, at) in named {
-            own.entry(fork).or_insert(at);
-        }
+        named.retain(|fork, _| !own.contains_key(fork));
+        own.extend(named);
         Self(own)
     }
 

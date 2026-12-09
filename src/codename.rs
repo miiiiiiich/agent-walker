@@ -59,7 +59,9 @@ impl Rank {
     pub fn display_rgb(self) -> Option<(u8, u8, u8)> {
         match self {
             Rank::E => Some((0x7a, 0x80, 0x88)),
-            _ => self.color_rgb(),
+            Rank::SS | Rank::S | Rank::A | Rank::B | Rank::C | Rank::D | Rank::Unranked => {
+                self.color_rgb()
+            }
         }
     }
 }

@@ -460,7 +460,7 @@ impl SessionState {
         };
         let mark = truncation::own_mark(value, line.session_id);
         for (model, entry) in metrics {
-            let Some(usage) = entry.get("usage").filter(|_| ident(model).is_some()) else {
+            let Some(usage_object) = entry.get("usage").filter(|_| ident(model).is_some()) else {
                 continue;
             };
             // A syntactically valid but incomplete usage object would read as
@@ -468,17 +468,23 @@ impl SessionState {
             // baseline (1000 → missing → 1100 would count 1000 + 1100). Require
             // the two core counters to be present before trusting the snapshot;
             // a genuine zero (cache-write-only) still carries the fields.
-            if usage.get("inputTokens").and_then(Value::as_u64).is_none()
-                || usage.get("outputTokens").and_then(Value::as_u64).is_none()
+            if usage_object
+                .get("inputTokens")
+                .and_then(Value::as_u64)
+                .is_none()
+                || usage_object
+                    .get("outputTokens")
+                    .and_then(Value::as_u64)
+                    .is_none()
             {
                 continue;
             }
             let current = RawCounters {
-                input: u64_field(usage, "inputTokens"),
-                output: u64_field(usage, "outputTokens"),
-                cache_read: u64_field(usage, "cacheReadTokens"),
-                cache_write: u64_field(usage, "cacheWriteTokens"),
-                reasoning: u64_field(usage, "reasoningTokens"),
+                input: u64_field(usage_object, "inputTokens"),
+                output: u64_field(usage_object, "outputTokens"),
+                cache_read: u64_field(usage_object, "cacheReadTokens"),
+                cache_write: u64_field(usage_object, "cacheWriteTokens"),
+                reasoning: u64_field(usage_object, "reasoningTokens"),
             };
             let previous = self.cumulative.get(model).copied().unwrap_or_default();
             // A counter going backwards means the CLI restarted its accounting
@@ -511,11 +517,11 @@ impl SessionState {
                 if self.truncated {
                     let counted = key.clone().filter(|_| counts);
                     self.first_exits.entry(model.clone()).or_insert_with(|| {
-                        counted.map(|key| truncation::FirstExit {
+                        counted.map(|counted_key| truncation::FirstExit {
                             at,
                             counters: current,
                             mark,
-                            key,
+                            key: counted_key,
                         })
                     });
                 }

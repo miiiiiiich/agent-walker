@@ -290,7 +290,7 @@ fn string_path(value: &Value, path: &[&str]) -> Option<String> {
     }
     cursor
         .as_str()
-        .filter(|value| !value.is_empty())
+        .filter(|text| !text.is_empty())
         .and_then(ident)
         .map(ToOwned::to_owned)
 }

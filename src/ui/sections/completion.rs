@@ -124,13 +124,13 @@ mod tests {
         assert!(title.contains("12 interrupted"), "{title:?}");
 
         let narrow = duration_lines(&summary, 44);
-        let title = rendered(&narrow[0]);
-        assert!(title.chars().count() <= 44, "{title:?}");
-        assert!(!title.contains("interrupted"), "{title:?}");
+        let narrow_title = rendered(&narrow[0]);
+        assert!(narrow_title.chars().count() <= 44, "{narrow_title:?}");
+        assert!(!narrow_title.contains("interrupted"), "{narrow_title:?}");
 
         let zero = duration_lines(&summary_with_interrupts(0), 100);
-        let title = rendered(&zero[0]);
-        assert!(!title.contains("esc") && !title.contains("interrupted"));
+        let zero_title = rendered(&zero[0]);
+        assert!(!zero_title.contains("esc") && !zero_title.contains("interrupted"));
     }
 
     #[test]
@@ -146,9 +146,9 @@ mod tests {
         assert!(!title.contains("turns"), "{title:?}");
 
         let narrow = duration_lines(&summary, 20);
-        let title = rendered(&narrow[0]);
-        assert!(title.chars().count() <= 20, "{title:?}");
-        assert!(!title.contains("interrupted"), "{title:?}");
+        let narrow_title = rendered(&narrow[0]);
+        assert!(narrow_title.chars().count() <= 20, "{narrow_title:?}");
+        assert!(!narrow_title.contains("interrupted"), "{narrow_title:?}");
 
         let mut silent = summary_with_interrupts(0);
         silent.completion_duration = None;

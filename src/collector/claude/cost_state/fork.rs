@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::model::{SourceKind, TokenUsage};
 
@@ -27,13 +27,13 @@ struct Discount<'a> {
 /// Sessions that only share a `startTime`, with no call in common, are left
 /// as they are.
 pub(super) fn discount_forks<'a>(
-    logs: &mut HashMap<&'a str, Vec<CostStateRow>>,
+    logs: &mut BTreeMap<&'a str, Vec<CostStateRow>>,
     transcripts: &mut HashMap<&'a str, Vec<Call<'a>>>,
     restarts: &HashMap<&'a str, Vec<bool>>,
 ) {
-    let mut by_start: HashMap<i64, Vec<&'a str>> = HashMap::new();
+    let mut by_start: BTreeMap<i64, Vec<&'a str>> = BTreeMap::new();
     for (&session, rows) in logs.iter() {
-        let starts: HashSet<i64> = rows.iter().filter_map(|row| row.start_time).collect();
+        let starts: BTreeSet<i64> = rows.iter().filter_map(|row| row.start_time).collect();
         for start in starts {
             by_start.entry(start).or_default().push(session);
         }

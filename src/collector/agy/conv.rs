@@ -273,13 +273,13 @@ fn parse_gen(
     let Some(chat_model) = message_field(blob, 1) else {
         return ParseGen::Empty;
     };
-    let Some(usage) = message_field(chat_model, 4) else {
+    let Some(usage_message) = message_field(chat_model, 4) else {
         return ParseGen::Empty;
     };
 
     // Clamp untrusted u64 varints into i64 (a corrupt blob could exceed i64::MAX)
     // and combine with saturating arithmetic so totals never wrap negative.
-    let v = |field: u64| varint_field(usage, field).unwrap_or(0);
+    let v = |field: u64| varint_field(usage_message, field).unwrap_or(0);
     let to_u64 = |x: u64| x.min(i64::MAX as u64);
     let input = to_u64(v(2));
     let cache_write = to_u64(v(4));
@@ -287,7 +287,7 @@ fn parse_gen(
     let thinking = to_u64(v(9));
     let output_text = to_u64(v(10));
 
-    match varint_field(usage, 3) {
+    match varint_field(usage_message, 3) {
         Some(total) if to_u64(total) == output_text.saturating_add(thinking) => {}
         Some(_) => return ParseGen::Drift,
         None => return ParseGen::Empty,
@@ -297,7 +297,7 @@ fn parse_gen(
         return ParseGen::Empty;
     }
 
-    let response_id = string_field(usage, 11).filter(|id| !id.trim().is_empty());
+    let response_id = string_field(usage_message, 11).filter(|id| !id.trim().is_empty());
     let key = response_id.map_or_else(|| format!("{}#{idx}", conversation.id), ToOwned::to_owned);
 
     let (source, timestamp_ms) = message_field(chat_model, 9)
@@ -520,8 +520,8 @@ pub(super) mod tests {
         let mut only_write = varint(3, 0);
         only_write.extend(varint(4, 7000));
         only_write.extend(lenf(11, b"r2"));
-        let e = event_of(parse(&lenf(1, &lenf(4, &only_write))));
-        assert_eq!(e.usage.cache_creation_input_tokens, 7000);
+        let only_write_event = event_of(parse(&lenf(1, &lenf(4, &only_write))));
+        assert_eq!(only_write_event.usage.cache_creation_input_tokens, 7000);
     }
 
     #[test]

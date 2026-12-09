@@ -56,8 +56,8 @@ pub(in crate::collector::agy) fn parse_log_file(
         {
             events
                 .session_touches
-                .extend(pending_inputs.drain(..).map(|timestamp| SessionTouch {
-                    timestamp,
+                .extend(pending_inputs.drain(..).map(|input_at| SessionTouch {
+                    timestamp: input_at,
                     session_id: id.clone(),
                 }));
             conversation_id = Some(id);

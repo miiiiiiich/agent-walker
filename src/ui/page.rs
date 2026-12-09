@@ -306,13 +306,13 @@ mod tests {
 
         let copilot = v09_summary(Provider::Copilot);
         let credits = charts::credits_chart_lines(&copilot, 110, 6);
-        let days = copilot
+        let credit_days = copilot
             .credits
             .as_ref()
             .expect("fixture has credits")
             .days
             .len();
-        assert_eq!(credits[1].width(), charts::Y_AXIS_WIDTH + days);
+        assert_eq!(credits[1].width(), charts::Y_AXIS_WIDTH + credit_days);
         assert!(text(&credits[1]).starts_with("  4.20│"));
 
         let row = utils::stat_bar_line("grok", crate::ui::theme::GREEN, 5, 10, "1.2B", "48%");
@@ -448,10 +448,10 @@ mod tests {
 
         let mut total = v09_summary(Provider::Combined);
         total.modes = ModesSummary::default();
-        let text = rendered(&total, 120);
-        let at = |title: &str| text.find(title).expect(title);
-        assert!(!text.contains("▍ MODES"));
-        assert!(at("▍ CONTEXT") < at("▍ COST"));
-        assert!(at("▍ COST") < at("▍ SIGNAL"));
+        let total_text = rendered(&total, 120);
+        let total_at = |title: &str| total_text.find(title).expect(title);
+        assert!(!total_text.contains("▍ MODES"));
+        assert!(total_at("▍ CONTEXT") < total_at("▍ COST"));
+        assert!(total_at("▍ COST") < total_at("▍ SIGNAL"));
     }
 }

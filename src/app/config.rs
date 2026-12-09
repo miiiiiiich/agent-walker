@@ -157,12 +157,12 @@ mod tests {
         };
         assert!(!summary.json);
 
-        let parsed = Args::try_parse_from(["agent-walker", "summary", "--json"]).unwrap();
-        let Some(Command::Summary(summary)) = parsed.command else {
+        let with_json = Args::try_parse_from(["agent-walker", "summary", "--json"]).unwrap();
+        let Some(Command::Summary(json_summary)) = with_json.command else {
             panic!("summary --json did not parse as a subcommand");
         };
-        assert!(summary.json);
-        assert!(!parsed.json);
+        assert!(json_summary.json);
+        assert!(!with_json.json);
 
         assert!(
             Args::try_parse_from(["agent-walker"])
@@ -191,9 +191,9 @@ mod tests {
         assert!(matches!(parsed.command, Some(Command::Badge)));
         assert!(!parsed.json);
 
-        let parsed = Args::try_parse_from(["agent-walker", "badge", "--no-cache"]).unwrap();
-        assert!(matches!(parsed.command, Some(Command::Badge)));
-        assert!(parsed.no_cache);
+        let uncached = Args::try_parse_from(["agent-walker", "badge", "--no-cache"]).unwrap();
+        assert!(matches!(uncached.command, Some(Command::Badge)));
+        assert!(uncached.no_cache);
 
         for argv in [
             vec!["agent-walker", "badge", "--json"],

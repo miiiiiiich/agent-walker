@@ -211,7 +211,7 @@ fn command_tokens(command: &Value) -> Option<Vec<&str>> {
             .take(MAX_COMMAND_TOKENS)
             .collect(),
         Value::String(text) => text.split_whitespace().take(MAX_COMMAND_TOKENS).collect(),
-        _ => return None,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => return None,
     };
     (!tokens.is_empty()).then_some(tokens)
 }
@@ -519,7 +519,7 @@ mod tests {
             "{}grep x",
             "A=1 ".repeat(super::MAX_COMMAND_TOKENS)
         ));
-        let tokens = super::command_tokens(&buried).expect("tokens");
-        assert_eq!(super::effective_command(&tokens), None);
+        let buried_tokens = super::command_tokens(&buried).expect("tokens");
+        assert_eq!(super::effective_command(&buried_tokens), None);
     }
 }

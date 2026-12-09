@@ -68,7 +68,7 @@ pub fn format_usd(value: f64) -> String {
     }
 }
 
-pub fn format_duration_secs(seconds: i64) -> String {
+pub fn format_duration_secs(seconds: u64) -> String {
     let days = seconds / 86_400;
     let hours = seconds % 86_400 / 3_600;
     let minutes = seconds % 3_600 / 60;
@@ -90,8 +90,7 @@ pub fn format_hours(duration_ms: u64) -> String {
 }
 
 pub fn format_duration_ms(duration_ms: u64) -> String {
-    let seconds = duration_ms / 1_000;
-    format_duration_secs(i64::try_from(seconds).unwrap_or(i64::MAX))
+    format_duration_secs(duration_ms / 1_000)
 }
 
 pub fn format_date(date: Date) -> String {

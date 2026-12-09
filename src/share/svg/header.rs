@@ -63,10 +63,10 @@ pub(in crate::share::svg) fn draw_header(s: &mut String, card: &ShareCard) {
             xml_escape(number)
         );
         if let Some(sub) = sub {
-            let size = fit_font(sub, f64::from(HERO_PITCH - HERO_GUTTER), 14.0);
+            let sub_size = fit_font(sub, f64::from(HERO_PITCH - HERO_GUTTER), 14.0);
             _ = write!(
                 s,
-                r#"<text x="{x}" y="120" text-anchor="end" font-size="{size:.1}" fill="{C_MUTED}">{}</text>"#,
+                r#"<text x="{x}" y="120" text-anchor="end" font-size="{sub_size:.1}" fill="{C_MUTED}">{}</text>"#,
                 xml_escape(sub)
             );
         }

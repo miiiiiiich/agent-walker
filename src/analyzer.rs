@@ -523,8 +523,8 @@ mod tests {
             event(datetime!(2026-06-25 10:00 UTC), 1_000_000_000), // 7d and wider
             event(datetime!(2026-05-21 10:00 UTC), 9_000_000_000), // only the 90d span
         ];
-        let collection = |events: Vec<UsageEvent>| Collection {
-            usage_events: events,
+        let collection = |usage_events: Vec<UsageEvent>| Collection {
+            usage_events,
             ..Collection::new(Provider::Claude, "/tmp".into())
         };
 
@@ -623,16 +623,18 @@ mod tests {
             usage_events: vec![haiku_call(119_000), snapshot.clone()],
             ..Collection::new(Provider::Copilot, "/tmp".into())
         };
-        let summary = summarize(&copilot, now, 7, UtcOffset::UTC);
-        assert!((summary.models[0].estimated.priced_usd - (long + base)).abs() < 1e-12);
+        let copilot_summary = summarize(&copilot, now, 7, UtcOffset::UTC);
+        assert!((copilot_summary.models[0].estimated.priced_usd - (long + base)).abs() < 1e-12);
 
         let combined = Collection {
             usage_events: vec![haiku_call(119_000), snapshot],
             ..Collection::new(Provider::Combined, "/tmp".into())
         };
-        let summary = summarize(&combined, now, 7, UtcOffset::UTC);
-        assert!((summary.models[0].estimated.priced_usd - (long + base)).abs() < 1e-12);
-        assert!((summary.model_daily[0].estimated.priced_usd - (long + base)).abs() < 1e-12);
+        let combined_summary = summarize(&combined, now, 7, UtcOffset::UTC);
+        assert!((combined_summary.models[0].estimated.priced_usd - (long + base)).abs() < 1e-12);
+        assert!(
+            (combined_summary.model_daily[0].estimated.priced_usd - (long + base)).abs() < 1e-12
+        );
     }
 }
 

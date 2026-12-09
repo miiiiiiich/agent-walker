@@ -111,7 +111,7 @@ fn subagent_name(subagent: &Value, payload: &Value) -> String {
                 .and_then(ident)
                 .map(ToOwned::to_owned),
         },
-        _ => None,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Array(_) => None,
     };
     name.filter(|name| !name.is_empty())
         .unwrap_or_else(|| "subagent".to_owned())
@@ -338,7 +338,7 @@ mod tests {
             let tool = collection
                 .tool_events
                 .iter()
-                .find(|event| event.session_id.as_deref() == Some(*session))
+                .find(|tool_event| tool_event.session_id.as_deref() == Some(*session))
                 .expect("each rollout reports its tool");
             assert_eq!(tool.source_kind, expected, "rollout {id}");
         }

@@ -57,13 +57,15 @@ pub(in crate::collector::claude) fn uncounted_calls(
 /// Every session's rows from one file. A session whose rows are in more than
 /// one file keeps the file that wrote last: the totals are cumulative, and
 /// adding two files' would count their shared part twice.
-fn log_per_session(per_file: &[(PathBuf, Option<FileEvents>)]) -> HashMap<&str, Vec<CostStateRow>> {
-    let mut logs: HashMap<&str, Vec<&CostStateRow>> = HashMap::new();
+fn log_per_session(
+    per_file: &[(PathBuf, Option<FileEvents>)],
+) -> BTreeMap<&str, Vec<CostStateRow>> {
+    let mut logs: BTreeMap<&str, Vec<&CostStateRow>> = BTreeMap::new();
     for (_, events) in per_file {
         let Some(events) = events else {
             continue;
         };
-        let mut by_session: HashMap<&str, Vec<&CostStateRow>> = HashMap::new();
+        let mut by_session: BTreeMap<&str, Vec<&CostStateRow>> = BTreeMap::new();
         for row in &events.claude_cost_state.rows {
             by_session
                 .entry(row.session_id.as_str())
@@ -71,8 +73,9 @@ fn log_per_session(per_file: &[(PathBuf, Option<FileEvents>)]) -> HashMap<&str, 
                 .push(row);
         }
         for (session, rows) in by_session {
-            let rank = |rows: &[&CostStateRow]| {
-                rows.last()
+            let rank = |candidate: &[&CostStateRow]| {
+                candidate
+                    .last()
                     .map(|row| (row.before, row.volume()))
                     .unwrap_or_default()
             };
@@ -182,12 +185,12 @@ fn spread_session(
                 .enumerate()
                 .position(|(index, run)| (index == last && !run.stale) || run.covers(at)),
         };
-        if let Some(calls) = run.and_then(|run| per_run.get_mut(run)) {
-            calls.push(call);
+        if let Some(run_calls) = run.and_then(|run| per_run.get_mut(run)) {
+            run_calls.push(call);
         }
     }
-    for (row, calls) in runs.iter().zip(per_run) {
-        spread_run(session, row, &calls, local_offset, buckets);
+    for (row, run_calls) in runs.iter().zip(per_run) {
+        spread_run(session, row, &run_calls, local_offset, buckets);
     }
 }
 

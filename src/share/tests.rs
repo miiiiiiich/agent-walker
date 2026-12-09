@@ -110,15 +110,15 @@ fn cached_share_rides_context_group_and_caption() {
 
     let mut summary = sample_summary();
     summary.context = None;
-    let card = ShareCard::from_summary(&summary);
-    assert_eq!(card.cached, None);
-    assert!(!svg(&card).contains("95%"));
-    assert!(!card.caption().contains("cached"));
+    let uncached = ShareCard::from_summary(&summary);
+    assert_eq!(uncached.cached, None);
+    assert!(!svg(&uncached).contains("95%"));
+    assert!(!uncached.caption().contains("cached"));
 
-    let mut summary = sample_summary();
-    summary.period_days = 7;
+    let mut week = sample_summary();
+    week.period_days = 7;
     assert_eq!(
-        ShareCard::from_summary(&summary).cached.as_deref(),
+        ShareCard::from_summary(&week).cached.as_deref(),
         Some("95%")
     );
 }
@@ -168,9 +168,9 @@ fn caption_and_header_fit_their_budgets() {
             .all(|(_, size)| (*size - 32.0).abs() < f64::EPSILON)
     );
 
-    let card = ShareCard::from_summary(&sample_summary());
-    assert!(card.caption().contains("95% cached"));
-    assert!(super::card::x_weight(&card.caption()) <= 280);
+    let sample_card = ShareCard::from_summary(&sample_summary());
+    assert!(sample_card.caption().contains("95% cached"));
+    assert!(super::card::x_weight(&sample_card.caption()) <= 280);
 }
 
 #[test]
@@ -412,10 +412,10 @@ fn header_carries_per_day_rates() {
 
     let mut summary = sample_summary();
     summary.active_time = None;
-    let card = ShareCard::from_summary(&summary);
-    assert_eq!(card.working, None);
-    assert_eq!(card.tokens_per_min, None);
-    assert!(render_png(&card).is_ok());
+    let untimed = ShareCard::from_summary(&summary);
+    assert_eq!(untimed.working, None);
+    assert_eq!(untimed.tokens_per_min, None);
+    assert!(render_png(&untimed).is_ok());
 }
 
 #[test]
@@ -484,18 +484,18 @@ fn panels_caption_active_days_model_count_and_period() {
     let mut twin = summary.models[0].clone();
     twin.name = format!("{}-20260101", twin.name);
     summary.models.push(twin);
-    let card = ShareCard::from_summary(&summary);
-    assert_eq!(card.model_count, 1);
-    assert_eq!(card.models.len(), 1);
+    let twinned = ShareCard::from_summary(&summary);
+    assert_eq!(twinned.model_count, 1);
+    assert_eq!(twinned.models.len(), 1);
 
     // The halves add up: two 60s outrank a single 100 once merged.
-    let mut summary = sample_summary();
+    let mut halves = sample_summary();
     let volume = |tokens: u64| crate::model::TokenUsage {
         input_tokens: tokens,
         ..crate::model::TokenUsage::default()
     };
-    let base = summary.models[0].clone();
-    summary.models.clear();
+    let base = halves.models[0].clone();
+    halves.models.clear();
     for (name, tokens) in [
         ("gpt-5.5", 100),
         ("claude-opus-4-8", 60),
@@ -504,12 +504,12 @@ fn panels_caption_active_days_model_count_and_period() {
         let mut model = base.clone();
         name.clone_into(&mut model.name);
         model.usage = volume(tokens);
-        summary.models.push(model);
+        halves.models.push(model);
     }
-    summary.total_usage = volume(220);
-    let card = ShareCard::from_summary(&summary);
-    assert_eq!(card.model_count, 2);
-    let rows: Vec<(&str, &str, String)> = card
+    halves.total_usage = volume(220);
+    let merged = ShareCard::from_summary(&halves);
+    assert_eq!(merged.model_count, 2);
+    let rows: Vec<(&str, &str, String)> = merged
         .models
         .iter()
         .map(|(name, share, ratio, _)| (name.as_str(), share.as_str(), format!("{ratio:.2}")))

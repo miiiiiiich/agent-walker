@@ -213,13 +213,13 @@ fn a_relative_ring_starts_from_the_previous_ring_start() {
         vec![[110, 110], [111, 110], [111, 111]],
     ];
     assert_eq!(path_data::write(&rings), "m100 100 1 0 0 1zm10 10 1 0 0 1z");
-    let rings = vec![
+    let three_rings = vec![
         vec![[1, 2], [3, 4], [5, 6]],
         vec![[100, 100], [101, 100], [101, 101]],
         vec![[90, 95], [91, 95], [91, 94]],
     ];
     assert_eq!(
-        path_data::write(&rings),
+        path_data::write(&three_rings),
         "M1 2 3 4 5 6Zm99 98 1 0 0 1zm-10-5 1 0 0-1z"
     );
 }
