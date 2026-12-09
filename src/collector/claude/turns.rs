@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 
 use crate::collector::{FileEvents, KeyedDurationEvent};
 use crate::model::DurationEvent;
+use crate::timestamp::elapsed;
 
 use super::{session_id_field, string_field};
 
@@ -179,7 +180,7 @@ impl TurnState {
         if until <= from {
             return self.human_wait_ms;
         }
-        let wait = u64::try_from((until - from).whole_milliseconds()).unwrap_or(0);
+        let wait = u64::try_from(elapsed(from, until).whole_milliseconds()).unwrap_or(0);
         self.human_wait_ms.saturating_add(wait)
     }
 
@@ -211,7 +212,7 @@ impl TurnState {
         if !self.responded {
             return;
         }
-        let duration_ms = u64::try_from((end - start).whole_milliseconds()).unwrap_or(0);
+        let duration_ms = u64::try_from(elapsed(start, end).whole_milliseconds()).unwrap_or(0);
         if duration_ms == 0 {
             return;
         }

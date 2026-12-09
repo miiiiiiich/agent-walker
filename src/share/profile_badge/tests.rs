@@ -15,6 +15,9 @@ const OPS: [&str; 4] = ["Aurora", "Sol", "Luna", "Eclipse"];
 /// shields.io draws the logo at 14px; compare at three times that.
 const PX: u16 = 42;
 const OVERSAMPLE: u16 = 4;
+const SIDE: usize = PX as usize;
+const FACTOR: usize = OVERSAMPLE as usize;
+const BIG: usize = SIDE * FACTOR;
 const MAX_RELATIVE_ERROR: f64 = 0.08;
 const MAX_LOCAL_ERROR: f64 = 0.20;
 const MAX_URL_LEN: usize = 2_500;
@@ -38,7 +41,7 @@ fn codename(ops: &'static str, animal: &'static str) -> Codename {
 fn alpha(svg: &str) -> Vec<f64> {
     let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).expect("parse SVG");
     let view = tree.size();
-    let (side, big) = (usize::from(PX), PX * OVERSAMPLE);
+    let big = PX * OVERSAMPLE;
     let mut pixmap = tiny_skia::Pixmap::new(u32::from(big), u32::from(big)).expect("pixmap");
     resvg::render(
         &tree,
@@ -48,12 +51,12 @@ fn alpha(svg: &str) -> Vec<f64> {
         ),
         &mut pixmap.as_mut(),
     );
-    let (factor, big) = (usize::from(OVERSAMPLE), usize::from(big));
     let weight = 255.0 * f64::from(OVERSAMPLE * OVERSAMPLE);
-    let mut coverage = vec![0.0; side * side];
+    let mut coverage = vec![0.0; SIDE * SIDE];
     for (index, pixel) in pixmap.pixels().iter().enumerate() {
-        let (row, column) = (index / big / factor, index % big / factor);
-        coverage[row * side + column] += f64::from(pixel.alpha()) / weight;
+        let (row, column) = (index / BIG / FACTOR, index % BIG / FACTOR);
+        coverage[row.saturating_mul(SIDE).saturating_add(column)] +=
+            f64::from(pixel.alpha()) / weight;
     }
     coverage
 }
@@ -61,14 +64,17 @@ fn alpha(svg: &str) -> Vec<f64> {
 /// The largest 3x3 mean, zero outside the image: a lost leg or antenna shows
 /// here even when the total error is small.
 fn local_error(diff: &[f64]) -> f64 {
-    let side = usize::from(PX);
     let mut worst = 0.0_f64;
-    for row in 0..side {
-        for column in 0..side {
+    for row in 0..SIDE {
+        for column in 0..SIDE {
             let mut sum = 0.0;
-            for neighbor_row in row.saturating_sub(1)..=(row + 1).min(side - 1) {
-                for neighbor_column in column.saturating_sub(1)..=(column + 1).min(side - 1) {
-                    sum += diff[neighbor_row * side + neighbor_column];
+            for neighbor_row in row.saturating_sub(1)..=row.saturating_add(1).min(SIDE - 1) {
+                for neighbor_column in
+                    column.saturating_sub(1)..=column.saturating_add(1).min(SIDE - 1)
+                {
+                    sum += diff[neighbor_row
+                        .saturating_mul(SIDE)
+                        .saturating_add(neighbor_column)];
                 }
             }
             worst = worst.max(sum / 9.0);

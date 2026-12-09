@@ -325,7 +325,11 @@ fn number(digits: &[u8]) -> Option<u32> {
     }
     digits.iter().try_fold(0_u32, |value, &byte| {
         byte.is_ascii_digit()
-            .then(|| value.checked_mul(10)?.checked_add(u32::from(byte - b'0')))
+            .then(|| {
+                value
+                    .checked_mul(10)?
+                    .checked_add(u32::from(byte.saturating_sub(b'0')))
+            })
             .flatten()
     })
 }
@@ -370,8 +374,9 @@ pub const fn write_split(usage: &TokenUsage) -> (u64, u64) {
         .checked_add(usage.cache_creation_ephemeral_1h_input_tokens);
     match split {
         Some(split) if split > 0 && split <= usage.cache_creation_input_tokens => (
-            usage.cache_creation_ephemeral_5m_input_tokens
-                + (usage.cache_creation_input_tokens - split),
+            usage
+                .cache_creation_ephemeral_5m_input_tokens
+                .saturating_add(usage.cache_creation_input_tokens.saturating_sub(split)),
             usage.cache_creation_ephemeral_1h_input_tokens,
         ),
         _ => (usage.cache_creation_input_tokens, 0),

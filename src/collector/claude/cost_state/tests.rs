@@ -844,7 +844,9 @@ fn a_long_sessions_old_subagent_file_is_compared_too() {
 }
 
 fn age(path: &Path, hours: u64) {
-    let at = SystemTime::now() - Duration::from_hours(hours);
+    let at = SystemTime::now()
+        .checked_sub(Duration::from_hours(hours))
+        .expect("the clock is past the epoch");
     fs::File::options()
         .write(true)
         .open(path)

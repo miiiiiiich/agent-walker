@@ -88,6 +88,9 @@ pub(in crate::share::svg) fn truncate_tail(text: &str, max: usize) -> String {
     if count <= max {
         return text.to_owned();
     }
-    let tail: String = text.chars().skip(count - (max - 1)).collect();
+    let tail: String = text
+        .chars()
+        .skip(count.saturating_sub(max.saturating_sub(1)))
+        .collect();
     format!("…{tail}")
 }

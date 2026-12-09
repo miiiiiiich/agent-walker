@@ -83,10 +83,13 @@ fn mix_line(
             "{name} {}",
             format_percent(u64::try_from(*count).unwrap_or(0), total)
         );
-        if index > 0 && used + separator.len() + entry.len() > usize::from(width) {
+        let next = used
+            .saturating_add(separator.len())
+            .saturating_add(entry.len());
+        if index > 0 && next > usize::from(width) {
             break;
         }
-        used += separator.len() + entry.len();
+        used = next;
         if !separator.is_empty() {
             spans.push(Span::styled(
                 separator.to_owned(),

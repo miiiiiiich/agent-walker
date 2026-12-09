@@ -8,6 +8,7 @@ use crate::collector::{
     KeyedPermissionEvent,
 };
 use crate::model::{DurationEvent, EffortEvent, InterruptEvent, PaceEvent, PermissionEvent};
+use crate::timestamp::elapsed;
 
 use super::usage::positional_key;
 use super::{string_path, u64_path};
@@ -113,14 +114,14 @@ impl TurnItems {
                     current = Some((cur_start, cur_end.max(end)));
                 }
                 Some((cur_start, cur_end)) => {
-                    total = total.saturating_add(cur_end - cur_start);
+                    total = total.saturating_add(cur_end.saturating_sub(cur_start));
                     current = Some((start, end));
                 }
                 None => current = Some((start, end)),
             }
         }
         if let Some((cur_start, cur_end)) = current {
-            total = total.saturating_add(cur_end - cur_start);
+            total = total.saturating_add(cur_end.saturating_sub(cur_start));
         }
         total
     }
@@ -257,10 +258,10 @@ fn record_prompt(
     // completion the genuine next prompt will pair with.
     if let Some(end) = state.pending_completion
         && prompt_at > end
-        && prompt_at - end <= Duration::minutes(30)
+        && elapsed(end, prompt_at) <= Duration::minutes(30)
     {
         state.pending_completion = None;
-        let gap_ms = u64::try_from((prompt_at - end).whole_milliseconds()).unwrap_or(0);
+        let gap_ms = u64::try_from(elapsed(end, prompt_at).whole_milliseconds()).unwrap_or(0);
         events.pace_events.push(KeyedPaceEvent {
             key: session_id.map(|session| {
                 format!("codex-pace:{session}:{}", prompt_at.unix_timestamp_nanos())

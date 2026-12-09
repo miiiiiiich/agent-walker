@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashSet};
 
-use time::{Date, Duration, UtcOffset};
+use time::{Date, UtcOffset};
 
 use crate::model::{Collection, LimitDay, LimitsHistory};
 use crate::timestamp::local_date;
@@ -46,7 +46,10 @@ pub(super) fn limits_history(
             None => LimitDay::NoUse,
         };
         days.push((date, day));
-        date += Duration::days(1);
+        let Some(next) = date.next_day() else {
+            break;
+        };
+        date = next;
     }
     Some(LimitsHistory { days, peak })
 }

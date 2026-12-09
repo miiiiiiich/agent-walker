@@ -119,7 +119,8 @@ impl Aggregates {
         if date < period_start || date > period_end {
             return;
         }
-        *self.tool_map.entry(event.tool_name.clone()).or_default() += 1;
+        let count = self.tool_map.entry(event.tool_name.clone()).or_default();
+        *count = count.saturating_add(1);
         if let Some(session_id) = &event.session_id {
             self.period_sessions.insert(session_id.clone());
         }
@@ -188,7 +189,7 @@ pub(super) struct ModelAccumulator {
 impl ModelAccumulator {
     fn add(&mut self, usage: &TokenUsage, estimated: &CostTally, is_call: bool) {
         self.usage.add_assign(usage);
-        self.events += usize::from(is_call);
+        self.events = self.events.saturating_add(usize::from(is_call));
         self.estimated.add(estimated);
     }
 
@@ -214,7 +215,7 @@ impl AgentAccumulator {
     }
 
     const fn add_call(&mut self) {
-        self.calls += 1;
+        self.calls = self.calls.saturating_add(1);
     }
 
     pub(super) fn into_stat(self, name: String) -> AgentStat {

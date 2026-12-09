@@ -28,7 +28,7 @@ use crate::model::{
     Billing, Collection, CreditSample, DurationEvent, Provider, SessionTouch, SourceKind,
     TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
 };
-use crate::timestamp::parse_rfc3339;
+use crate::timestamp::{elapsed, parse_rfc3339};
 
 use ledger::read_call_ledger;
 use receipts::Receipts;
@@ -277,7 +277,7 @@ impl SessionState {
                     events,
                 );
                 self.read_exit(value, &line, events);
-                self.shutdown_index += 1;
+                self.shutdown_index = self.shutdown_index.saturating_add(1);
             }
             _ => {}
         }
@@ -518,12 +518,13 @@ fn event_files(
     match fs::read_dir(sessions) {
         Err(_) => {
             // An unopenable session-state must not read as "no Copilot data".
-            collection.stats.unreadable_dirs += 1;
+            collection.stats.unreadable_dirs = collection.stats.unreadable_dirs.saturating_add(1);
         }
         Ok(entries) => {
             for entry in entries {
                 let Ok(entry) = entry else {
-                    collection.stats.unreadable_files += 1;
+                    collection.stats.unreadable_files =
+                        collection.stats.unreadable_files.saturating_add(1);
                     continue;
                 };
                 let path = entry.path().join("events.jsonl");
@@ -534,7 +535,8 @@ fn event_files(
                     // worth surfacing in the stats line.
                     Err(error) if error.kind() == ErrorKind::NotFound => continue,
                     Err(_) => {
-                        collection.stats.unreadable_files += 1;
+                        collection.stats.unreadable_files =
+                            collection.stats.unreadable_files.saturating_add(1);
                         continue;
                     }
                 };
@@ -599,7 +601,7 @@ fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
             Ok(reader) => reader,
             Err(_) if file == path => return None,
             Err(_) => {
-                events.parse_errors += 1;
+                events.parse_errors = events.parse_errors.saturating_add(1);
                 continue;
             }
         };
@@ -649,7 +651,7 @@ fn collect_turn_duration(
             event: DurationEvent {
                 timestamp: Some(end),
                 session_id: line.session_id.cloned(),
-                duration_ms: u64::try_from((end - start).whole_milliseconds()).unwrap_or(0),
+                duration_ms: u64::try_from(elapsed(start, end).whole_milliseconds()).unwrap_or(0),
                 human_wait_ms: 0,
                 model_ms: None,
                 status: Some("turn".to_owned()),
@@ -690,7 +692,7 @@ fn collect_credit_delta(
     let delta = if current < *last_nano_aiu {
         current
     } else {
-        current - *last_nano_aiu
+        current.saturating_sub(*last_nano_aiu)
     };
     *last_nano_aiu = current;
     if delta == 0 {
@@ -711,7 +713,7 @@ fn collect_credit_delta(
             nano_aiu: delta,
         },
     });
-    *credit_index += 1;
+    *credit_index = credit_index.saturating_add(1);
 }
 
 fn collect_tool_event(value: &Value, line: &Line, events: &mut FileEvents) {

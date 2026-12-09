@@ -37,7 +37,7 @@ fn report() -> SessionReport {
     SessionReport {
         id: "232f4aab-9dfd-4a3c-bbfb-3900229fcc57".to_owned(),
         first_at: AT,
-        last_at: AT + time::Duration::days(2),
+        last_at: datetime!(2026-11-05 08:43 UTC),
         summary,
         turn_lengths_ms: vec![60_000, 3_960_000, 120_000, 1_500_000],
         models: vec![SessionModel {

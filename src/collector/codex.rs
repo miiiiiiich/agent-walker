@@ -135,7 +135,7 @@ fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
         let timestamp = parse_timestamp(value.get("timestamp"));
         let is_session_meta = value.get("type").and_then(Value::as_str) == Some("session_meta");
         if is_session_meta {
-            session_meta_count += 1;
+            session_meta_count = session_meta_count.saturating_add(1);
             if session_meta_count == 1 {
                 own_thread_id = string_path(&value, &["payload", "id"]);
                 own_history_start =
@@ -448,7 +448,7 @@ mod tests {
     pub(super) fn usage_json(input: u64, cached: u64, output: u64) -> String {
         format!(
             r#"{{"input_tokens":{input},"cached_input_tokens":{cached},"cache_write_input_tokens":0,"output_tokens":{output},"reasoning_output_tokens":0,"total_tokens":{total}}}"#,
-            total = input + output,
+            total = input.saturating_add(output),
         )
     }
 

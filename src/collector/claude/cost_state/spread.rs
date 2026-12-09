@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::iter;
+use std::num::NonZeroU128;
 use std::path::PathBuf;
 
 use time::{Date, OffsetDateTime, UtcOffset};
@@ -177,7 +178,9 @@ fn spread_session(
     buckets: &mut Buckets,
 ) {
     let mut per_run: Vec<Vec<Call>> = runs.iter().map(|_| Vec::new()).collect();
-    let last = runs.len() - 1;
+    let Some(last) = runs.len().checked_sub(1) else {
+        return;
+    };
     for call in calls {
         let run = match call.timestamp {
             None => Some(last),
@@ -278,7 +281,7 @@ fn excess(recorded: &TokenUsage, counted: Option<&TokenUsage>) -> TokenUsage {
     excess.cache_creation_ephemeral_1h_input_tokens = long;
     excess.cache_creation_ephemeral_5m_input_tokens = excess
         .cache_creation_ephemeral_5m_input_tokens
-        .min(writes - long);
+        .min(writes.saturating_sub(long));
     excess
 }
 
@@ -286,9 +289,10 @@ fn excess(recorded: &TokenUsage, counted: Option<&TokenUsage>) -> TokenUsage {
 /// The 5m, 1h and unsplit writes are split apart and added back, so every
 /// part keeps its 5m and 1h within its writes.
 fn split_by_weight(usage: &TokenUsage, weights: &[u64]) -> Vec<TokenUsage> {
-    let unsplit = usage.cache_creation_input_tokens
-        - usage.cache_creation_ephemeral_5m_input_tokens
-        - usage.cache_creation_ephemeral_1h_input_tokens;
+    let unsplit = usage
+        .cache_creation_input_tokens
+        .saturating_sub(usage.cache_creation_ephemeral_5m_input_tokens)
+        .saturating_sub(usage.cache_creation_ephemeral_1h_input_tokens);
     let input = apportion(usage.input_tokens, weights);
     let output = apportion(usage.output_tokens, weights);
     let reads = apportion(usage.cache_read_input_tokens, weights);
@@ -306,7 +310,7 @@ fn split_by_weight(usage: &TokenUsage, weights: &[u64]) -> Vec<TokenUsage> {
             |(((((input, output), reads), short), long), rest)| TokenUsage {
                 input_tokens: input,
                 output_tokens: output,
-                cache_creation_input_tokens: short + long + rest,
+                cache_creation_input_tokens: short.saturating_add(long).saturating_add(rest),
                 cache_read_input_tokens: reads,
                 cache_creation_ephemeral_5m_input_tokens: short,
                 cache_creation_ephemeral_1h_input_tokens: long,
@@ -317,24 +321,27 @@ fn split_by_weight(usage: &TokenUsage, weights: &[u64]) -> Vec<TokenUsage> {
 }
 
 pub(super) fn apportion(total: u64, weights: &[u64]) -> Vec<u64> {
-    let weight_sum: u128 = weights.iter().map(|weight| u128::from(*weight)).sum();
+    let Some(weight_sum) = NonZeroU128::new(weights.iter().map(|weight| u128::from(*weight)).sum())
+    else {
+        return vec![0; weights.len()];
+    };
     let mut shares = Vec::with_capacity(weights.len());
     let mut remainders = Vec::with_capacity(weights.len());
     let mut given = 0_u64;
     for (index, weight) in weights.iter().enumerate() {
-        let exact = u128::from(total) * u128::from(*weight);
+        let exact = u128::from(total).saturating_mul(u128::from(*weight));
         let share = u64::try_from(exact / weight_sum).unwrap_or(total);
-        given += share;
+        given = given.saturating_add(share);
         shares.push(share);
         remainders.push((exact % weight_sum, index));
     }
     remainders.sort_by(|left, right| right.0.cmp(&left.0).then(left.1.cmp(&right.1)));
     for (_, index) in remainders
         .into_iter()
-        .take(usize::try_from(total - given).unwrap_or(0))
+        .take(usize::try_from(total.saturating_sub(given)).unwrap_or(0))
     {
         if let Some(share) = shares.get_mut(index) {
-            *share += 1;
+            *share = share.saturating_add(1);
         }
     }
     shares

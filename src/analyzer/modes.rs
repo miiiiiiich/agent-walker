@@ -22,12 +22,12 @@ pub(super) fn modes_summary(
         if !in_window(event.timestamp) {
             continue;
         }
-        modes.assistant_turns += 1;
+        modes.assistant_turns = modes.assistant_turns.saturating_add(1);
         if event.has_thinking {
-            modes.thinking_turns += 1;
+            modes.thinking_turns = modes.thinking_turns.saturating_add(1);
         }
         if event.fast {
-            modes.fast_turns += 1;
+            modes.fast_turns = modes.fast_turns.saturating_add(1);
         }
     }
 
@@ -36,7 +36,8 @@ pub(super) fn modes_summary(
         if !in_window(event.timestamp) {
             continue;
         }
-        *effort_counts.entry(event.effort.clone()).or_default() += 1;
+        let count = effort_counts.entry(event.effort.clone()).or_default();
+        *count = count.saturating_add(1);
     }
     modes.efforts = effort_counts.into_iter().collect();
     modes
@@ -48,7 +49,8 @@ pub(super) fn modes_summary(
         if !in_window(event.timestamp) {
             continue;
         }
-        *permission_counts.entry(event.mode.clone()).or_default() += 1;
+        let count = permission_counts.entry(event.mode.clone()).or_default();
+        *count = count.saturating_add(1);
     }
     modes.permissions = permission_counts.into_iter().collect();
     modes

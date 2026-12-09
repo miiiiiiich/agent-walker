@@ -35,7 +35,7 @@ pub(in crate::collector::agy) fn parse_log_file(
 
     while let Some((_, line)) = lines.next(&mut events) {
         let Ok(line) = str::from_utf8(line) else {
-            events.parse_errors += 1;
+            events.parse_errors = events.parse_errors.saturating_add(1);
             continue;
         };
         // Markers match only at the start of a message, so prompt or tool

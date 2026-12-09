@@ -58,26 +58,27 @@ pub fn collect(
     let mut fork_copies: Vec<PathBuf> = Vec::new();
     let mut dir_meta: HashMap<PathBuf, DirMeta> = HashMap::new();
     let Ok(cwd_dirs) = fs::read_dir(&sessions) else {
-        collection.stats.unreadable_dirs += 1;
+        collection.stats.unreadable_dirs = collection.stats.unreadable_dirs.saturating_add(1);
         return collection;
     };
     // Plain files beside the session directories are not sessions; read as
     // one, each would count as an unreadable file or directory.
     for cwd_dir in cwd_dirs {
         let Ok(cwd_dir) = cwd_dir else {
-            collection.stats.unreadable_files += 1;
+            collection.stats.unreadable_files = collection.stats.unreadable_files.saturating_add(1);
             continue;
         };
         if !is_dir(&cwd_dir) {
             continue;
         }
         let Ok(session_dirs) = fs::read_dir(cwd_dir.path()) else {
-            collection.stats.unreadable_dirs += 1;
+            collection.stats.unreadable_dirs = collection.stats.unreadable_dirs.saturating_add(1);
             continue;
         };
         for session_dir in session_dirs {
             let Ok(session_dir) = session_dir else {
-                collection.stats.unreadable_files += 1;
+                collection.stats.unreadable_files =
+                    collection.stats.unreadable_files.saturating_add(1);
                 continue;
             };
             if !is_dir(&session_dir) {
@@ -85,7 +86,8 @@ pub fn collect(
             }
             let dir = session_dir.path();
             let Ok(meta) = read_summary(&dir) else {
-                collection.stats.unreadable_files += 1;
+                collection.stats.unreadable_files =
+                    collection.stats.unreadable_files.saturating_add(1);
                 continue;
             };
             let path = dir.join("updates.jsonl");
@@ -93,7 +95,8 @@ pub fn collect(
                 Ok(_) => {}
                 Err(error) if error.kind() == ErrorKind::NotFound => continue,
                 Err(_) => {
-                    collection.stats.unreadable_files += 1;
+                    collection.stats.unreadable_files =
+                        collection.stats.unreadable_files.saturating_add(1);
                     continue;
                 }
             }
@@ -176,7 +179,7 @@ fn sort_forks_ancestor_first(fork_copies: &mut [PathBuf], dir_meta: &HashMap<Pat
             .get(path)
             .and_then(|meta| meta.parent_session_id.clone());
         while let Some(parent) = current {
-            depth += 1;
+            depth = depth.saturating_add(1);
             if depth >= 64 {
                 break; // cycle guard for corrupt ancestry
             }

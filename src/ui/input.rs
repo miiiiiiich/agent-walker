@@ -35,7 +35,7 @@ pub(super) fn handle_key(state: &mut UiState, code: KeyCode, modifiers: KeyModif
             state.scroll = state.scroll.saturating_sub(8);
         }
         KeyCode::Char(digit @ '1'..='9') => {
-            let index = digit as usize - '1' as usize;
+            let index = (digit as usize).saturating_sub('1' as usize);
             if index < state.tab_count() {
                 state.tab_index = index;
                 state.scroll = 0;
@@ -44,7 +44,7 @@ pub(super) fn handle_key(state: &mut UiState, code: KeyCode, modifiers: KeyModif
         KeyCode::Char('r') => match load_report(&state.config) {
             Ok(report) => {
                 state.report = report;
-                state.tab_index = state.tab_index.min(state.tab_count() - 1);
+                state.tab_index = state.tab_index.min(state.tab_count().saturating_sub(1));
                 state.status = String::new();
             }
             Err(error) => {
@@ -69,10 +69,17 @@ fn handle_share_key(state: &mut UiState, code: KeyCode) {
             state.share = None;
         }
         KeyCode::Down | KeyCode::Char('j') => {
-            modal.selected = (modal.selected + 1) % SHARE_ACTIONS.len();
+            modal.selected = modal
+                .selected
+                .saturating_add(1)
+                .checked_rem(SHARE_ACTIONS.len())
+                .unwrap_or(0);
         }
         KeyCode::Up | KeyCode::Char('k') => {
-            modal.selected = (modal.selected + SHARE_ACTIONS.len() - 1) % SHARE_ACTIONS.len();
+            modal.selected = modal
+                .selected
+                .checked_sub(1)
+                .unwrap_or(SHARE_ACTIONS.len().saturating_sub(1));
         }
         KeyCode::Enter => {
             let status = execute_share(state);

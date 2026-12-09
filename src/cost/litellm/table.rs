@@ -106,7 +106,7 @@ impl RateKeys {
                     has_input: false,
                     rates: [None; 5],
                 });
-                self.tiers.len() - 1
+                self.tiers.len().saturating_sub(1)
             }
             None => {
                 self.too_many_tiers = true;
@@ -310,7 +310,7 @@ impl<'de> Visitor<'de> for TableVisitor {
         let mut prefixed = Vec::new();
         let mut seen = 0_usize;
         while let Some(key) = map.next_key::<String>()? {
-            seen += 1;
+            seen = seen.saturating_add(1);
             if seen > MAX_TABLE_ENTRIES {
                 return Err(A::Error::custom(format_args!(
                     "more than {MAX_TABLE_ENTRIES} entries"

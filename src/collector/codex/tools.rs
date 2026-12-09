@@ -178,7 +178,12 @@ fn collect_command_item(
 }
 
 fn fallback_key(path: &Path, line_index: usize, tool_name: &str) -> String {
-    format!("{}:{}:{}", path.display(), line_index + 1, tool_name)
+    format!(
+        "{}:{}:{}",
+        path.display(),
+        line_index.saturating_add(1),
+        tool_name
+    )
 }
 
 fn is_shell_wrapper(name: &str) -> bool {
@@ -245,7 +250,7 @@ fn effective_command<'src>(tokens: &[&'src str]) -> Option<&'src str> {
     {
         // `position` is relative to the skipped slice; +1 realigns to `tokens`,
         // and the script string is the token right after the flag.
-        let script = tokens.get(flag_index + 2)?;
+        let script = tokens.get(flag_index.saturating_add(2))?;
         return script.split_whitespace().next().map(trim_quotes);
     }
 

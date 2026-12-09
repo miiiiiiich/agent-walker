@@ -73,19 +73,29 @@ fn session_heatmap(summary: &Summary) -> Vec<Line<'static>> {
 fn heatmap_grid(summary: &Summary, value_by_date: &BTreeMap<Date, u64>) -> Vec<Line<'static>> {
     const CELL_PITCH: usize = 2; // 1-char cell + 1-char gap
     let thresholds = heat_thresholds(value_by_date);
-    let start = summary.period_start
-        - Duration::days(i64::from(utils::weekday_index(summary.period_start)));
-    let weeks = ((summary.period_end - start).whole_days() / 7 + 1).max(1);
+    let start = summary
+        .period_start
+        .saturating_sub(Duration::days(i64::from(utils::weekday_index(
+            summary.period_start,
+        ))));
+    let days = i64::from(summary.period_end.to_julian_day())
+        .saturating_sub(i64::from(start.to_julian_day()));
+    let weeks = (days / 7).saturating_add(1).max(1);
 
     let mut lines = Vec::new();
 
     let mut months = " ".repeat(5);
     let mut last_month = None;
     for week in 0..weeks {
-        let month = (start + Duration::days(week * 7)).month();
+        let month = start
+            .saturating_add(Duration::days(week.saturating_mul(7)))
+            .month();
         if last_month.is_none_or(|last| last != month) {
             last_month = Some(month);
-            let position = 5 + usize::try_from(week).unwrap_or(0) * CELL_PITCH;
+            let position = usize::try_from(week)
+                .unwrap_or(0)
+                .saturating_mul(CELL_PITCH)
+                .saturating_add(5);
             if position >= months.chars().count() {
                 while months.chars().count() < position {
                     months.push(' ');
@@ -113,11 +123,15 @@ fn heatmap_grid(summary: &Summary, value_by_date: &BTreeMap<Date, u64>) -> Vec<L
             Style::default().fg(theme::DIM),
         )];
         for week in 0..weeks {
-            let date = start + Duration::days(week * 7 + weekday);
-            if date < summary.period_start || date > summary.period_end {
+            let in_window = start
+                .checked_add(Duration::days(
+                    week.saturating_mul(7).saturating_add(weekday),
+                ))
+                .filter(|date| *date >= summary.period_start && *date <= summary.period_end);
+            let Some(date) = in_window else {
                 spans.push(Span::raw("  "));
                 continue;
-            }
+            };
             let value = value_by_date.get(&date).copied().unwrap_or(0);
             spans.push(Span::styled(
                 "▄",
@@ -143,7 +157,11 @@ fn heat_thresholds(value_by_date: &BTreeMap<Date, u64>) -> Vec<u64> {
     values.sort_unstable();
     [25, 50, 75]
         .iter()
-        .filter_map(|quantile| values.get((values.len() - 1) * quantile / 100).copied())
+        .filter_map(|quantile| {
+            values
+                .get(values.len().saturating_sub(1).saturating_mul(*quantile) / 100)
+                .copied()
+        })
         .collect()
 }
 

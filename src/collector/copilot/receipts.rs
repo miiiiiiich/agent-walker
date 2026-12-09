@@ -65,7 +65,7 @@ impl Receipts {
             (None, None, Some(sid)) => format!("{KEY_PREFIX}{sid}:{}", self.index),
             (None, None, None) => return,
         };
-        self.index += 1;
+        self.index = self.index.saturating_add(1);
         if !self.seen.insert(key.clone()) {
             return;
         }

@@ -106,7 +106,9 @@ fn cost_row(label: &str, cost: Option<f64>, emphasize: bool, label_width: usize)
 }
 
 fn window_cost(summary: &Summary, days: u16) -> CostTally {
-    let start = summary.period_end - Duration::days(i64::from(days) - 1);
+    let start = summary
+        .period_end
+        .saturating_sub(Duration::days(i64::from(days).saturating_sub(1)));
     let mut tally = CostTally::default();
     for entry in summary
         .model_daily

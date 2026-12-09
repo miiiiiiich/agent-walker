@@ -297,7 +297,13 @@ fn collect_tool_events(
             continue;
         };
         let key = string_field(block, "id").map_or_else(
-            || format!("{}:{}:{block_index}", path.display(), line_index + 1),
+            || {
+                format!(
+                    "{}:{}:{block_index}",
+                    path.display(),
+                    line_index.saturating_add(1)
+                )
+            },
             |tool_id| format!("tool:{tool_id}"),
         );
         let subagent_type = block
@@ -371,7 +377,8 @@ fn parse_usage(value: Option<&Value>) -> Option<TokenUsage> {
         .saturating_add(usage.cache_creation_ephemeral_1h_input_tokens);
     if split < cache_creation_input_tokens
         && let Some((short, long)) = message_iterations_split(value)
-        && (split + 1..=cache_creation_input_tokens).contains(&short.saturating_add(long))
+        && (split.saturating_add(1)..=cache_creation_input_tokens)
+            .contains(&short.saturating_add(long))
     {
         usage.cache_creation_ephemeral_5m_input_tokens = short;
         usage.cache_creation_ephemeral_1h_input_tokens = long;
@@ -398,7 +405,7 @@ fn message_iterations_split(value: &Value) -> Option<(u64, u64)> {
         if string_field(iteration, "type").as_deref() != Some("message") {
             continue;
         }
-        count += 1;
+        count = count.saturating_add(1);
         if let Some(cache_creation) = iteration.get("cache_creation") {
             short = short.saturating_add(u64_field(cache_creation, "ephemeral_5m_input_tokens"));
             long = long.saturating_add(u64_field(cache_creation, "ephemeral_1h_input_tokens"));

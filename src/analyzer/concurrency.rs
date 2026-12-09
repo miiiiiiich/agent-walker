@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use time::{Date, OffsetDateTime, UtcOffset};
 
 use crate::model::{Collection, Orchestration};
-use crate::timestamp::local_date;
+use crate::timestamp::{elapsed, local_date};
 
 /// Bound session spans per (session, local day): a resumed id reused across
 /// days must not collapse into one giant span.
@@ -44,7 +44,7 @@ pub(super) fn orchestration(
 ) -> Orchestration {
     let bounds = session_day_bounds(collection, period_start, period_end, local_offset);
 
-    let mut events: Vec<(OffsetDateTime, i32)> = Vec::with_capacity(bounds.len() * 2);
+    let mut events: Vec<(OffsetDateTime, i32)> = Vec::with_capacity(bounds.len().saturating_mul(2));
     for (start, end) in bounds.into_values() {
         if end <= start {
             continue;
@@ -67,16 +67,16 @@ pub(super) fn orchestration(
     let mut prev: Option<OffsetDateTime> = None;
     for (time, delta) in events {
         if let Some(previous) = prev {
-            let dur = (time - previous).whole_seconds().max(0);
+            let dur = elapsed(previous, time).whole_seconds().max(0);
             if active >= 1 {
-                active_secs += dur;
+                active_secs = active_secs.saturating_add(dur);
             }
             if let Some(level) = level_bucket(active).and_then(|bucket| level_secs.get_mut(bucket))
             {
-                *level += dur;
+                *level = level.saturating_add(dur);
             }
         }
-        active += delta;
+        active = active.saturating_add(delta);
         peak = peak.max(active);
         prev = Some(time);
     }

@@ -41,7 +41,7 @@ pub(super) fn journal(head: &Path, events: &mut FileEvents) -> Option<Journal> {
             Ok(next) => next,
             Err(error) => {
                 if error.kind() != io::ErrorKind::NotFound {
-                    events.parse_errors += 1;
+                    events.parse_errors = events.parse_errors.saturating_add(1);
                 }
                 truncated = true;
                 break;

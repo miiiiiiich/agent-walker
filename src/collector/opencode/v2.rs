@@ -67,9 +67,9 @@ pub(super) fn parse_session_messages(
 
     let mut tools_due: Vec<ToolsDue> = Vec::new();
     for row in rows {
-        collection.stats.lines_seen += 1;
+        collection.stats.lines_seen = collection.stats.lines_seen.saturating_add(1);
         let Ok((id, Some(session_id), kind, seq, time_created, data)) = row else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             if conn.spent() {
                 break;
             }
@@ -88,7 +88,7 @@ pub(super) fn parse_session_messages(
             continue;
         }
         let Some(value) = parse_bounded(&data) else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             continue;
         };
         seen.insert(id.clone());

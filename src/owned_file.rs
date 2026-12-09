@@ -135,7 +135,7 @@ fn create_temp(path: &Path, mode: u32) -> io::Result<(PathBuf, File)> {
             Err(error)
                 if error.kind() == io::ErrorKind::AlreadyExists && attempt < TEMP_ATTEMPTS =>
             {
-                attempt += 1;
+                attempt = attempt.saturating_add(1);
             }
             Err(error) => return Err(error),
         }

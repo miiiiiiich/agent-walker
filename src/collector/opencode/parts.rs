@@ -67,16 +67,16 @@ pub(super) fn split_parts(conn: &Store, floor_ms: i64, collection: &mut Collecti
         return parts;
     };
     for row in rows {
-        collection.stats.lines_seen += 1;
+        collection.stats.lines_seen = collection.stats.lines_seen.saturating_add(1);
         let Ok((message_id, time_created, data)) = row else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             if conn.spent() {
                 break;
             }
             continue;
         };
         let Some(value) = parse_bounded(&data) else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             continue;
         };
         let Some(name) = value.get("name").and_then(Value::as_str).and_then(ident) else {

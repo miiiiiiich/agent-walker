@@ -15,8 +15,8 @@ pub(in crate::ui) fn parallel_lines(summary: &Summary, width: u16) -> Vec<Line<'
         return Vec::new();
     }
     let four_plus = orchestration.time_by_level[3]
-        + orchestration.time_by_level[4]
-        + orchestration.time_by_level[5];
+        .saturating_add(orchestration.time_by_level[4])
+        .saturating_add(orchestration.time_by_level[5]);
     let four_plus_pct = (four_plus as f64 / total as f64 * 100.0).round() as u64;
     let max = orchestration
         .time_by_level

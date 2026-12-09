@@ -141,14 +141,14 @@ pub struct ScanStats {
 
 impl ScanStats {
     pub const fn add_assign(&mut self, other: &Self) {
-        self.files_seen += other.files_seen;
-        self.lines_seen += other.lines_seen;
-        self.usage_events += other.usage_events;
-        self.tool_events += other.tool_events;
-        self.duration_events += other.duration_events;
-        self.parse_errors += other.parse_errors;
-        self.unreadable_files += other.unreadable_files;
-        self.unreadable_dirs += other.unreadable_dirs;
+        self.files_seen = self.files_seen.saturating_add(other.files_seen);
+        self.lines_seen = self.lines_seen.saturating_add(other.lines_seen);
+        self.usage_events = self.usage_events.saturating_add(other.usage_events);
+        self.tool_events = self.tool_events.saturating_add(other.tool_events);
+        self.duration_events = self.duration_events.saturating_add(other.duration_events);
+        self.parse_errors = self.parse_errors.saturating_add(other.parse_errors);
+        self.unreadable_files = self.unreadable_files.saturating_add(other.unreadable_files);
+        self.unreadable_dirs = self.unreadable_dirs.saturating_add(other.unreadable_dirs);
     }
 }
 

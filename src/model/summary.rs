@@ -1,6 +1,9 @@
+use std::num::NonZeroU128;
 use std::path::PathBuf;
 
 use time::{Date, OffsetDateTime};
+
+use crate::timestamp::elapsed;
 
 use super::{Provider, ScanStats, TokenUsage};
 
@@ -129,7 +132,7 @@ pub struct SessionSpan {
 
 impl SessionSpan {
     pub fn duration_secs(&self) -> u64 {
-        u64::try_from((self.ended_at - self.started_at).whole_seconds()).unwrap_or(0)
+        u64::try_from(elapsed(self.started_at, self.ended_at).whole_seconds()).unwrap_or(0)
     }
 }
 
@@ -177,7 +180,9 @@ pub struct ActiveTimeSummary {
 
 impl ActiveTimeSummary {
     pub fn active_per_day_ms(&self) -> u64 {
-        self.active_ms / u64::from(self.window_days.max(1))
+        self.active_ms
+            .checked_div(u64::from(self.window_days))
+            .unwrap_or(self.active_ms)
     }
 
     #[expect(clippy::cast_precision_loss, reason = "Display-only share.")]
@@ -194,11 +199,9 @@ impl ActiveTimeSummary {
     }
 
     pub fn pace_mean_ms(&self) -> Option<u64> {
-        if self.pace_gaps_ms.is_empty() {
-            return None;
-        }
+        let count = NonZeroU128::new(self.pace_gaps_ms.len() as u128)?;
         let total: u128 = self.pace_gaps_ms.iter().map(|&gap| u128::from(gap)).sum();
-        Some(u64::try_from(total / self.pace_gaps_ms.len() as u128).unwrap_or(u64::MAX))
+        Some(u64::try_from(total / count).unwrap_or(u64::MAX))
     }
 
     pub fn pace_percentiles(&self) -> Option<(u64, u64)> {
@@ -229,7 +232,9 @@ impl ActiveTimeSummary {
         if self.active_ms < 60_000 {
             return None;
         }
-        let rate = u128::from(tokens) * 60_000 / u128::from(self.active_ms);
+        let rate = u128::from(tokens)
+            .saturating_mul(60_000)
+            .checked_div(u128::from(self.active_ms))?;
         Some(u64::try_from(rate).unwrap_or(u64::MAX))
     }
 
@@ -244,7 +249,7 @@ impl ActiveTimeSummary {
                 window_days: part.window_days,
                 ..Self::default()
             });
-            acc.turns += part.turns;
+            acc.turns = acc.turns.saturating_add(part.turns);
             acc.active_ms = acc.active_ms.saturating_add(part.active_ms);
             acc.human_wait_ms = acc.human_wait_ms.saturating_add(part.human_wait_ms);
             acc.context_tokens = acc.context_tokens.saturating_add(part.context_tokens);
@@ -497,7 +502,7 @@ impl ContextSummary {
                     .collect(),
                 ..Self::default()
             });
-            acc.calls += part.calls;
+            acc.calls = acc.calls.saturating_add(part.calls);
             acc.context_tokens = acc.context_tokens.saturating_add(part.context_tokens);
             acc.cached_tokens = acc.cached_tokens.saturating_add(part.cached_tokens);
             acc.effective_tokens = acc.effective_tokens.saturating_add(part.effective_tokens);
@@ -506,13 +511,13 @@ impl ContextSummary {
                     dst.label, src.label,
                     "context bands are one shared constant"
                 );
-                dst.calls += src.calls;
+                dst.calls = dst.calls.saturating_add(src.calls);
                 dst.cached_effective = dst.cached_effective.saturating_add(src.cached_effective);
             }
             acc.unclassified_effective = acc
                 .unclassified_effective
                 .saturating_add(part.unclassified_effective);
-            acc.uncached.calls += part.uncached.calls;
+            acc.uncached.calls = acc.uncached.calls.saturating_add(part.uncached.calls);
             acc.uncached.effective = acc
                 .uncached
                 .effective
@@ -523,7 +528,7 @@ impl ContextSummary {
             ] {
                 if let Some(src) = src {
                     let dst = dst.get_or_insert_with(ContextReason::default);
-                    dst.calls += src.calls;
+                    dst.calls = dst.calls.saturating_add(src.calls);
                     dst.effective = dst.effective.saturating_add(src.effective);
                 }
             }
@@ -591,8 +596,8 @@ mod tests {
     fn context(calls: usize, effective: u64, expired: Option<u64>) -> ContextSummary {
         ContextSummary {
             calls,
-            context_tokens: effective * 10,
-            cached_tokens: effective * 9,
+            context_tokens: effective.saturating_mul(10),
+            cached_tokens: effective.saturating_mul(9),
             effective_tokens: effective,
             bands: vec![
                 ContextBand {

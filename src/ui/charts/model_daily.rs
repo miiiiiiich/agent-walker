@@ -55,7 +55,13 @@ pub(in crate::ui) fn model_chart_lines(
         (0..columns)
             .map(|column| {
                 let slice = values
-                    .get(column * chunk..((column + 1) * chunk).min(values.len()))
+                    .get(
+                        column.saturating_mul(chunk)
+                            ..column
+                                .saturating_add(1)
+                                .saturating_mul(chunk)
+                                .min(values.len()),
+                    )
                     .unwrap_or_default();
                 if slice.is_empty() {
                     0.0
@@ -105,7 +111,7 @@ pub(in crate::ui) fn model_chart_lines(
     }
 
     let max_total = totals.iter().copied().fold(0.0_f64, f64::max).max(1.0);
-    let half_cells = height * 2;
+    let half_cells = height.saturating_mul(2);
     let to_level = |value: f64| -> usize {
         let level = (value / max_total * half_cells as f64).round() as usize;
         if value > 0.0 {
@@ -143,9 +149,11 @@ pub(in crate::ui) fn model_chart_lines(
         } else if row == height / 2 {
             format!(
                 "{:>6}",
-                format_tokens((max_total * (height - height / 2) as f64 / height as f64) as u64)
+                format_tokens(
+                    (max_total * height.saturating_sub(height / 2) as f64 / height as f64) as u64,
+                )
             )
-        } else if row == height - 1 {
+        } else if row == height.saturating_sub(1) {
             format!("{:>6}", 0)
         } else {
             " ".repeat(6)
@@ -154,8 +162,12 @@ pub(in crate::ui) fn model_chart_lines(
             Span::styled(label, Style::default().fg(theme::MUTED)),
             Span::styled("│", Style::default().fg(theme::DIM)),
         ];
-        let half_top = half_cells - 1 - 2 * row;
-        let half_bottom = half_cells - 2 - 2 * row;
+        let half_top = half_cells
+            .saturating_sub(1)
+            .saturating_sub(row.saturating_mul(2));
+        let half_bottom = half_cells
+            .saturating_sub(2)
+            .saturating_sub(row.saturating_mul(2));
         for column in 0..columns {
             let top = color_at(column, half_top);
             let bottom = color_at(column, half_bottom);
@@ -181,7 +193,7 @@ pub(in crate::ui) fn model_chart_lines(
             let index = ((day_count.saturating_sub(1)) as f64 * fraction).round() as usize;
             let day = summary.daily.get(index)?;
             Some((
-                Y_WIDTH + index / chunk,
+                Y_WIDTH.saturating_add(index.checked_div(chunk).unwrap_or(0)),
                 format!(
                     "{} {}",
                     utils::month_abbrev(day.date.month()),

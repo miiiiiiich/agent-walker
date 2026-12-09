@@ -83,7 +83,7 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &UiState, summary: &Sum
     };
 
     frame.render_widget(Paragraph::new(keys.clone()), area);
-    if keys.width() + scan.width() + 3 <= usize::from(area.width) {
+    if keys.width().saturating_add(scan.width()).saturating_add(3) <= usize::from(area.width) {
         frame.render_widget(Paragraph::new(scan).alignment(Alignment::Right), area);
     }
 }

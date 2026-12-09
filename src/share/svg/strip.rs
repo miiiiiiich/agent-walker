@@ -50,7 +50,8 @@ pub(in crate::share::svg) fn draw_bottom(out: &mut String, card: &ShareCard) {
             (par_four, "4+", C_TEXT),
             (par_peak, "peak", C_TEXT),
         ],
-    ) + GROUP_GAP;
+    )
+    .saturating_add(GROUP_GAP);
     x = group(
         out,
         x,
@@ -63,7 +64,8 @@ pub(in crate::share::svg) fn draw_bottom(out: &mut String, card: &ShareCard) {
             (max, "max", C_TEXT),
             (unattended, "20m+ runs", accent),
         ],
-    ) + GROUP_GAP;
+    )
+    .saturating_add(GROUP_GAP);
     group(
         out,
         x,
@@ -94,7 +96,7 @@ fn group(
     let mut x = x0;
     for ((number, caption, color), width) in cells.iter().zip(widths) {
         let compact: String = number.chars().filter(|ch| *ch != ' ').collect();
-        let size = fit_font(&compact, f64::from(width - CELL_GUTTER), 22.0);
+        let size = fit_font(&compact, f64::from(width.saturating_sub(CELL_GUTTER)), 22.0);
         _ = write!(
             out,
             r#"<text x="{x}" y="582" fill="{color}" font-size="{size:.1}" font-weight="700">{}</text>"#,
@@ -104,7 +106,7 @@ fn group(
             out,
             r#"<text x="{x}" y="602" fill="{C_MUTED}" font-size="14">{caption}</text>"#
         );
-        x += width;
+        x = x.saturating_add(*width);
     }
     x
 }

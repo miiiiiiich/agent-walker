@@ -43,7 +43,7 @@ fn walk(
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) => {
-            stats.unreadable_dirs += 1;
+            stats.unreadable_dirs = stats.unreadable_dirs.saturating_add(1);
             debug!(path = %dir.display(), %error, "skipping unreadable directory");
             return;
         }
@@ -51,14 +51,14 @@ fn walk(
 
     for entry in entries {
         let Ok(entry) = entry else {
-            stats.unreadable_files += 1;
+            stats.unreadable_files = stats.unreadable_files.saturating_add(1);
             continue;
         };
         let path = entry.path();
         let file_type = match entry.file_type() {
             Ok(file_type) => file_type,
             Err(error) => {
-                stats.unreadable_files += 1;
+                stats.unreadable_files = stats.unreadable_files.saturating_add(1);
                 debug!(path = %path.display(), %error, "skipping path with unreadable file type");
                 continue;
             }

@@ -18,7 +18,7 @@ use crate::collector::{
 };
 use crate::model::{Collection, PaceEvent, Provider, ScanStats, SourceKind};
 use crate::paths;
-use crate::timestamp::parse_rfc3339;
+use crate::timestamp::{elapsed, parse_rfc3339};
 
 pub(in crate::collector) use cost_state::CostStateLog;
 use line::{is_interrupt_marker, parse_line};
@@ -130,7 +130,9 @@ fn earlier_files(per_file: &[(PathBuf, Option<FileEvents>)], floor: SystemTime) 
     let mut stats = ScanStats::default();
     let mut files = Vec::new();
     for (dir, start) in since {
-        let start = UNIX_EPOCH + StdDuration::from_millis(u64::try_from(start).unwrap_or(0));
+        let start = UNIX_EPOCH
+            .checked_add(StdDuration::from_millis(u64::try_from(start).unwrap_or(0)))
+            .unwrap_or(UNIX_EPOCH);
         files.extend(
             list_files(dir, "jsonl", Some(start), &mut stats)
                 .into_iter()
@@ -245,10 +247,11 @@ fn parse_file(path: &Path, root: &Path, local_offset: UtcOffset) -> Option<FileE
                         // turn is still open (a cutoff means they were away).
                         if let (Some(_), Some(end)) = (turn.start, turn.last_activity)
                             && timestamp > end
-                            && timestamp - end <= Duration::minutes(30)
+                            && elapsed(end, timestamp) <= Duration::minutes(30)
                         {
                             let gap_ms =
-                                u64::try_from((timestamp - end).whole_milliseconds()).unwrap_or(0);
+                                u64::try_from(elapsed(end, timestamp).whole_milliseconds())
+                                    .unwrap_or(0);
                             events.pace_events.push(KeyedPaceEvent {
                                 key: key.as_ref().map(|uuid| format!("claude-pace:{uuid}")),
                                 event: PaceEvent {
@@ -261,7 +264,7 @@ fn parse_file(path: &Path, root: &Path, local_offset: UtcOffset) -> Option<FileE
                         turn = TurnState::opened_at(&value, timestamp, key);
                     }
                 } else if let Some(previous) = turn.last_activity {
-                    if timestamp - previous > Duration::minutes(30) {
+                    if elapsed(previous, timestamp) > Duration::minutes(30) {
                         // A long silence means the turn ended and the session
                         // was resumed later (compaction, scheduled appends);
                         // close the turn at the last real activity instead of
@@ -283,8 +286,9 @@ fn parse_file(path: &Path, root: &Path, local_offset: UtcOffset) -> Option<FileE
                         // is inside the human's wait, not the model's time.
                         if is_assistant && timestamp > previous && turn.pending_questions.is_empty()
                         {
-                            let gap = u64::try_from((timestamp - previous).whole_milliseconds())
-                                .unwrap_or(0);
+                            let gap =
+                                u64::try_from(elapsed(previous, timestamp).whole_milliseconds())
+                                    .unwrap_or(0);
                             turn.model_ms = turn.model_ms.saturating_add(gap);
                         }
                         turn.note_questions(&value, timestamp, &mut seen_questions);

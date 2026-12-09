@@ -127,7 +127,7 @@ pub fn for_summary(summary: &Summary) -> Codename {
     // value sitting exactly on the anchor one step short through float
     // rounding.
     let step = if rank == Rank::SS && tokens_per_day >= SS_LION_MIN {
-        animals.len() - 1
+        animals.len().saturating_sub(1)
     } else {
         step_index(
             tokens_per_day,
@@ -177,7 +177,7 @@ fn step_index(tokens_per_day: f64, band_min: f64, band_max: f64, steps: usize) -
     debug_assert!(steps > 0, "every rank band must hold at least one animal");
     let position = (tokens_per_day / band_min).ln() / (band_max / band_min).ln();
     let index = (position * steps as f64).floor() as usize;
-    index.min(steps - 1)
+    index.min(steps.saturating_sub(1))
 }
 
 fn ops(hourly: &[u64; 24]) -> &'static str {
@@ -216,7 +216,8 @@ mod tests {
 
     fn summary_at(tokens_per_day: u64) -> Summary {
         let mut summary = sample_summary();
-        summary.recent_window_volume = tokens_per_day * u64::from(summary.period_days);
+        summary.recent_window_volume =
+            tokens_per_day.saturating_mul(u64::from(summary.period_days));
         summary.recent_window_active_days = 25;
         summary
     }

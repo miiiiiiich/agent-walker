@@ -87,7 +87,7 @@ fn path_data(art: &str) -> impl Iterator<Item = Result<&str>> {
                 .is_some_and(|before| before.ends_with(|ch: char| ch.is_ascii_whitespace()))
         })
         .map(|(index, attribute)| {
-            art.get(index + attribute.len()..)
+            art.get(index.saturating_add(attribute.len())..)
                 .and_then(|rest| rest.split_once('"'))
                 .map(|(data, _)| data)
                 .context("unterminated path data")
@@ -98,7 +98,7 @@ fn tokens(data: &str) -> Result<Vec<Token>> {
     let bytes = data.as_bytes();
     let digits = |mut index: usize| {
         while bytes.get(index).is_some_and(u8::is_ascii_digit) {
-            index += 1;
+            index = index.saturating_add(1);
         }
         index
     };
@@ -106,18 +106,18 @@ fn tokens(data: &str) -> Result<Vec<Token>> {
     let mut index = 0;
     while let Some(&byte) = bytes.get(index) {
         if byte.is_ascii_whitespace() || byte == b',' {
-            index += 1;
+            index = index.saturating_add(1);
         } else if byte.is_ascii_alphabetic() {
             tokens.push(Token::Command(byte));
-            index += 1;
+            index = index.saturating_add(1);
         } else {
             let start = index;
             if byte == b'-' {
-                index += 1;
+                index = index.saturating_add(1);
             }
             index = digits(index);
             if bytes.get(index) == Some(&b'.') {
-                index = digits(index + 1);
+                index = digits(index.saturating_add(1));
             }
             let Some(text) = data
                 .get(start..index)

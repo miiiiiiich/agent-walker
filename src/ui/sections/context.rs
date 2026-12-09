@@ -1,4 +1,5 @@
 use std::iter;
+use std::num::NonZeroU64;
 
 use crate::format::format_tokens;
 use crate::model::{ContextReason, ContextSummary, Summary};
@@ -35,7 +36,7 @@ pub(in crate::ui) fn context_lines(summary: &Summary, width: u16) -> Vec<Line<'s
             format!(
                 "{:>width$}",
                 "per call  share",
-                width = 14 + bar_width + 9 + 7
+                width = bar_width.saturating_add(14 + 9 + 7)
             ),
             Style::default().fg(theme::MUTED),
         )),
@@ -95,7 +96,8 @@ fn share_label(part: u64, total: u64) -> String {
 }
 
 fn per_call(effective: u64, calls: usize) -> String {
-    let calls = u64::try_from(calls).unwrap_or(u64::MAX).max(1);
+    let calls =
+        NonZeroU64::new(u64::try_from(calls).unwrap_or(u64::MAX)).unwrap_or(NonZeroU64::MIN);
     let value = format_tokens(effective / calls);
     // A saturated counter must not push the share column off the rail.
     if value.chars().count() > 8 {

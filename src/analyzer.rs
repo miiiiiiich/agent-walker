@@ -12,6 +12,7 @@ mod limits;
 mod modes;
 
 use std::collections::{BTreeMap, HashSet};
+use std::iter;
 
 use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
@@ -41,7 +42,11 @@ pub fn summarize(
 ) -> Summary {
     let safe_period_days = period_days.max(1);
     let period_end = to_local(now, local_offset).unwrap_or(now).date();
-    let period_start = period_end - Duration::days(i64::from(safe_period_days) - 1);
+    let period_start = period_end
+        .checked_sub(Duration::days(
+            i64::from(safe_period_days).saturating_sub(1),
+        ))
+        .unwrap_or(Date::MIN);
 
     let aggregates = build_aggregates(
         collection,
@@ -265,9 +270,11 @@ fn build_aggregates(
     period_days: u16,
     local_offset: UtcOffset,
 ) -> Aggregates {
-    let previous_start = period_start - Duration::days(i64::from(period_days));
+    let previous_start = period_start
+        .checked_sub(Duration::days(i64::from(period_days)))
+        .unwrap_or(Date::MIN);
     let mut aggregates = Aggregates {
-        daily_usage: init_daily_usage(period_start, period_days),
+        daily_usage: init_daily_usage(period_start, period_end, period_days),
         ..Aggregates::default()
     };
     for event in &collection.usage_events {
@@ -294,14 +301,15 @@ fn build_aggregates(
     aggregates
 }
 
-fn init_daily_usage(period_start: Date, period_days: u16) -> BTreeMap<Date, TokenUsage> {
-    (0..period_days)
-        .map(|offset| {
-            (
-                period_start + Duration::days(i64::from(offset)),
-                TokenUsage::default(),
-            )
-        })
+fn init_daily_usage(
+    period_start: Date,
+    period_end: Date,
+    period_days: u16,
+) -> BTreeMap<Date, TokenUsage> {
+    iter::successors(Some(period_start), |date| date.next_day())
+        .take_while(|date| *date <= period_end)
+        .take(usize::from(period_days))
+        .map(|date| (date, TokenUsage::default()))
         .collect()
 }
 
@@ -829,5 +837,11 @@ mod v09_tests {
         assert_eq!(wide.context.expect("context").calls, 3);
         assert_eq!((wide_time.turns, wide_time.window_days), (2, 90));
         assert_eq!(wide_time.active_per_day_ms(), 1_200_000 / 90);
+    }
+
+    #[test]
+    fn daily_rows_stop_at_the_period_end_at_the_calendar_edge() {
+        let rows = init_daily_usage(Date::MIN, Date::MIN, 7);
+        assert_eq!(rows.keys().copied().collect::<Vec<_>>(), vec![Date::MIN]);
     }
 }

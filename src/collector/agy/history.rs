@@ -29,7 +29,7 @@ pub(in crate::collector::agy) fn parse_history_file(
             .and_then(Value::as_i64)
             .and_then(|timestamp_ms| from_unix_seconds(timestamp_ms / 1_000))
         else {
-            events.parse_errors += 1;
+            events.parse_errors = events.parse_errors.saturating_add(1);
             continue;
         };
         // A line without a conversationId (a slash command, say) names no
