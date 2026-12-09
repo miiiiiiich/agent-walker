@@ -304,12 +304,10 @@ mod tests {
             );
             collection
         };
-        let collection = later_first();
-        assert_eq!(collection.duration_events.len(), 1);
+        let tied = later_first();
+        assert_eq!(tied.duration_events.len(), 1);
         assert_eq!(
-            collection.duration_events[0]
-                .timestamp
-                .map(OffsetDateTime::day),
+            tied.duration_events[0].timestamp.map(OffsetDateTime::day),
             Some(20)
         );
 

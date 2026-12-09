@@ -248,7 +248,7 @@ fn the_cache_sits_under_the_graph_when_wide_and_last_when_stacked() {
     );
 
     let narrow = plain(&report, 60);
-    let cache = narrow
+    let narrow_cache = narrow
         .iter()
         .position(|line| line.starts_with("Context"))
         .unwrap();
@@ -256,5 +256,5 @@ fn the_cache_sits_under_the_graph_when_wide_and_last_when_stacked() {
         .iter()
         .position(|line| line.starts_with("Models"))
         .unwrap();
-    assert_eq!(cache, models + 1, "{narrow:#?}");
+    assert_eq!(narrow_cache, models + 1, "{narrow:#?}");
 }

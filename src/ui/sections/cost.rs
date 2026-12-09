@@ -185,12 +185,12 @@ mod tests {
 
         for width in [44_u16, 60, 80] {
             let lines = cost_lines(&summary, width);
-            let title = rendered(&lines[0]);
+            let narrow_title = rendered(&lines[0]);
             assert!(
-                title.chars().count() <= usize::from(width),
-                "width {width}: {title:?}"
+                narrow_title.chars().count() <= usize::from(width),
+                "width {width}: {narrow_title:?}"
             );
-            assert!(title.contains("unpriced"), "{title:?}");
+            assert!(narrow_title.contains("unpriced"), "{narrow_title:?}");
         }
     }
 }

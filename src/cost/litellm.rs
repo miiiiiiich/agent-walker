@@ -103,7 +103,8 @@ fn long_context(listed: &Rates, keys: &RateKeys, base: &Pricing) -> Option<LongC
         return None;
     }
     let input = tier.rates[INPUT]?;
-    let write = |tiered: Option<f64>, base: Option<f64>| tiered.filter(|rate| *rate > 0.0).or(base);
+    let write =
+        |tiered: Option<f64>, untiered: Option<f64>| tiered.filter(|rate| *rate > 0.0).or(untiered);
     let (write_short, write_long) = write_rates(
         input,
         write(tier.rates[WRITE_5M], listed[WRITE_5M]),
@@ -131,6 +132,10 @@ pub(super) fn backfill_write_rates(models: &mut HashMap<String, ModelPricing>) {
             Some(rates.cache_write_1h),
         );
     };
+    #[expect(
+        clippy::iter_over_hash_type,
+        reason = "Each model's rates are rewritten on their own; no model reads another"
+    )]
     for pricing in models.values_mut() {
         backfill(&mut pricing.base);
         if let Some(tier) = &mut pricing.long_context {

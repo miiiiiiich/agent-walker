@@ -142,7 +142,7 @@ mod tests {
         assert!(!row.contains("never"));
 
         let wide = modes_lines(&summary, 80);
-        let row = rendered(wide.last().expect("permission row should render"));
-        assert!(row.contains("on-request") && row.contains("never"));
+        let wide_row = rendered(wide.last().expect("permission row should render"));
+        assert!(wide_row.contains("on-request") && wide_row.contains("never"));
     }
 }

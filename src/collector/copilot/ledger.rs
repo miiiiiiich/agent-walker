@@ -78,6 +78,10 @@ impl CallLedger {
     /// Copilot's own cut: a caught-up row dated from its session's first
     /// live row (less the slack) on is a copy of a live one.
     fn admit_catch_up(&mut self) {
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "Each start moves back on its own; no value reads another"
+        )]
         for from in self.live_from.values_mut() {
             *from = from.checked_sub(LIVE_SLACK).unwrap_or(*from);
         }
@@ -323,9 +327,9 @@ pub(super) fn read_call_ledger(
         .ok()?;
 
     let mut ledger = CallLedger::default();
-    for row in rows {
+    for result in rows {
         ledger.events.lines_seen += 1;
-        let Ok((session_id, call)) = row else {
+        let Ok((session_id, parsed)) = result else {
             ledger.events.parse_errors += 1;
             ledger.unattributed = true;
             if store.spent() {
@@ -333,7 +337,7 @@ pub(super) fn read_call_ledger(
             }
             continue;
         };
-        let Some((row, timestamp)) = call
+        let Some((row, timestamp)) = parsed
             .ok()
             .and_then(|row| parse_db_time(row.created_at.as_deref()?).map(|time| (row, time)))
         else {

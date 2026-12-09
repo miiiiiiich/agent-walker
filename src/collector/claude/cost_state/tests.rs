@@ -952,8 +952,8 @@ fn the_cache_write_split_stays_within_each_rows_writes() {
 fn a_total_naming_too_many_models_is_a_parse_error() {
     let temp = TempDir::new().expect("tempdir");
     let names = |count: usize| (0..count).map(|i| format!("model-{i}")).collect::<Vec<_>>();
-    let row = |session: &str, names: &[String]| {
-        let models: Vec<_> = names
+    let row = |session: &str, model_names: &[String]| {
+        let models: Vec<_> = model_names
             .iter()
             .map(|name| (name.as_str(), 1, 0, 0, 0, 0, 0))
             .collect();

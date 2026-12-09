@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
@@ -36,7 +36,11 @@ fn retention(provider: Provider, model: Option<&str>) -> Option<Duration> {
     match provider {
         Provider::Claude => Some(CLAUDE),
         Provider::Codex => Some(OPENAI),
-        _ => {
+        Provider::Combined
+        | Provider::Agy
+        | Provider::OpenCode
+        | Provider::Copilot
+        | Provider::Grok => {
             let family = model.unwrap_or_default().to_ascii_lowercase();
             if family.contains("claude") {
                 Some(CLAUDE)
@@ -172,7 +176,8 @@ pub(super) fn context_summary(
     };
 
     let mut summary = empty_summary();
-    let mut by_session: HashMap<Option<&str>, Vec<(OffsetDateTime, &UsageEvent)>> = HashMap::new();
+    let mut by_session: BTreeMap<Option<&str>, Vec<(OffsetDateTime, &UsageEvent)>> =
+        BTreeMap::new();
     for event in &collection.usage_events {
         let Some(timestamp) = event.timestamp else {
             continue;
@@ -449,14 +454,14 @@ mod tests {
 
         let mut clamped = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 10_000, 0);
         clamped.usage.cache_creation_ephemeral_1h_input_tokens = 50_000;
-        let summary = context_summary(
+        let clamped_summary = context_summary(
             &collection(Provider::Claude, vec![clamped]),
             date!(2026 - 06 - 01),
             date!(2026 - 06 - 30),
             UtcOffset::UTC,
         )
         .expect("summary");
-        assert_eq!(summary.effective_tokens, 12_500);
+        assert_eq!(clamped_summary.effective_tokens, 12_500);
     }
 
     #[test]

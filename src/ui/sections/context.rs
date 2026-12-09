@@ -163,15 +163,15 @@ mod tests {
         assert!(text.iter().any(|line| line.starts_with("cold start")));
 
         for width in [44_u16, 60, 80, 100] {
-            let lines = context_lines(&summary, width);
-            for line in &lines {
-                let text = rendered(line);
+            let width_lines = context_lines(&summary, width);
+            for line in &width_lines {
+                let row = rendered(line);
                 assert!(
-                    text.chars().count() <= usize::from(width),
-                    "{width}: {text:?}"
+                    row.chars().count() <= usize::from(width),
+                    "{width}: {row:?}"
                 );
             }
-            assert!(rendered(&lines[0]).contains("30d"));
+            assert!(rendered(&width_lines[0]).contains("30d"));
         }
     }
 
@@ -235,12 +235,12 @@ mod tests {
         summary.context = None;
         assert_eq!(context_lines(&summary, 100), Vec::<Line>::new());
 
-        let mut summary = crate::share::fixtures::sample_summary();
-        if let Some(context) = summary.context.as_mut() {
+        let mut sessionless = crate::share::fixtures::sample_summary();
+        if let Some(context) = sessionless.context.as_mut() {
             context.expired = None;
             context.cold_start = None;
         }
-        let lines = context_lines(&summary, 100);
+        let lines = context_lines(&sessionless, 100);
         assert_eq!(lines.len(), 2 + 3 + 2);
     }
 }

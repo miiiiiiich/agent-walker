@@ -128,8 +128,8 @@ pub struct SessionSpan {
 }
 
 impl SessionSpan {
-    pub fn duration_secs(&self) -> i64 {
-        (self.ended_at - self.started_at).whole_seconds().max(0)
+    pub fn duration_secs(&self) -> u64 {
+        u64::try_from((self.ended_at - self.started_at).whole_seconds()).unwrap_or(0)
     }
 }
 
@@ -342,16 +342,16 @@ mod active_time_tests {
             ],
             ..ActiveTimeSummary::default()
         };
-        let merged = ActiveTimeSummary::merged([&measured, &other]).expect("merged");
+        let with_other = ActiveTimeSummary::merged([&measured, &other]).expect("merged");
         assert_eq!(
-            merged.daily_active_ms,
+            with_other.daily_active_ms,
             vec![
                 (time::macros::date!(2026 - 09 - 01), 660_000),
                 (time::macros::date!(2026 - 09 - 02), 500_000),
             ]
         );
         assert_eq!(
-            merged.peak_day(),
+            with_other.peak_day(),
             Some((time::macros::date!(2026 - 09 - 01), 660_000))
         );
     }
@@ -602,9 +602,9 @@ mod tests {
                     cached_effective: 0,
                 },
             ],
-            expired: expired.map(|effective| ContextReason {
+            expired: expired.map(|expired_effective| ContextReason {
                 calls: 1,
-                effective,
+                effective: expired_effective,
             }),
             cold_start: None,
             uncached: ContextReason {

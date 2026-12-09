@@ -299,20 +299,20 @@ fn collect_turn_usage(
     else {
         return;
     };
-    let Some(usage) = update.get("usage") else {
+    let Some(usage_object) = update.get("usage") else {
         return;
     };
     // Per-model entries when present; the totals as a single unattributed
     // event otherwise. Both cannot be counted together — modelUsage sums to
     // the totals.
-    let model_usage = usage.get("modelUsage").and_then(Value::as_object);
+    let model_usage = usage_object.get("modelUsage").and_then(Value::as_object);
     let entries: Vec<(Option<String>, &Value)> = match model_usage {
         Some(models) if !models.is_empty() => models
             .iter()
             .filter(|(model, _)| ident(model).is_some())
             .map(|(model, entry)| (Some(model.clone()), entry))
             .collect(),
-        _ => vec![(None, usage)],
+        _ => vec![(None, usage_object)],
     };
     for (model, entry) in entries {
         let input = u64_field(entry, "inputTokens");
@@ -354,7 +354,7 @@ fn collect_turn_usage(
     // closest durable duration signal the log carries. Keyed by `prompt_id`
     // like the usage events, so a fork's copied turns collapse into their
     // originals while the fork's own new turns keep their durations.
-    if let Some(duration_ms) = usage.get("apiDurationMs").and_then(Value::as_u64)
+    if let Some(duration_ms) = usage_object.get("apiDurationMs").and_then(Value::as_u64)
         && duration_ms > 0
     {
         events.duration_events.push(KeyedDurationEvent {

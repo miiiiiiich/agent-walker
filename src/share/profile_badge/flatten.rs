@@ -154,9 +154,9 @@ fn parse(data: &str, transform: &Transform) -> Result<Vec<Vec<Point>>> {
         }
         let letter = command.context("path data starts with a number")?;
         let relative = letter.is_ascii_lowercase();
-        let at = |current: Point, offset: [f64; 2]| {
+        let at = |from: Point, offset: [f64; 2]| {
             if relative {
-                [current[0] + offset[0], current[1] + offset[1]]
+                [from[0] + offset[0], from[1] + offset[1]]
             } else {
                 offset
             }

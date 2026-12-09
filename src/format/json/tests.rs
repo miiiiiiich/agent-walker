@@ -277,9 +277,9 @@ fn cost_estimate_is_null_while_tokens_are_unpriced() {
         priced_usd: 0.0,
         unpriced_volume: 1_000_000,
     };
-    let value = serde_json::to_value(SummaryDto::new(&summary, offset!(+09:00))).unwrap();
+    let unpriced = serde_json::to_value(SummaryDto::new(&summary, offset!(+09:00))).unwrap();
     assert_eq!(
-        value["cost"],
+        unpriced["cost"],
         json!({
             "estimated_usd": null, "unpriced_tokens": 1_000_000
         })
@@ -468,7 +468,9 @@ fn leaf_paths(value: &Value, prefix: &str, paths: &mut Vec<String>) {
                 leaf_paths(child, &format!("{prefix}{key}."), paths);
             }
         }
-        _ => paths.push(prefix.trim_end_matches('.').to_owned()),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
+            paths.push(prefix.trim_end_matches('.').to_owned());
+        }
     }
 }
 

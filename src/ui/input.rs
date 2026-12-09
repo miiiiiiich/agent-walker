@@ -13,6 +13,10 @@ pub(super) fn handle_key(state: &mut UiState, code: KeyCode, modifiers: KeyModif
         handle_share_key(state, code);
         return false;
     }
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "Any other key does nothing; listing crossterm's other key codes would bury the bound ones"
+    )]
     match code {
         KeyCode::Esc | KeyCode::Char('q') => return true,
         KeyCode::Char('s') => state.share = Some(ShareModal::new()),
@@ -56,6 +60,10 @@ fn handle_share_key(state: &mut UiState, code: KeyCode) {
     let Some(modal) = state.share.as_mut() else {
         return;
     };
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "Any other key does nothing; listing crossterm's other key codes would bury the bound ones"
+    )]
     match code {
         KeyCode::Esc | KeyCode::Char('q' | 's') => {
             state.share = None;

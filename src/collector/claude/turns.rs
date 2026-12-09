@@ -50,7 +50,7 @@ fn prompt_text(value: &Value) -> Option<&str> {
                 .and_then(|block| block.get("text"))
                 .and_then(Value::as_str)
         }
-        _ => None,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => None,
     }
 }
 

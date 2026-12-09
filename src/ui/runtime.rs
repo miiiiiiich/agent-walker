@@ -133,6 +133,10 @@ fn run_loop(
         // Nothing on screen changes by itself, so block until the terminal
         // delivers a key or a resize, then draw once.
         loop {
+            #[expect(
+                clippy::wildcard_enum_match_arm,
+                reason = "Any other event (focus, mouse, paste, a key release) does nothing; paste exists only with a crossterm feature"
+            )]
             match event::read().context("read terminal event")? {
                 Event::Key(key) if key.kind != KeyEventKind::Release => {
                     if handle_key(state, key.code, key.modifiers) {

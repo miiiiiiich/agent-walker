@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime, UtcOffset};
@@ -110,7 +110,8 @@ impl FileEvents {
         if self.session_touches.len() <= 2 {
             return;
         }
-        let mut bounds: HashMap<(String, Date), (OffsetDateTime, OffsetDateTime)> = HashMap::new();
+        let mut bounds: BTreeMap<(String, Date), (OffsetDateTime, OffsetDateTime)> =
+            BTreeMap::new();
         for touch in self.session_touches.drain(..) {
             // Undatable locally, the analyzer would drop the touch anyway.
             let Some(date) = local_date(touch.timestamp, local_offset) else {

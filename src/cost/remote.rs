@@ -40,6 +40,10 @@ enum FetchError {
 }
 
 impl From<ureq::Error> for FetchError {
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "ureq::Error is non_exhaustive: any other failure, a new one included, is a refusal and warns"
+    )]
     fn from(error: ureq::Error) -> Self {
         match error {
             ureq::Error::Io(_)
@@ -149,7 +153,8 @@ fn refresh(file: Option<&Path>, today: &str, fetch: impl FnOnce() -> Option<Stri
             }
             snapshot
         });
-    let fallback = |stored: Option<Snapshot>| stored.map_or(Refreshed::Nothing, Refreshed::Stored);
+    let fallback =
+        |on_disk: Option<Snapshot>| on_disk.map_or(Refreshed::Nothing, Refreshed::Stored);
     if stored.as_ref().is_some_and(|snapshot| {
         snapshot.fetched.as_deref() == Some(today) && snapshot.format == SNAPSHOT_FORMAT
     }) {

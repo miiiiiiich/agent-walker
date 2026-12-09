@@ -64,12 +64,12 @@ fn a_narrow_terminal_moves_the_detail_below_the_value() {
     assert!(tokens.contains("/day"), "{wide:#?}");
 
     let narrow = render(24);
-    let tokens = narrow
+    let tokens_at = narrow
         .iter()
         .position(|line| line.starts_with("Tokens"))
         .unwrap();
-    assert!(!narrow[tokens].contains("/day"), "{narrow:#?}");
-    assert!(narrow[tokens + 1].contains("/day"), "{narrow:#?}");
+    assert!(!narrow[tokens_at].contains("/day"), "{narrow:#?}");
+    assert!(narrow[tokens_at + 1].contains("/day"), "{narrow:#?}");
 }
 
 #[test]
