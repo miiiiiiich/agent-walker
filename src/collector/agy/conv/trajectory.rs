@@ -70,9 +70,11 @@ fn subagent(blob: &[u8], conversation_id: &str) -> Option<Subagent> {
 
 fn file_uri_to_path(uri: &str) -> String {
     let path = uri.trim_start_matches("file://");
-    let bytes = path.as_bytes();
-    if bytes.len() >= 3 && bytes[0] == b'/' && bytes[2] == b':' && bytes[1].is_ascii_alphabetic() {
-        path[1..].to_owned()
+    if let Some(drive_path) = path.strip_prefix('/')
+        && let [drive, b':', ..] = drive_path.as_bytes()
+        && drive.is_ascii_alphabetic()
+    {
+        drive_path.to_owned()
     } else {
         path.to_owned()
     }

@@ -15,15 +15,20 @@ pub(in crate::share::profile_badge) fn ring(ring: &[Point], epsilon: f64) -> Vec
         ring.iter()
             .map(|point| (point[0] - origin[0]).hypot(point[1] - origin[1])),
     );
-    let head = polyline(&ring[..=far], epsilon);
-    let mut back = ring[far..].to_vec();
-    back.push(origin);
-    let tail = polyline(&back, epsilon);
-    let mut out = head[..head.len() - 1].to_vec();
-    out.extend_from_slice(&tail[..tail.len() - 1]);
+    let head: Vec<Point> = ring.iter().take(far + 1).copied().collect();
+    let back: Vec<Point> = ring.iter().skip(far).copied().chain([origin]).collect();
+    let mut out = polyline(&head, epsilon);
+    out.pop();
+    let mut tail = polyline(&back, epsilon);
+    tail.pop();
+    out.append(&mut tail);
     out
 }
 
+#[expect(
+    clippy::indexing_slicing,
+    reason = "Spans stay inside 0..=last and each split lies strictly between a span's ends; both callers pass at least one point."
+)]
 fn polyline(points: &[Point], epsilon: f64) -> Vec<Point> {
     let last = points.len() - 1;
     let mut keep = vec![false; points.len()];

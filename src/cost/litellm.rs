@@ -66,7 +66,10 @@ fn rate_card(listed: &Rates, keys: &RateKeys) -> Option<RateCard> {
 /// of bounds, there is no tier, and its calls price at standard rates.
 fn service_card(keys: &RateKeys, standard: &RateKeys) -> Option<RateCard> {
     keys.rates[INPUT]?;
-    let listed: Rates = std::array::from_fn(|slot| keys.rates[slot].or(standard.rates[slot]));
+    let mut listed: Rates = keys.rates;
+    for (rate, fallback) in listed.iter_mut().zip(standard.rates) {
+        *rate = rate.or(fallback);
+    }
     rate_card(&listed, keys)
 }
 
@@ -100,8 +103,12 @@ fn long_context(listed: &Rates, keys: &RateKeys, base: &Pricing) -> Option<LongC
         return None;
     }
     let input = tier.rates[INPUT]?;
-    let write = |slot: usize| tier.rates[slot].filter(|rate| *rate > 0.0).or(listed[slot]);
-    let (write_short, write_long) = write_rates(input, write(WRITE_5M), write(WRITE_1H));
+    let write = |tiered: Option<f64>, base: Option<f64>| tiered.filter(|rate| *rate > 0.0).or(base);
+    let (write_short, write_long) = write_rates(
+        input,
+        write(tier.rates[WRITE_5M], listed[WRITE_5M]),
+        write(tier.rates[WRITE_1H], listed[WRITE_1H]),
+    );
     Some(LongContext {
         above_prompt_tokens: tier.above_prompt_tokens,
         rates: Pricing {

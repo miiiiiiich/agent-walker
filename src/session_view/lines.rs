@@ -343,6 +343,7 @@ fn graph(report: &SessionReport, width: usize) -> Vec<Line<'static>> {
     .find(|text| text.chars().count() <= room)
     .unwrap_or_default();
     let mut lines = vec![section_title("TURN LENGTH", &annotation)];
+    let [.., full] = EIGHTHS;
     for row in 0..GRAPH_ROWS {
         let floor = (GRAPH_ROWS - 1 - row) * 8;
         let label = match row {
@@ -358,7 +359,10 @@ fn graph(report: &SessionReport, width: usize) -> Vec<Line<'static>> {
             let filled = filled_eighths(length, top);
             let color = if length >= LONG_TURN_MS { GOLD } else { BLUE };
             Span::styled(
-                EIGHTHS[filled.saturating_sub(floor).min(8)],
+                EIGHTHS
+                    .get(filled.saturating_sub(floor))
+                    .copied()
+                    .unwrap_or(full),
                 Style::default().fg(color),
             )
         }));
@@ -388,7 +392,10 @@ pub(super) fn fit_columns(lengths: &[u64], width: usize) -> Vec<u64> {
         .map(|column| {
             let start = column * lengths.len() / width;
             let end = ((column + 1) * lengths.len() / width).max(start + 1);
-            lengths[start..end].iter().copied().max().unwrap_or(0)
+            lengths
+                .get(start..end)
+                .and_then(|span| span.iter().copied().max())
+                .unwrap_or(0)
         })
         .collect()
 }

@@ -263,7 +263,9 @@ impl Grass {
         while cursor <= summary.period_end {
             let weekday = usize::from(cursor.weekday().number_days_from_sunday());
             let value = value_by_date.get(&cursor).copied().unwrap_or(0);
-            column[weekday] = Some(heat_level(value, &thresholds));
+            if let Some(cell) = column.get_mut(weekday) {
+                *cell = Some(heat_level(value, &thresholds));
+            }
             if weekday == 6 {
                 columns.push(std::mem::replace(&mut column, vec![None; 7]));
             }
@@ -294,7 +296,7 @@ fn quartiles(value_by_date: &BTreeMap<Date, u64>) -> [u64; 3] {
             reason = "Percentile index on a small sorted vec."
         )]
         let index = ((active.len() - 1) as f64 * fraction).round() as usize;
-        active[index]
+        active.get(index).copied().unwrap_or(0)
     };
     [at(0.25), at(0.5), at(0.75)]
 }

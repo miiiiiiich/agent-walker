@@ -170,9 +170,13 @@ impl RateKeys {
                 return;
             }
         };
-        let tier = &mut self.tiers[index];
+        let Some(tier) = self.tiers.get_mut(index) else {
+            return;
+        };
         tier.has_input |= slot == INPUT;
-        tier.rates[slot] = rate;
+        if let Some(listed) = tier.rates.get_mut(slot) {
+            *listed = rate;
+        }
     }
 }
 
@@ -330,7 +334,11 @@ impl FromObject for MaybeEntry {
             };
             let keys = entry.keys_mut(tier);
             match slot {
-                Slot::Base(slot) => keys.rates[slot] = rate,
+                Slot::Base(slot) => {
+                    if let Some(listed) = keys.rates.get_mut(slot) {
+                        *listed = rate;
+                    }
+                }
                 Slot::Tier {
                     slot,
                     label,

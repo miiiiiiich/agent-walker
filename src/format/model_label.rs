@@ -112,8 +112,8 @@ fn short_model_name_raw(name: &str) -> String {
 
 fn claude_version(lower: &str, family: &str) -> Option<String> {
     let is_ver = |seg: &&str| seg.len() <= 2 && seg.chars().all(|c| c.is_ascii_digit());
-    let at = lower.find(&family.to_ascii_lowercase())?;
-    let after: Vec<&str> = lower[at + family.len()..]
+    let (before, after) = lower.split_once(&family.to_ascii_lowercase())?;
+    let after: Vec<&str> = after
         .split('-')
         .filter(|seg| !seg.is_empty())
         .take_while(is_ver)
@@ -122,7 +122,7 @@ fn claude_version(lower: &str, family: &str) -> Option<String> {
     if !after.is_empty() {
         return Some(after.join("."));
     }
-    let mut before: Vec<&str> = lower[..at]
+    let mut before: Vec<&str> = before
         .rsplit('-')
         .filter(|seg| !seg.is_empty())
         .take_while(is_ver)

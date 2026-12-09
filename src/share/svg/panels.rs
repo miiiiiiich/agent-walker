@@ -20,12 +20,13 @@ pub(in crate::share::svg) fn draw_activity(s: &mut String, card: &ShareCard) {
         r#"<text x="{ACT_X}" y="{AXIS_Y}" font-size="15" fill="{C_MUTED}"><tspan fill="{C_TEXT}" font-weight="700">{}/{}</tspan> active</text>"#,
         card.active_days, card.period_days
     );
+    let [.., hottest] = C_HEAT;
     for (col, week) in card.grass.cells.iter().enumerate() {
         for (row, level) in week.iter().enumerate() {
             let fill = match level {
                 None => continue,
                 Some(0) => C_HEAT_ZERO,
-                Some(n) => C_HEAT[(n - 1).min(3)],
+                Some(n) => C_HEAT.get(n - 1).copied().unwrap_or(hottest),
             };
             let x = ACT_X + u32::try_from(col).unwrap_or(0) * pitch;
             let y = y0 + u32::try_from(row).unwrap_or(0) * pitch;
@@ -114,8 +115,9 @@ pub(in crate::share::svg) fn draw_models(s: &mut String, card: &ShareCard) {
     let mut ry = CHART_BASE - full_h + (full_h - block_h) / 2;
     let track_x = MOD_X;
     let track_w = MOD_W;
-    for (index, (name, share, ratio, _formatted)) in card.models.iter().take(4).enumerate() {
-        let grad = C_MODEL[index % C_MODEL.len()];
+    for ((name, share, ratio, _formatted), grad) in
+        card.models.iter().take(4).zip(C_MODEL.iter().cycle())
+    {
         let _ = write!(
             s,
             r#"<text x="{MOD_X}" y="{}" fill="{C_TEXT}" font-size="19">{}</text>"#,

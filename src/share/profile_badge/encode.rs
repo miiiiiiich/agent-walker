@@ -10,7 +10,9 @@ pub(in crate::share::profile_badge) fn base64(bytes: &[u8]) -> String {
         for position in 0..4 {
             if position <= chunk.len() {
                 let sextet = (triple >> (18 - 6 * position)) & 0x3f;
-                out.push(char::from(ALPHABET[sextet as usize]));
+                if let Some(&symbol) = ALPHABET.get(sextet as usize) {
+                    out.push(char::from(symbol));
+                }
             } else {
                 out.push('=');
             }

@@ -86,17 +86,18 @@ impl<F: Formatter> Formatter for EscapeInvisible<F> {
         writer: &mut W,
         fragment: &str,
     ) -> io::Result<()> {
-        let mut start = 0;
-        for (index, ch) in fragment.char_indices() {
-            if must_escape(ch) {
-                self.0
-                    .write_string_fragment(writer, &fragment[start..index])?;
-                for unit in ch.encode_utf16(&mut [0; 2]) {
-                    write!(writer, "\\u{unit:04x}")?;
+        for piece in fragment.split_inclusive(must_escape) {
+            let mut chars = piece.chars();
+            match chars.next_back() {
+                Some(ch) if must_escape(ch) => {
+                    self.0.write_string_fragment(writer, chars.as_str())?;
+                    for unit in ch.encode_utf16(&mut [0; 2]) {
+                        write!(writer, "\\u{unit:04x}")?;
+                    }
                 }
-                start = index + ch.len_utf8();
+                _ => self.0.write_string_fragment(writer, piece)?,
             }
         }
-        self.0.write_string_fragment(writer, &fragment[start..])
+        Ok(())
     }
 }

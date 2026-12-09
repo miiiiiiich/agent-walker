@@ -123,7 +123,7 @@ pub(super) fn fork_marker(value: &Value) -> Option<ForkMarker> {
     let parent = session_ref(named);
     let child = parent.and_then(|(_, rest)| {
         let rest = match rest.strip_prefix(" before event ") {
-            Some(event) => &event[event.find(' ')?..],
+            Some(event) => event.get(event.find(' ')?..)?,
             None => rest,
         };
         session_ref(rest.strip_prefix(" as ")?)
@@ -142,11 +142,9 @@ fn session_ref(text: &str) -> Option<(&str, &str)> {
         let mut values = serde_json::Deserializer::from_str(text).into_iter::<String>();
         values.next()?.ok()?;
         let after = text.get(values.byte_offset()..)?.strip_prefix(" (")?;
-        let end = after.find(')')?;
-        (&after[..end], &after[end + 1..])
+        after.split_once(')')?
     } else {
-        let end = text.find([' ', '.']).unwrap_or(text.len());
-        (&text[..end], &text[end..])
+        text.split_at_checked(text.find([' ', '.']).unwrap_or(text.len()))?
     };
     let valid = !id.is_empty() && !id.contains(char::is_whitespace);
     Some((ident(id).filter(|_| valid)?, rest))

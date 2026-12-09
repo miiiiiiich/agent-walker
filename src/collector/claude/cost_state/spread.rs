@@ -40,10 +40,11 @@ pub(in crate::collector::claude) fn uncounted_calls(
     discount_forks(&mut logs, &mut transcripts, &restarts);
     let mut buckets = Buckets::new();
     for (session, rows) in logs {
-        let Some(calls) = transcripts.remove(session) else {
+        let (Some(calls), Some(restarted)) = (transcripts.remove(session), restarts.get(session))
+        else {
             continue;
         };
-        let runs = runs(&rows, &restarts[session]);
+        let runs = runs(&rows, restarted);
         spread_session(session, &runs, calls, local_offset, &mut buckets);
     }
     buckets.into_values().collect()
@@ -92,12 +93,13 @@ fn log_per_session(per_file: &[(PathBuf, Option<FileEvents>)]) -> HashMap<&str, 
 /// the models it has not used yet; judged by volume alone, it read as carried
 /// and their excess was lost.
 fn restarts(rows: &[CostStateRow]) -> Vec<bool> {
+    let previous = std::iter::once(None).chain(rows.iter().map(Some));
     rows.iter()
-        .enumerate()
-        .map(|(index, row)| {
-            index > 0
-                && row.start_time != rows[index - 1].start_time
-                && !carries(&rows[index - 1], row)
+        .zip(previous)
+        .map(|(row, previous)| {
+            previous.is_some_and(|previous| {
+                row.start_time != previous.start_time && !carries(previous, row)
+            })
         })
         .collect()
 }
@@ -171,11 +173,13 @@ fn spread_session(
     for call in calls {
         let run = match call.timestamp {
             None => Some(last),
-            Some(at) => (0..runs.len())
-                .find(|&index| (index == last && !runs[index].stale) || runs[index].covers(at)),
+            Some(at) => runs
+                .iter()
+                .enumerate()
+                .position(|(index, run)| (index == last && !run.stale) || run.covers(at)),
         };
-        if let Some(run) = run {
-            per_run[run].push(call);
+        if let Some(calls) = run.and_then(|run| per_run.get_mut(run)) {
+            calls.push(call);
         }
     }
     for (row, calls) in runs.iter().zip(per_run) {
@@ -283,16 +287,24 @@ fn split_by_weight(usage: &TokenUsage, weights: &[u64]) -> Vec<TokenUsage> {
     let short = apportion(usage.cache_creation_ephemeral_5m_input_tokens, weights);
     let long = apportion(usage.cache_creation_ephemeral_1h_input_tokens, weights);
     let rest = apportion(unsplit, weights);
-    (0..weights.len())
-        .map(|index| TokenUsage {
-            input_tokens: input[index],
-            output_tokens: output[index],
-            cache_creation_input_tokens: short[index] + long[index] + rest[index],
-            cache_read_input_tokens: reads[index],
-            cache_creation_ephemeral_5m_input_tokens: short[index],
-            cache_creation_ephemeral_1h_input_tokens: long[index],
-            ..TokenUsage::default()
-        })
+    input
+        .into_iter()
+        .zip(output)
+        .zip(reads)
+        .zip(short)
+        .zip(long)
+        .zip(rest)
+        .map(
+            |(((((input, output), reads), short), long), rest)| TokenUsage {
+                input_tokens: input,
+                output_tokens: output,
+                cache_creation_input_tokens: short + long + rest,
+                cache_read_input_tokens: reads,
+                cache_creation_ephemeral_5m_input_tokens: short,
+                cache_creation_ephemeral_1h_input_tokens: long,
+                ..TokenUsage::default()
+            },
+        )
         .collect()
 }
 
@@ -313,7 +325,9 @@ pub(super) fn apportion(total: u64, weights: &[u64]) -> Vec<u64> {
         .into_iter()
         .take(usize::try_from(total - given).unwrap_or(0))
     {
-        shares[index] += 1;
+        if let Some(share) = shares.get_mut(index) {
+            *share += 1;
+        }
     }
     shares
 }

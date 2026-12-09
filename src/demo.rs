@@ -67,15 +67,15 @@ fn pick_skill(rng: &mut Rng, progress: f64) -> Option<String> {
     if progress < 0.4 || !rng.chance(35) {
         return None;
     }
-    let index = match rng.range(0, 100) {
-        0..=29 => 0,
-        30..=54 => 1,
-        55..=74 => 2,
-        75..=86 => 3,
-        87..=94 => 4,
-        _ => 5,
+    let skill = match rng.range(0, 100) {
+        0..=29 => SKILLS[0],
+        30..=54 => SKILLS[1],
+        55..=74 => SKILLS[2],
+        75..=86 => SKILLS[3],
+        87..=94 => SKILLS[4],
+        _ => SKILLS[5],
     };
-    Some(SKILLS[index].to_owned())
+    Some(skill.to_owned())
 }
 
 const CODEX_TOOLS: [(&str, u64); 4] = [
@@ -102,15 +102,15 @@ fn pick_hour(rng: &mut Rng) -> u8 {
 }
 
 fn pick_project(rng: &mut Rng) -> String {
-    let index = match rng.range(0, 100) {
-        0..=39 => 0,
-        40..=64 => 1,
-        65..=79 => 2,
-        80..=89 => 3,
-        90..=95 => 4,
-        _ => 5,
+    let project = match rng.range(0, 100) {
+        0..=39 => PROJECTS[0],
+        40..=64 => PROJECTS[1],
+        65..=79 => PROJECTS[2],
+        80..=89 => PROJECTS[3],
+        90..=95 => PROJECTS[4],
+        _ => PROJECTS[5],
     };
-    PROJECTS[index].to_owned()
+    project.to_owned()
 }
 
 fn pick_claude_model(rng: &mut Rng, progress: f64) -> &'static str {
@@ -245,9 +245,10 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                 for (tool, weight) in CLAUDE_TOOLS {
                     let calls = rng.range(0, weight / 2 + 2);
                     for _ in 0..calls {
-                        let subagent = (tool == "Task").then(|| {
-                            SUBAGENTS[usize::try_from(rng.range(0, 3)).unwrap_or(0)].to_owned()
-                        });
+                        let subagent = (tool == "Task")
+                            .then(|| usize::try_from(rng.range(0, 3)).unwrap_or(0))
+                            .and_then(|index| SUBAGENTS.get(index))
+                            .map(|&name| name.to_owned());
                         collection.tool_events.push(ToolEvent {
                             timestamp: Some(timestamp),
                             session_id: Some(session_id.clone()),

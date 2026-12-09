@@ -133,8 +133,9 @@ impl Generations {
     fn offer(&mut self, key: String, source: TimeSource, event: UsageEvent) {
         match self.index.entry(key) {
             Entry::Occupied(slot) => {
-                let row = &mut self.rows[*slot.get()];
-                if source > row.0 {
+                if let Some(row) = self.rows.get_mut(*slot.get())
+                    && source > row.0
+                {
                     *row = (source, event);
                 }
             }

@@ -109,10 +109,13 @@ pub fn for_summary(summary: &Summary) -> Codename {
     if summary.recent_window_active_days < FLOOR_MIN_DAYS {
         return unranked(ops);
     }
-    let Some(position) = LADDER.iter().position(|(_, min, _)| tokens_per_day >= *min) else {
+    let Some((position, &(rank, band_min, animals))) = LADDER
+        .iter()
+        .enumerate()
+        .find(|(_, (_, min, _))| tokens_per_day >= *min)
+    else {
         return unranked(ops);
     };
-    let (rank, band_min, animals) = LADDER[position];
     // The SS anchor is a contract ("the last step begins at SS_LION_MIN"), so
     // enforce it by direct comparison — the log-position math below can land a
     // value sitting exactly on the anchor one step short through float
@@ -127,11 +130,10 @@ pub fn for_summary(summary: &Summary) -> Codename {
             animals.len(),
         )
     };
-    Codename {
-        ops,
-        animal: animals[step],
-        rank,
-    }
+    let Some(&animal) = animals.get(step) else {
+        return unranked(ops);
+    };
+    Codename { ops, animal, rank }
 }
 
 #[cfg(test)]
@@ -153,17 +155,16 @@ fn unranked(ops: &'static str) -> Codename {
 }
 
 fn band_ceiling(position: usize) -> f64 {
-    if position == 0 {
-        let (_, min, animals) = LADDER[0];
-        debug_assert!(
-            animals.len() >= 2,
-            "the SS band needs at least two animals to anchor its step ratio"
-        );
-        let per_step = (SS_LION_MIN / min).powf(1.0 / (animals.len() as f64 - 1.0));
-        SS_LION_MIN * per_step
-    } else {
-        LADDER[position - 1].1
+    if let Some(&(_, above_min, _)) = position.checked_sub(1).and_then(|above| LADDER.get(above)) {
+        return above_min;
     }
+    let (_, min, animals) = LADDER[0];
+    debug_assert!(
+        animals.len() >= 2,
+        "the SS band needs at least two animals to anchor its step ratio"
+    );
+    let per_step = (SS_LION_MIN / min).powf(1.0 / (animals.len() as f64 - 1.0));
+    SS_LION_MIN * per_step
 }
 
 fn step_index(tokens_per_day: f64, band_min: f64, band_max: f64, steps: usize) -> usize {

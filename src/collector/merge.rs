@@ -67,7 +67,9 @@ pub(in crate::collector) fn dedupe_into<K: Eq + Hash, E>(
     match key {
         Some(key) => {
             if let Some(index) = seen.get(&key).copied() {
-                merge(&mut sink[index], event);
+                if let Some(existing) = sink.get_mut(index) {
+                    merge(existing, event);
+                }
             } else {
                 seen.insert(key, sink.len());
                 sink.push(event);

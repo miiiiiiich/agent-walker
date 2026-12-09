@@ -7,7 +7,10 @@ pub(super) fn strip_common_project_prefix(projects: &mut [ProjectStat]) {
         return;
     }
     loop {
-        let Some((first_segment, _)) = projects[0].name.split_once('/') else {
+        let Some((first_segment, _)) = projects
+            .first()
+            .and_then(|project| project.name.split_once('/'))
+        else {
             return;
         };
         let prefix = format!("{first_segment}/");
@@ -18,7 +21,9 @@ pub(super) fn strip_common_project_prefix(projects: &mut [ProjectStat]) {
             return;
         }
         for project in projects.iter_mut() {
-            project.name = project.name[prefix.len()..].to_owned();
+            if let Some(rest) = project.name.strip_prefix(&prefix) {
+                project.name = rest.to_owned();
+            }
         }
     }
 }

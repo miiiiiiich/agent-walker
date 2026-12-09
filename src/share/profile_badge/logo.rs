@@ -59,9 +59,9 @@ impl Frame {
         let mut low = [f64::INFINITY; 2];
         let mut high = [f64::NEG_INFINITY; 2];
         for point in rings.iter().flatten() {
-            for axis in 0..2 {
-                low[axis] = low[axis].min(point[axis]);
-                high[axis] = high[axis].max(point[axis]);
+            for ((lowest, highest), &value) in low.iter_mut().zip(&mut high).zip(point) {
+                *lowest = lowest.min(value);
+                *highest = highest.max(value);
             }
         }
         let side = (high[0] - low[0]).max(high[1] - low[1]) * (1.0 + 2.0 * MARGIN);
@@ -82,21 +82,21 @@ fn snap(value: f64) -> i32 {
 }
 
 fn drop_repeats(points: &[GridPoint]) -> Vec<GridPoint> {
-    let len = points.len();
-    (0..len)
-        .filter(|&index| points[index] != points[(index + len - 1) % len])
-        .map(|index| points[index])
+    let previous = points.last().into_iter().chain(points);
+    points
+        .iter()
+        .zip(previous)
+        .filter(|(point, previous)| point != previous)
+        .map(|(&point, _)| point)
         .collect()
 }
 
 fn signed_area(points: &[GridPoint]) -> f64 {
-    let len = points.len();
-    let twice: f64 = (0..len)
-        .map(|index| {
-            let [x0, y0] = points[index];
-            let [x1, y1] = points[(index + 1) % len];
-            f64::from(x0) * f64::from(y1) - f64::from(x1) * f64::from(y0)
-        })
+    let next = points.iter().skip(1).chain(points.first());
+    let twice: f64 = points
+        .iter()
+        .zip(next)
+        .map(|(&[x0, y0], &[x1, y1])| f64::from(x0) * f64::from(y1) - f64::from(x1) * f64::from(y0))
         .sum();
     twice / 2.0
 }
