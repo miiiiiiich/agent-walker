@@ -17,7 +17,7 @@ const TWO_COLUMN_MIN_WIDTH: u16 = 80;
 /// The whole dashboard body as one flowing list of lines. Charts and the
 /// two-column section area are rendered into lines (not widgets) so the
 /// entire page scrolls as a unit.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "Flat assembly of the page in decided section order; splitting adds indirection without logic."
 )]

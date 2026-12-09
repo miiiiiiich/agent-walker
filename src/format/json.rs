@@ -188,7 +188,7 @@ fn provider_name(provider: Provider) -> &'static str {
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-#[allow(
+#[expect(
     clippy::struct_field_names,
     reason = "Token units are explicit in the wire contract."
 )]

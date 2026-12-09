@@ -28,7 +28,7 @@ pub(crate) use self::session::SessionModel;
 pub(crate) use self::session::{SessionReport, session_report};
 
 /// Normalize timestamps to the local offset so day/hour buckets follow the user's clock.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "Flat assembly of the Summary struct; splitting adds indirection without logic."
 )]
@@ -668,7 +668,10 @@ mod v09_tests {
     }
 
     #[test]
-    #[allow(clippy::too_many_lines)]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Most of the length is one Collection literal that every windowed section is checked against."
+    )]
     fn v09_sections_follow_the_window_with_tristate_days() {
         let now = datetime!(2026-06-30 12:00 UTC);
         let collection = Collection {

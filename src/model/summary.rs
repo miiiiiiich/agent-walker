@@ -180,7 +180,7 @@ impl ActiveTimeSummary {
         self.active_ms / u64::from(self.window_days.max(1))
     }
 
-    #[allow(clippy::cast_precision_loss, reason = "Display-only share.")]
+    #[expect(clippy::cast_precision_loss, reason = "Display-only share.")]
     pub fn model_share(&self) -> Option<f64> {
         (self.measured_ms > 0)
             .then(|| self.model_ms.min(self.measured_ms) as f64 / self.measured_ms as f64)
@@ -388,7 +388,7 @@ pub struct Orchestration {
 impl Orchestration {
     /// How much of the time agents ran at all had four or more going at once;
     /// absent when none ran.
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "A share of two durations only needs approximate precision."
     )]
@@ -463,7 +463,7 @@ impl ContextSummary {
         }
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "Display-only ratio of u64 token counts."
     )]

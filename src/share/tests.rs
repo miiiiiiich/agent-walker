@@ -252,7 +252,10 @@ fn card_renders_with_charts_and_numbers() {
 
 /// Width the layout assumes for `text` at `size` — the same 0.6em monospace
 /// advance the card budgets with.
-#[allow(clippy::cast_precision_loss, reason = "Test geometry.")]
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Fixture labels are short, so their character counts are exact in f64."
+)]
 fn advance(text: &str, size: f64) -> f64 {
     text.chars().count() as f64 * 0.6 * size
 }

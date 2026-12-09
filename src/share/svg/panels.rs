@@ -38,7 +38,7 @@ pub(in crate::share::svg) fn draw_activity(s: &mut String, card: &ShareCard) {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Chart geometry is display-only."
 )]
@@ -85,7 +85,7 @@ pub(in crate::share::svg) fn draw_hourly(s: &mut String, card: &ShareCard) {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "Chart geometry is display-only."

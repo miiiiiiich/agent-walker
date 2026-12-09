@@ -121,7 +121,7 @@ fn limit_days_keep_all_three_states() {
 }
 
 #[test]
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "Exercise every raw event stream at the same boundaries."
 )]

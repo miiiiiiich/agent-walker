@@ -5,7 +5,7 @@
 //! are never surfaced in the UI — only the rank and the title are — so the
 //! formula stays opaque even though the source is public.
 
-#![allow(
+#![expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

@@ -84,7 +84,7 @@ pub(in crate::ui) fn context_lines(summary: &Summary, width: u16) -> Vec<Line<'s
     lines
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Display-only share of a u64 total."
 )]

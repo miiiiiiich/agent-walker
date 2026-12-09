@@ -10,7 +10,7 @@ pub(super) fn kv_label_width(width: u16) -> usize {
     if width < 40 { 11 } else { 17 }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -144,7 +144,7 @@ pub(super) fn kv(label: &str, value: &str, label_width: usize) -> Line<'static> 
     ])
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

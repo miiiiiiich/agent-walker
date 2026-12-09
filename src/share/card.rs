@@ -46,13 +46,13 @@ pub(crate) struct Grass {
 }
 
 impl ShareCard {
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "Ratios and percentages are display-only."
     )]
-    #[allow(
+    #[expect(
         clippy::too_many_lines,
         reason = "Flat extraction of every card stat in one pass."
     )]
@@ -289,7 +289,7 @@ fn quartiles(value_by_date: &BTreeMap<Date, u64>) -> [u64; 3] {
         return [0, 0, 0];
     }
     let at = |fraction: f64| -> u64 {
-        #[allow(
+        #[expect(
             clippy::cast_precision_loss,
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,

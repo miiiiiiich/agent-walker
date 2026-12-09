@@ -87,7 +87,7 @@ fn build_hero(summary: &Summary, separator: &'static str, compact: bool) -> Line
     Line::from(spans)
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     reason = "Display-only percentage."

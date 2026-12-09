@@ -32,7 +32,7 @@ pub(crate) fn session_day_bounds(
     bounds
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "avg_concurrency is a display-only weighted mean, never fed back into integer math."
 )]

@@ -96,7 +96,7 @@ pub fn collect(
     collection
 }
 
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "One pass over the rollout feeding every collector; splitting adds indirection without logic."
 )]

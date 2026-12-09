@@ -5,9 +5,9 @@ use time::{Date, Duration, UtcOffset};
 use crate::model::{Collection, CreditsHistory};
 use crate::timestamp::local_date;
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
-    reason = "Credits are a display quantity; nano-AIU never approaches 2^52."
+    reason = "Credits are shown rounded; a day would need millions of AIU before rounding could tie two peak days."
 )]
 pub(super) fn credits_history(
     collection: &Collection,

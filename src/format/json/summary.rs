@@ -63,7 +63,7 @@ impl SummaryDto {
         }
     }
 
-    #[allow(
+    #[expect(
         clippy::too_many_lines,
         reason = "Flat mapping of the output contract's named fields."
     )]
@@ -184,7 +184,7 @@ impl SummaryDto {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Ratios are approximate; integer counters stay exact."
 )]

@@ -7,7 +7,7 @@ use crate::ui::{theme, utils};
 
 /// Fix the y-axis at 0-100% so a quiet month cannot inflate a low-use day
 /// into a full column.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

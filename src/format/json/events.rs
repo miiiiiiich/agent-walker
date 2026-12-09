@@ -22,10 +22,6 @@ pub(in crate::format::json) struct EventsDto {
 }
 
 impl EventsDto {
-    #[allow(
-        clippy::too_many_lines,
-        reason = "Each collector list maps independently to its wire rows."
-    )]
     pub(in crate::format::json) fn new(collection: &Collection, window: EventWindow) -> Self {
         Self {
             usage_events: window.rows(

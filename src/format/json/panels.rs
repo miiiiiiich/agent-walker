@@ -75,7 +75,7 @@ struct ActiveDayDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-#[allow(
+#[expect(
     clippy::struct_field_names,
     reason = "The wire contract includes units on every duration."
 )]

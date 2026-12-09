@@ -39,7 +39,7 @@ pub(in crate::share) fn number_markup(text: &str, size: f64) -> String {
     out
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Layout geometry is display-only."
 )]
