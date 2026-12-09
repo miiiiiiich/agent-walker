@@ -35,11 +35,15 @@ pub(crate) fn output() -> Output {
 }
 
 pub(crate) fn print(lines: &[Line<'_>], color: bool) -> Result<()> {
-    print_bytes(&mut io::stdout().lock(), &render(lines, color)?)
+    print_bytes(&mut io::stdout().lock(), &render(lines, color)?).context("write to stdout")
 }
 
 pub(crate) fn print_text(text: &str) -> Result<()> {
-    print_bytes(&mut io::stdout().lock(), text.as_bytes())
+    print_bytes(&mut io::stdout().lock(), text.as_bytes()).context("write to stdout")
+}
+
+pub(crate) fn eprint_text(text: &str) -> Result<()> {
+    print_bytes(&mut io::stderr().lock(), text.as_bytes()).context("write to stderr")
 }
 
 fn render(lines: &[Line<'_>], color: bool) -> Result<Vec<u8>> {
@@ -48,10 +52,10 @@ fn render(lines: &[Line<'_>], color: bool) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn print_bytes(out: &mut impl Write, bytes: &[u8]) -> Result<()> {
+fn print_bytes(out: &mut impl Write, bytes: &[u8]) -> io::Result<()> {
     match out.write_all(bytes).and_then(|()| out.flush()) {
         Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
-        other => other.context("write to stdout"),
+        other => other,
     }
 }
 
