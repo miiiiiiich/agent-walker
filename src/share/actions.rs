@@ -22,10 +22,6 @@ pub fn save(card: &ShareCard, path: &Path) -> Result<()> {
 }
 
 /// The card is opaque, so premultiplied RGBA equals straight RGBA.
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "Pixmap dimensions are small."
-)]
 pub fn copy_image(card: &ShareCard) -> Result<()> {
     let pixmap = render_pixmap(card)?;
     let image = arboard::ImageData {

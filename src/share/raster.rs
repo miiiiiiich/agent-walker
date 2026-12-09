@@ -24,7 +24,7 @@ pub(crate) fn render_pixmap(card: &ShareCard) -> Result<resvg::tiny_skia::Pixmap
 
     let scale = 2.0_f32;
     let size = tree.size();
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "Card dimensions are fixed and small."

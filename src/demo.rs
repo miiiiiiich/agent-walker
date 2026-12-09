@@ -167,7 +167,7 @@ fn turn_duration_ms(rng: &mut Rng) -> u64 {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Synthetic noise factor is below 200; no precision at stake."
 )]
@@ -182,7 +182,7 @@ fn daily_volume(rng: &mut Rng, progress: f64, weekday: Weekday) -> u64 {
     let noise = rng.range(50, 160) as f64 / 100.0;
     let weekend = matches!(weekday, Weekday::Saturday | Weekday::Sunday);
     let weekend_factor = if weekend { 0.35 } else { 1.0 };
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
         reason = "Synthetic volumes are small positive numbers."
@@ -192,7 +192,7 @@ fn daily_volume(rng: &mut Rng, progress: f64, weekday: Weekday) -> u64 {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Day indices are tiny; precision is irrelevant for fake data."
 )]
@@ -299,10 +299,6 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
     collection
 }
 
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "Day indices are tiny; precision is irrelevant for fake data."
-)]
 fn pick_codex_model(rng: &mut Rng, progress: f64) -> &'static str {
     if progress > 0.75 && rng.chance(80) {
         "gpt-6-astra"
@@ -313,7 +309,7 @@ fn pick_codex_model(rng: &mut Rng, progress: f64) -> &'static str {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Day indices are tiny; precision is irrelevant for fake data."
 )]
@@ -406,7 +402,7 @@ fn codex_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection
 }
 
 #[cfg(test)]
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Day indices are tiny; precision is irrelevant for fake data."
 )]

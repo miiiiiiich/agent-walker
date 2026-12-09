@@ -348,7 +348,7 @@ fn priced(
     cost_at(&rates, usage) * pricing.multiplier(billing)
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Token counts are far below 2^52; estimate precision is dominated by pricing anyway."
 )]

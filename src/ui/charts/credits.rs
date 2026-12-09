@@ -11,7 +11,7 @@ use crate::ui::{theme, utils};
 /// already happened, never a remaining-quota meter. A zero day on the
 /// baseline renders as a faint dot so "no spend" reads differently from
 /// "tiny spend".
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

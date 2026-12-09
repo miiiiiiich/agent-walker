@@ -99,7 +99,7 @@ pub(super) fn column_chart_lines(
     out
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,

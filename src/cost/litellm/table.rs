@@ -203,7 +203,7 @@ impl<'de> Visitor<'de> for ScalarVisitor {
         formatter.write_str("any JSON value")
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "Same conversion as `serde_json::Value::as_f64`."
     )]
@@ -211,7 +211,7 @@ impl<'de> Visitor<'de> for ScalarVisitor {
         Ok(Scalar::Number(value as f64))
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "Same conversion as `serde_json::Value::as_f64`."
     )]

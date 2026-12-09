@@ -320,7 +320,10 @@ mod tests {
     fn mtime_floor_drops_events_before_the_window() {
         let dir = TempDir::new().expect("tempdir");
         write_db(dir.path());
-        #[allow(clippy::duration_suboptimal_units)] // millis is a unix timestamp, not a span
+        #[expect(
+            clippy::duration_suboptimal_units,
+            reason = "The millis are a unix timestamp, not a span."
+        )]
         let floor = std::time::UNIX_EPOCH + Duration::from_millis(1_781_542_500_000);
         let collection = collect(dir.path(), Some(floor), false, UtcOffset::UTC);
         assert!(collection.usage_events.is_empty());

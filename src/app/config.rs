@@ -20,10 +20,6 @@ use crate::summary_view::SummaryArgs;
     args_conflicts_with_subcommands = true,
     disable_help_subcommand = true
 )]
-#[allow(
-    clippy::struct_excessive_bools,
-    reason = "Each bool is an independent CLI flag, not a state machine."
-)]
 pub struct Args {
     #[command(subcommand)]
     pub command: Option<Command>,

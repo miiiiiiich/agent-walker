@@ -15,10 +15,6 @@ use crate::model::{
 use super::turns::is_human_turn;
 use super::{parse_timestamp, session_id_field, string_field, u64_field};
 
-#[allow(
-    clippy::too_many_arguments,
-    reason = "Per-line parse context; bundling into a struct adds noise for one caller."
-)]
 pub(in crate::collector::claude) fn parse_line(
     value: &Value,
     path: &Path,

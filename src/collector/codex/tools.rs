@@ -32,7 +32,7 @@ pub(super) struct ToolState {
     counted: HashSet<String>,
 }
 
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "Per-line parse context; bundling into a struct adds noise for one caller."
 )]
@@ -95,7 +95,7 @@ pub(super) fn collect_tool_event(
     });
 }
 
-#[allow(
+#[expect(
     clippy::too_many_arguments,
     reason = "Per-line parse context; bundling into a struct adds noise for one caller."
 )]

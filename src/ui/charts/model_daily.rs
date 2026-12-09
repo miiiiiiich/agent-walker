@@ -11,13 +11,13 @@ use crate::ui::{theme, utils};
 /// Daily volume as stacked per-model bars, rendered by hand: one column per
 /// day (or per day-bucket on narrow terminals), each half-cell colored by
 /// the segment that owns it, preventing overlapping stacked-bar painting.
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "Chart geometry is display-only."
 )]
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "Flat renderer: bucketing, scaling, and cell painting in one pass."
 )]

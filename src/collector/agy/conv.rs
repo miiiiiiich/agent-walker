@@ -435,7 +435,6 @@ pub(super) mod tests {
         out
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn gen_blob(
         model_enum: u64,
         input: u64,

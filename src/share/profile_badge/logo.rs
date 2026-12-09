@@ -73,7 +73,7 @@ impl Frame {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     reason = "Every point lies inside the frame, so on the small grid."
 )]

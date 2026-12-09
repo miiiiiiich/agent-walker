@@ -26,7 +26,7 @@ pub(in crate::ui) fn hourly_chart_lines(
             }
         });
 
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         reason = "Chart geometry is display-only."
     )]
@@ -44,7 +44,7 @@ pub(in crate::ui) fn hourly_chart_lines(
             baseline: " ",
         })
         .collect();
-    #[allow(
+    #[expect(
         clippy::cast_precision_loss,
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,

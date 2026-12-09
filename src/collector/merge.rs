@@ -92,7 +92,7 @@ fn absorb_file_stats(collection: &mut Collection, events: &FileEvents) {
 /// order doesn't put originals first (`archived_sessions` sorts before
 /// `sessions` wholesale), so first-seen-wins would let a replay shift an
 /// event's day attribution.
-#[allow(
+#[expect(
     clippy::too_many_lines,
     reason = "One homogeneous keyed-dedupe loop per event kind; splitting them adds indirection without reuse and the count grows with event kinds, not complexity."
 )]

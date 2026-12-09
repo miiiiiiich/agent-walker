@@ -1,6 +1,6 @@
 use time::Date;
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Human-facing compact units only need approximate decimal formatting."
 )]
@@ -20,7 +20,7 @@ pub fn format_tokens(tokens: u64) -> String {
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_precision_loss,
     reason = "Percentages are display-only and do not feed back into calculations."
 )]
@@ -43,7 +43,7 @@ pub fn format_count(value: usize) -> String {
     out
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     reason = "Display-only rounding of non-negative cost estimates."
