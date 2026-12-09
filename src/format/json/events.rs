@@ -127,33 +127,6 @@ impl EventsDto {
     }
 }
 
-fn source_name(source: SourceKind) -> &'static str {
-    match source {
-        SourceKind::Main => "main",
-        SourceKind::Subagent => "subagent",
-        SourceKind::Background => "background",
-    }
-}
-
-fn sessions(collection: &Collection, window: EventWindow) -> Vec<SessionDto> {
-    let bounds = session_day_bounds(collection, window.start, window.end, window.offset);
-    let mut rows = bounds
-        .into_iter()
-        .map(|((session_id, date), (first_at, last_at))| SessionDto {
-            session_id: session_id.to_owned(),
-            date,
-            first_at: to_local(first_at, window.offset).unwrap_or(first_at),
-            last_at: to_local(last_at, window.offset).unwrap_or(last_at),
-        })
-        .collect::<Vec<_>>();
-    rows.sort_by(|left, right| {
-        left.first_at
-            .cmp(&right.first_at)
-            .then_with(|| left.session_id.cmp(&right.session_id))
-    });
-    rows
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct UsageDto {
@@ -258,4 +231,31 @@ struct PaceDto {
     #[serde(with = "time::serde::rfc3339")]
     at: OffsetDateTime,
     gap_ms: u64,
+}
+
+const fn source_name(source: SourceKind) -> &'static str {
+    match source {
+        SourceKind::Main => "main",
+        SourceKind::Subagent => "subagent",
+        SourceKind::Background => "background",
+    }
+}
+
+fn sessions(collection: &Collection, window: EventWindow) -> Vec<SessionDto> {
+    let bounds = session_day_bounds(collection, window.start, window.end, window.offset);
+    let mut rows = bounds
+        .into_iter()
+        .map(|((session_id, date), (first_at, last_at))| SessionDto {
+            session_id: session_id.to_owned(),
+            date,
+            first_at: to_local(first_at, window.offset).unwrap_or(first_at),
+            last_at: to_local(last_at, window.offset).unwrap_or(last_at),
+        })
+        .collect::<Vec<_>>();
+    rows.sort_by(|left, right| {
+        left.first_at
+            .cmp(&right.first_at)
+            .then_with(|| left.session_id.cmp(&right.session_id))
+    });
+    rows
 }

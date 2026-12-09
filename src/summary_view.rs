@@ -1,6 +1,10 @@
 //! `agent-walker summary`: the share card's codename and numbers, printed for a
 //! person, or with `--json` handed to a program as data.
 
+mod lines;
+#[cfg(test)]
+mod tests;
+
 use std::io;
 
 use anyhow::Result;
@@ -10,10 +14,6 @@ use crate::format::write_json_summary;
 use crate::model::AppSummary;
 use crate::printed;
 use crate::share::{ShareCard, card_svg};
-
-mod lines;
-#[cfg(test)]
-mod tests;
 
 #[derive(Debug, clap::Args)]
 pub struct SummaryArgs {

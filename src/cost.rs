@@ -1,17 +1,17 @@
 //! Pricing comes from `LiteLLM`'s community pricing database, so rate changes
 //! are tracked upstream without a release.
 
+mod billing;
+mod litellm;
+mod remote;
+mod validate;
+
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Billing, CostTally, TokenUsage, UsageGranularity};
-
-mod billing;
-mod litellm;
-mod remote;
-mod validate;
 
 pub(crate) use remote::spawn_pricing_refresh;
 
@@ -123,22 +123,12 @@ struct RateCard {
 }
 
 impl RateCard {
-    fn rates_for(&self, usage: &TokenUsage) -> Pricing {
+    const fn rates_for(&self, usage: &TokenUsage) -> Pricing {
         match self.long_context {
             Some(tier) if prompt_tokens(usage) > tier.above_prompt_tokens => tier.rates,
             _ => self.base,
         }
     }
-}
-
-/// The threshold measures the whole prompt. `input_tokens` is fresh input
-/// only, and counting just that would leave a mostly-cached long call at
-/// base rates.
-fn prompt_tokens(usage: &TokenUsage) -> u64 {
-    usage
-        .input_tokens
-        .saturating_add(usage.cache_read_input_tokens)
-        .saturating_add(usage.cache_creation_input_tokens)
 }
 
 #[derive(Deserialize)]
@@ -152,6 +142,59 @@ struct Snapshot {
     /// Model name as logged -> its pricing, or `None` when nothing matches.
     #[serde(skip)]
     resolved: RwLock<HashMap<String, Option<ModelPricing>>>,
+}
+
+impl Snapshot {
+    /// Every usage event looks its model up, and a name with no exact key
+    /// scans the whole table; each distinct name is resolved once per
+    /// snapshot instead.
+    fn resolve(&self, model_name: &str) -> Option<ModelPricing> {
+        if let Some(resolved) = self
+            .resolved
+            .read()
+            .ok()
+            .and_then(|memo| memo.get(model_name).copied())
+        {
+            return resolved;
+        }
+        let resolved = self.match_name(model_name);
+        if let Ok(mut memo) = self.resolved.write() {
+            memo.insert(model_name.to_owned(), resolved);
+        }
+        resolved
+    }
+
+    /// Exact snapshot match first, then the longest snapshot key the name
+    /// extends with a date suffix (`claude-sonnet-4-5-20250929` ->
+    /// `claude-sonnet-4-5`) or the `-latest` alias (`claude-sonnet-4-5-latest`).
+    /// A plain word suffix (`gemini-pro-default`) must not match a shorter
+    /// base key. Retry dotted version segments as dashed only as a fallback,
+    /// so ids whose pricing keys genuinely contain dots (`gpt-3.5-turbo`)
+    /// resolve exactly first.
+    fn match_name(&self, model_name: &str) -> Option<ModelPricing> {
+        let mut name = normalize(model_name);
+        if name == "codex" || name == "openai" || name == "codex-auto-review" {
+            CODEX_DEFAULT_MODEL.clone_into(&mut name);
+        }
+        if let Some(pricing) = lookup(self, &name) {
+            return Some(pricing);
+        }
+        let dashed = name.replace('.', "-");
+        if dashed != name {
+            return lookup(self, &dashed);
+        }
+        None
+    }
+}
+
+/// The threshold measures the whole prompt. `input_tokens` is fresh input
+/// only, and counting just that would leave a mostly-cached long call at
+/// base rates.
+const fn prompt_tokens(usage: &TokenUsage) -> u64 {
+    usage
+        .input_tokens
+        .saturating_add(usage.cache_read_input_tokens)
+        .saturating_add(usage.cache_creation_input_tokens)
 }
 
 fn loaded() -> &'static RwLock<Option<Snapshot>> {
@@ -220,49 +263,6 @@ pub fn pricing_for(model_name: &str) -> Option<Pricing> {
 
 fn model_pricing(model_name: &str) -> Option<ModelPricing> {
     loaded().read().ok()?.as_ref()?.resolve(model_name)
-}
-
-impl Snapshot {
-    /// Every usage event looks its model up, and a name with no exact key
-    /// scans the whole table; each distinct name is resolved once per
-    /// snapshot instead.
-    fn resolve(&self, model_name: &str) -> Option<ModelPricing> {
-        if let Some(resolved) = self
-            .resolved
-            .read()
-            .ok()
-            .and_then(|memo| memo.get(model_name).copied())
-        {
-            return resolved;
-        }
-        let resolved = self.match_name(model_name);
-        if let Ok(mut memo) = self.resolved.write() {
-            memo.insert(model_name.to_owned(), resolved);
-        }
-        resolved
-    }
-
-    /// Exact snapshot match first, then the longest snapshot key the name
-    /// extends with a date suffix (`claude-sonnet-4-5-20250929` ->
-    /// `claude-sonnet-4-5`) or the `-latest` alias (`claude-sonnet-4-5-latest`).
-    /// A plain word suffix (`gemini-pro-default`) must not match a shorter
-    /// base key. Retry dotted version segments as dashed only as a fallback,
-    /// so ids whose pricing keys genuinely contain dots (`gpt-3.5-turbo`)
-    /// resolve exactly first.
-    fn match_name(&self, model_name: &str) -> Option<ModelPricing> {
-        let mut name = normalize(model_name);
-        if name == "codex" || name == "openai" || name == "codex-auto-review" {
-            CODEX_DEFAULT_MODEL.clone_into(&mut name);
-        }
-        if let Some(pricing) = lookup(self, &name) {
-            return Some(pricing);
-        }
-        let dashed = name.replace('.', "-");
-        if dashed != name {
-            return lookup(self, &dashed);
-        }
-        None
-    }
 }
 
 fn lookup(snapshot: &Snapshot, name: &str) -> Option<ModelPricing> {
@@ -364,7 +364,7 @@ fn cost_at(rates: &Pricing, usage: &TokenUsage) -> f64 {
 /// The cache writes at the 5m and the 1h rate. The split comes from
 /// untrusted logs; if it is absent, broken, or would overflow, every write
 /// is at the 5m rate.
-pub fn write_split(usage: &TokenUsage) -> (u64, u64) {
+pub const fn write_split(usage: &TokenUsage) -> (u64, u64) {
     let split = usage
         .cache_creation_ephemeral_5m_input_tokens
         .checked_add(usage.cache_creation_ephemeral_1h_input_tokens);

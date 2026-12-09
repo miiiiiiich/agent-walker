@@ -4,6 +4,13 @@
 //! the whole DB into memory first — keeps memory proportional to the
 //! recent-window rows we actually parse, not the entire history.
 
+mod legacy;
+mod parts;
+mod v2;
+
+#[cfg(test)]
+mod fixtures;
+
 use std::collections::{HashMap, HashSet};
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -18,15 +25,14 @@ use crate::collector::store::{open_store, read_deadline};
 use crate::model::{Collection, Provider, TokenUsage};
 use crate::timestamp::{from_unix_millis, to_local};
 
-mod legacy;
-mod parts;
-mod v2;
-
-#[cfg(test)]
-mod fixtures;
-
 use legacy::{parse_messages, parse_tool_parts};
 use v2::parse_session_messages;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Generation {
+    Legacy,
+    V2,
+}
 
 pub fn collect(
     root: &Path,
@@ -135,12 +141,6 @@ fn resolve_db_paths(root: &Path, override_db: Option<OsString>) -> Vec<PathBuf> 
     // Deterministic order so files_seen / parse order doesn't depend on the FS.
     paths.sort();
     paths
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Generation {
-    Legacy,
-    V2,
 }
 
 /// Reasoning is folded into output, the inclusive convention the other

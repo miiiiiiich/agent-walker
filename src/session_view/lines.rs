@@ -26,6 +26,12 @@ const EIGHTHS: [&str; 9] = [" ", "▁", "▂", "▃", "▄", "▅", "▆", "▇"
 const DASH: &str = "—";
 const TOP_ITEMS: usize = 3;
 
+pub(super) struct Row {
+    pub(super) label: &'static str,
+    value: String,
+    details: Vec<String>,
+}
+
 pub(super) fn lines(report: &SessionReport, width: usize, offset: UtcOffset) -> Vec<Line<'static>> {
     let mut left = heading(report, width, offset);
     let context = context_row(report);
@@ -78,12 +84,6 @@ fn moment(at: OffsetDateTime, offset: UtcOffset) -> String {
         at.hour(),
         at.minute()
     )
-}
-
-pub(super) struct Row {
-    pub(super) label: &'static str,
-    value: String,
-    details: Vec<String>,
 }
 
 fn row(label: &'static str, value: impl Into<String>, details: Vec<String>) -> Row {

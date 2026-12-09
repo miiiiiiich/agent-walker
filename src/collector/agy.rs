@@ -1,3 +1,7 @@
+mod conv;
+mod history;
+mod log;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::SystemTime;
@@ -6,10 +10,6 @@ use time::UtcOffset;
 
 use crate::collector::{FileEvents, list_files, merge_into, parse_files_cached};
 use crate::model::{Collection, Provider, SessionTouch, SourceKind};
-
-mod conv;
-mod history;
-mod log;
 
 const CLI_STORE: &str = "antigravity-cli";
 const APP_STORE: &str = "antigravity";

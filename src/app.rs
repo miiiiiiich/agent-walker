@@ -1,3 +1,5 @@
+mod config;
+
 use std::fs;
 use std::io::{self, BufWriter};
 use std::path::PathBuf;
@@ -22,8 +24,6 @@ use crate::share::{ShareCard, profile_badge_markdown, render_png};
 use crate::summary_view;
 use crate::timestamp::now_local;
 use crate::ui;
-
-mod config;
 
 #[expect(
     clippy::pub_use,

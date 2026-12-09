@@ -45,10 +45,6 @@ const MAX_RETURNED_BYTES: u64 = 1 << 30;
 /// VM instructions between deadline checks.
 const BUDGET_CHECK_OPS: i32 = 10_000;
 
-pub(in crate::collector) fn read_deadline() -> Instant {
-    Instant::now() + READ_BUDGET
-}
-
 /// A read-only connection plus what its queries may still return.
 pub(in crate::collector) struct Store {
     conn: Connection,
@@ -61,6 +57,66 @@ impl Deref for Store {
     fn deref(&self) -> &Connection {
         &self.conn
     }
+}
+
+impl Store {
+    /// Whether `table` is an ordinary table (by SQLite's own classification,
+    /// not its SQL text) and each of `columns` one of its stored columns.
+    /// Every table a collector queries is checked first: a view, virtual
+    /// table or generated column of the same name would run SQL the store
+    /// chose. The PRAGMA statements are used rather than their table-valued
+    /// `pragma_*` functions, which a store's own table of that name shadows.
+    pub(in crate::collector) fn has_table(&self, table: &str, columns: &[&str]) -> bool {
+        let mut kinds = Vec::new();
+        let listed = self.conn.pragma(Some("main"), "table_list", table, |row| {
+            kinds.push(row.get::<_, String>("type")?);
+            Ok(())
+        });
+        if listed.is_err() || kinds != ["table"] {
+            return false;
+        }
+        let mut stored = Vec::new();
+        let described = self.conn.pragma(Some("main"), "table_xinfo", table, |row| {
+            if row.get::<_, i64>("hidden")? == 0 {
+                stored.push(row.get::<_, String>("name")?);
+            }
+            Ok(())
+        });
+        described.is_ok()
+            && columns
+                .iter()
+                .all(|column| stored.iter().any(|name| name.eq_ignore_ascii_case(column)))
+    }
+
+    /// Charges the text and blob bytes of `row`'s first `columns` values,
+    /// before the caller copies them out; an error once the store's budget is
+    /// spent, after which the caller stops reading (`spent`).
+    pub(in crate::collector) fn charge(&self, row: &Row, columns: usize) -> rusqlite::Result<()> {
+        let mut bytes = 0_u64;
+        for index in 0..columns {
+            if let ValueRef::Text(value) | ValueRef::Blob(value) = row.get_ref(index)? {
+                bytes = bytes.saturating_add(value.len() as u64);
+            }
+        }
+        let remaining = self.return_budget.get();
+        if bytes > remaining {
+            self.return_budget.set(0);
+            return Err(rusqlite::Error::SqliteFailure(
+                ffi::Error::new(ffi::SQLITE_TOOBIG),
+                Some("store returned more than its read budget".to_owned()),
+            ));
+        }
+        self.return_budget.set(remaining - bytes);
+        Ok(())
+    }
+
+    pub(in crate::collector) const fn spent(&self) -> bool {
+        self.return_budget.get() == 0
+    }
+}
+
+pub(in crate::collector) fn read_deadline() -> Instant {
+    Instant::now() + READ_BUDGET
 }
 
 /// Opens `path` read-only. SQLite resolves symlinks and works on the files
@@ -116,62 +172,6 @@ fn sole_regular_file(meta: &Metadata) -> bool {
 #[cfg(not(unix))]
 fn sole_regular_file(meta: &Metadata) -> bool {
     meta.is_file()
-}
-
-impl Store {
-    /// Whether `table` is an ordinary table (by SQLite's own classification,
-    /// not its SQL text) and each of `columns` one of its stored columns.
-    /// Every table a collector queries is checked first: a view, virtual
-    /// table or generated column of the same name would run SQL the store
-    /// chose. The PRAGMA statements are used rather than their table-valued
-    /// `pragma_*` functions, which a store's own table of that name shadows.
-    pub(in crate::collector) fn has_table(&self, table: &str, columns: &[&str]) -> bool {
-        let mut kinds = Vec::new();
-        let listed = self.conn.pragma(Some("main"), "table_list", table, |row| {
-            kinds.push(row.get::<_, String>("type")?);
-            Ok(())
-        });
-        if listed.is_err() || kinds != ["table"] {
-            return false;
-        }
-        let mut stored = Vec::new();
-        let described = self.conn.pragma(Some("main"), "table_xinfo", table, |row| {
-            if row.get::<_, i64>("hidden")? == 0 {
-                stored.push(row.get::<_, String>("name")?);
-            }
-            Ok(())
-        });
-        described.is_ok()
-            && columns
-                .iter()
-                .all(|column| stored.iter().any(|name| name.eq_ignore_ascii_case(column)))
-    }
-
-    /// Charges the text and blob bytes of `row`'s first `columns` values,
-    /// before the caller copies them out; an error once the store's budget is
-    /// spent, after which the caller stops reading (`spent`).
-    pub(in crate::collector) fn charge(&self, row: &Row, columns: usize) -> rusqlite::Result<()> {
-        let mut bytes = 0_u64;
-        for index in 0..columns {
-            if let ValueRef::Text(value) | ValueRef::Blob(value) = row.get_ref(index)? {
-                bytes = bytes.saturating_add(value.len() as u64);
-            }
-        }
-        let remaining = self.return_budget.get();
-        if bytes > remaining {
-            self.return_budget.set(0);
-            return Err(rusqlite::Error::SqliteFailure(
-                ffi::Error::new(ffi::SQLITE_TOOBIG),
-                Some("store returned more than its read budget".to_owned()),
-            ));
-        }
-        self.return_budget.set(remaining - bytes);
-        Ok(())
-    }
-
-    pub(in crate::collector) fn spent(&self) -> bool {
-        self.return_budget.get() == 0
-    }
 }
 
 fn sidecar(path: &Path, suffix: &str) -> PathBuf {

@@ -23,7 +23,7 @@ pub(super) const HEAT_RAMP: [Color; 4] = [
 ];
 pub(super) const HEAT_ZERO: Color = Color::Rgb(33, 38, 45);
 
-pub(super) fn provider_color(provider: Provider) -> Color {
+pub(super) const fn provider_color(provider: Provider) -> Color {
     match provider {
         Provider::Claude => HOT,
         Provider::Codex => GREEN,
@@ -35,7 +35,7 @@ pub(super) fn provider_color(provider: Provider) -> Color {
     }
 }
 
-pub(super) fn model_color(index: usize) -> Color {
+pub(super) const fn model_color(index: usize) -> Color {
     match index % 6 {
         0 => BLUE,
         1 => GREEN,

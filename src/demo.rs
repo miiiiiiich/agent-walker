@@ -14,27 +14,6 @@ use crate::model::{
 };
 use crate::timestamp::now_local;
 
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        self.0 = x;
-        x
-    }
-
-    fn range(&mut self, lo: u64, hi: u64) -> u64 {
-        lo + self.next() % (hi - lo).max(1)
-    }
-
-    fn chance(&mut self, percent: u64) -> bool {
-        self.next() % 100 < percent
-    }
-}
-
 const PROJECTS: [&str; 6] = [
     "acme/web-app",
     "acme/api",
@@ -66,6 +45,38 @@ const SKILLS: [&str; 6] = [
     "ref:api",
 ];
 
+const CODEX_TOOLS: [(&str, u64); 4] = [
+    ("shell", 55),
+    ("apply_patch", 30),
+    ("update_plan", 10),
+    ("web_search", 5),
+];
+
+const HOUR_WEIGHTS: [u64; 24] = [
+    4, 2, 1, 0, 0, 0, 0, 1, 2, 4, 6, 7, 8, 8, 9, 10, 12, 10, 8, 7, 8, 9, 8, 6,
+];
+
+struct Rng(u64);
+
+impl Rng {
+    const fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x
+    }
+
+    fn range(&mut self, lo: u64, hi: u64) -> u64 {
+        lo + self.next() % (hi - lo).max(1)
+    }
+
+    const fn chance(&mut self, percent: u64) -> bool {
+        self.next() % 100 < percent
+    }
+}
+
 fn pick_skill(rng: &mut Rng, progress: f64) -> Option<String> {
     if progress < 0.4 || !rng.chance(35) {
         return None;
@@ -80,17 +91,6 @@ fn pick_skill(rng: &mut Rng, progress: f64) -> Option<String> {
     };
     Some(skill.to_owned())
 }
-
-const CODEX_TOOLS: [(&str, u64); 4] = [
-    ("shell", 55),
-    ("apply_patch", 30),
-    ("update_plan", 10),
-    ("web_search", 5),
-];
-
-const HOUR_WEIGHTS: [u64; 24] = [
-    4, 2, 1, 0, 0, 0, 0, 1, 2, 4, 6, 7, 8, 8, 9, 10, 12, 10, 8, 7, 8, 9, 8, 6,
-];
 
 fn pick_hour(rng: &mut Rng) -> u8 {
     let total: u64 = HOUR_WEIGHTS.iter().sum();

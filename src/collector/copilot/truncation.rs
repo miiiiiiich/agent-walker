@@ -19,6 +19,47 @@ pub(super) struct FirstExit {
     pub(super) key: String,
 }
 
+#[derive(Default)]
+pub(super) struct Truncated {
+    /// Per session and model, the first exit read in the session's
+    /// truncated journal.
+    first_exits: HashMap<String, HashMap<String, FirstExit>>,
+    cumulatives: HashMap<String, RawCounters>,
+}
+
+impl Truncated {
+    /// By the session a receipt names and by the one it's filed under: an
+    /// exit holds the copied receipts read before it whatever they name.
+    fn covers(&self, journal: Option<&str>, keyed: &KeyedUsageEvent) -> bool {
+        let event = &keyed.event;
+        let (Some(model), Some(time)) = (event.model.as_deref(), event.timestamp) else {
+            return false;
+        };
+        let copied = keyed.key.as_ref().and_then(|key| self.cumulatives.get(key));
+        let holds = |session: &str, sequence: Option<u64>| {
+            let Some(exit) = self
+                .first_exits
+                .get(session)
+                .and_then(|models| models.get(model))
+                .filter(|_| journal != Some(session))
+            else {
+                return false;
+            };
+            let within = time <= exit.at
+                || sequence
+                    .zip(exit.mark)
+                    .is_some_and(|(sequence, mark)| sequence <= mark);
+            within && copied.is_none_or(|copied| !exit.counters.any_less_than(*copied))
+        };
+        let identity = keyed.key.as_deref().and_then(identity_of);
+        identity.is_some_and(|(source, sequence)| holds(source, Some(sequence)))
+            || event
+                .session_id
+                .as_deref()
+                .is_some_and(|session| holds(session, None))
+    }
+}
+
 /// Without watermarks the exit predates receipts and holds all of them; with
 /// watermarks naming other sessions only, none of its own.
 pub(super) fn own_mark(exit: &Value, session_id: Option<&String>) -> Option<u64> {
@@ -29,14 +70,6 @@ pub(super) fn own_mark(exit: &Value, session_id: Option<&String>) -> Option<u64>
         None => Some(u64::MAX),
         Some(marks) => marks.get(session_id?.as_str())?.as_u64(),
     }
-}
-
-#[derive(Default)]
-pub(super) struct Truncated {
-    /// Per session and model, the first exit read in the session's
-    /// truncated journal.
-    first_exits: HashMap<String, HashMap<String, FirstExit>>,
-    cumulatives: HashMap<String, RawCounters>,
 }
 
 /// A journal missing its oldest segment counts everything of a model
@@ -111,39 +144,6 @@ pub(super) fn drop_covered_copies(per_file: &mut [(PathBuf, Option<FileEvents>)]
         events
             .usage_events
             .retain(|keyed| !truncated.covers(journal, keyed));
-    }
-}
-
-impl Truncated {
-    /// By the session a receipt names and by the one it's filed under: an
-    /// exit holds the copied receipts read before it whatever they name.
-    fn covers(&self, journal: Option<&str>, keyed: &KeyedUsageEvent) -> bool {
-        let event = &keyed.event;
-        let (Some(model), Some(time)) = (event.model.as_deref(), event.timestamp) else {
-            return false;
-        };
-        let copied = keyed.key.as_ref().and_then(|key| self.cumulatives.get(key));
-        let holds = |session: &str, sequence: Option<u64>| {
-            let Some(exit) = self
-                .first_exits
-                .get(session)
-                .and_then(|models| models.get(model))
-                .filter(|_| journal != Some(session))
-            else {
-                return false;
-            };
-            let within = time <= exit.at
-                || sequence
-                    .zip(exit.mark)
-                    .is_some_and(|(sequence, mark)| sequence <= mark);
-            within && copied.is_none_or(|copied| !exit.counters.any_less_than(*copied))
-        };
-        let identity = keyed.key.as_deref().and_then(identity_of);
-        identity.is_some_and(|(source, sequence)| holds(source, Some(sequence)))
-            || event
-                .session_id
-                .as_deref()
-                .is_some_and(|session| holds(session, None))
     }
 }
 

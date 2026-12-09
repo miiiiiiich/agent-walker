@@ -20,24 +20,12 @@ const CACHE_VERSION: u32 = 26;
 /// runaway file can make a load read into memory.
 const MAX_CACHE_BYTES: u64 = 512 * 1024 * 1024;
 
+const ORPHAN_TEMP_AGE: Duration = Duration::from_hours(1);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct FileStamp {
     mtime_ns: u128,
     size: u64,
-}
-
-fn file_stamp(path: &Path) -> Option<FileStamp> {
-    let metadata = fs::metadata(path).ok()?;
-    let mtime_ns = metadata
-        .modified()
-        .ok()?
-        .duration_since(SystemTime::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    Some(FileStamp {
-        mtime_ns,
-        size: metadata.len(),
-    })
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -59,14 +47,26 @@ struct CacheEntry {
     events: FileEvents,
 }
 
+fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let metadata = fs::metadata(path).ok()?;
+    let mtime_ns = metadata
+        .modified()
+        .ok()?
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some(FileStamp {
+        mtime_ns,
+        size: metadata.len(),
+    })
+}
+
 /// One file per provider, `<name>.bin`, versioned by the header inside it:
 /// a bump overwrites the old file on the next store instead of leaving a
 /// sibling behind.
 fn cache_file(dir: &Path, cache_name: &str) -> PathBuf {
     dir.join(format!("{cache_name}.bin"))
 }
-
-const ORPHAN_TEMP_AGE: Duration = Duration::from_hours(1);
 
 pub fn sweep_cache_dir() {
     if let Ok(dir) = paths::cache_dir() {
@@ -110,7 +110,7 @@ fn sweep(dir: &Path, now: SystemTime) {
 /// A cached file is reusable only when both the format version and the
 /// local-offset it was compressed under match the current run; a mismatch in
 /// either means the compressed touches could be misplaced, so it is discarded.
-fn cache_is_reusable(cache: &CacheFile, offset_seconds: i32) -> bool {
+const fn cache_is_reusable(cache: &CacheFile, offset_seconds: i32) -> bool {
     cache.version == CACHE_VERSION && cache.offset_seconds == offset_seconds
 }
 

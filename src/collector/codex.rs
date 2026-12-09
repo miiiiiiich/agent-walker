@@ -1,3 +1,11 @@
+mod billing;
+mod fork;
+mod migrated;
+mod rollout;
+mod tools;
+mod turns;
+mod usage;
+
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -16,14 +24,6 @@ use crate::collector::{
 };
 use crate::model::{Billing, Collection, Provider, SessionTouch, SourceKind};
 use crate::timestamp::parse_rfc3339;
-
-mod billing;
-mod fork;
-mod migrated;
-mod rollout;
-mod tools;
-mod turns;
-mod usage;
 
 use billing::applied_tier;
 use fork::{Origin, in_fork_burst, is_copied_fork, starts_own_history};

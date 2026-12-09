@@ -10,6 +10,10 @@
 //! and counted as a parse error. A row that omits `#3` can't be verified, so it's
 //! skipped too, but quietly (some healthy rows omit it — not an error).
 
+mod label;
+mod proto;
+mod trajectory;
+
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::fs;
@@ -29,13 +33,69 @@ use trajectory::trajectory_meta;
 
 pub(in crate::collector::agy) use trajectory::Subagent;
 
-mod label;
-mod proto;
-mod trajectory;
-
 pub(super) struct Usage {
     pub(super) events: Vec<UsageEvent>,
     pub(super) subagents: HashMap<String, Subagent>,
+}
+
+/// How a row's time was found, weakest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum TimeSource {
+    FileMtime,
+    ConversationStart,
+    Step,
+    Row,
+}
+
+/// One generation per key across every DB of every store, so neither a retried
+/// generation nor a conversation present in two stores double-counts. The copy
+/// with the strongest time evidence wins, so the result doesn't depend on which
+/// store was scanned first; on a tie the first copy stays.
+#[derive(Default)]
+struct Generations {
+    index: HashMap<String, usize>,
+    rows: Vec<(TimeSource, UsageEvent)>,
+}
+
+impl Generations {
+    fn offer(&mut self, key: String, source: TimeSource, event: UsageEvent) {
+        match self.index.entry(key) {
+            Entry::Occupied(slot) => {
+                if let Some(row) = self.rows.get_mut(*slot.get())
+                    && source > row.0
+                {
+                    *row = (source, event);
+                }
+            }
+            Entry::Vacant(slot) => {
+                slot.insert(self.rows.len());
+                self.rows.push((source, event));
+            }
+        }
+    }
+}
+
+enum ParseGen {
+    Event(Box<Generation>),
+    Empty,
+    Drift,
+}
+
+struct Generation {
+    key: String,
+    source: TimeSource,
+    event: UsageEvent,
+}
+
+struct Conversation<'log> {
+    /// The DB file name. Id-less rows are keyed by it, not by the session: a
+    /// subagent shares its parent's session, and the same row index in both
+    /// would collide and drop one row's tokens.
+    id: &'log str,
+    project: Option<&'log str>,
+    fallback: (TimeSource, i64),
+    selected_models: Vec<String>,
+    step_times_ms: HashMap<String, i64>,
 }
 
 pub(super) fn collect_usage(
@@ -109,43 +169,6 @@ fn attributed(mut event: UsageEvent, subagents: &HashMap<String, Subagent>) -> U
         event.attribution_agent.clone_from(&subagent.name);
     }
     event
-}
-
-/// How a row's time was found, weakest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum TimeSource {
-    FileMtime,
-    ConversationStart,
-    Step,
-    Row,
-}
-
-/// One generation per key across every DB of every store, so neither a retried
-/// generation nor a conversation present in two stores double-counts. The copy
-/// with the strongest time evidence wins, so the result doesn't depend on which
-/// store was scanned first; on a tie the first copy stays.
-#[derive(Default)]
-struct Generations {
-    index: HashMap<String, usize>,
-    rows: Vec<(TimeSource, UsageEvent)>,
-}
-
-impl Generations {
-    fn offer(&mut self, key: String, source: TimeSource, event: UsageEvent) {
-        match self.index.entry(key) {
-            Entry::Occupied(slot) => {
-                if let Some(row) = self.rows.get_mut(*slot.get())
-                    && source > row.0
-                {
-                    *row = (source, event);
-                }
-            }
-            Entry::Vacant(slot) => {
-                slot.insert(self.rows.len());
-                self.rows.push((source, event));
-            }
-        }
-    }
 }
 
 fn newest_mtime_ms(db: &Path) -> Option<i64> {
@@ -240,29 +263,6 @@ fn parse_db(
         }
     }
     subagent
-}
-
-enum ParseGen {
-    Event(Box<Generation>),
-    Empty,
-    Drift,
-}
-
-struct Generation {
-    key: String,
-    source: TimeSource,
-    event: UsageEvent,
-}
-
-struct Conversation<'log> {
-    /// The DB file name. Id-less rows are keyed by it, not by the session: a
-    /// subagent shares its parent's session, and the same row index in both
-    /// would collide and drop one row's tokens.
-    id: &'log str,
-    project: Option<&'log str>,
-    fallback: (TimeSource, i64),
-    selected_models: Vec<String>,
-    step_times_ms: HashMap<String, i64>,
 }
 
 fn parse_gen(

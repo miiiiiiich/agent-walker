@@ -18,20 +18,6 @@ const MAX_TABLE_BYTES: u64 = 32 * 1024 * 1024;
 const PRICING_URL: &str =
     "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 
-fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
-        // No env proxy: ureq 3 would pick up `HTTPS_PROXY` & co. by default,
-        // which would silently change where this request leaves the machine.
-        .proxy(None)
-        // Checked on every hop: a redirect to plain http would let anyone on
-        // the path rewrite the rates.
-        .https_only(true)
-        .max_redirects(3)
-        .timeout_global(Some(Duration::from_secs(10)))
-        .build()
-        .new_agent()
-}
-
 enum FetchError {
     /// No answer, which is ordinary offline; the COST panel's date already
     /// shows how old the stored table is.
@@ -55,6 +41,26 @@ impl From<ureq::Error> for FetchError {
             _ => Self::Refused(error.to_string()),
         }
     }
+}
+
+enum Refreshed {
+    Fetched(Snapshot),
+    Stored(Snapshot),
+    Nothing,
+}
+
+fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        // No env proxy: ureq 3 would pick up `HTTPS_PROXY` & co. by default,
+        // which would silently change where this request leaves the machine.
+        .proxy(None)
+        // Checked on every hop: a redirect to plain http would let anyone on
+        // the path rewrite the rates.
+        .https_only(true)
+        .max_redirects(3)
+        .timeout_global(Some(Duration::from_secs(10)))
+        .build()
+        .new_agent()
 }
 
 fn fetch_snapshot_json() -> Option<String> {
@@ -130,12 +136,6 @@ fn store_snapshot(path: &Path, serialized: &str) {
     if let Err(error) = stored {
         debug!(path = %path.display(), %error, "pricing snapshot not stored; next run fetches again");
     }
-}
-
-enum Refreshed {
-    Fetched(Snapshot),
-    Stored(Snapshot),
-    Nothing,
 }
 
 /// The snapshot to price this run with. One fetched today in the current

@@ -1,3 +1,5 @@
+mod tools;
+
 use std::io::BufReader;
 use std::path::Path;
 use std::str;
@@ -11,8 +13,6 @@ use crate::model::{SessionTouch, SourceKind, ToolEvent};
 use crate::timestamp::plausible;
 
 use tools::{auto_approved_tool, confirmed_tool};
-
-mod tools;
 
 const CONVERSATION_MARKERS: [&str; 4] = [
     "Sending user message to conversation ",
@@ -175,6 +175,9 @@ mod tests {
 
     use super::*;
 
+    const INPUT: &str =
+        r#"I0101 12:00:01.000000 1 input_loop.go:50] HandleUserInput called with text: "x""#;
+
     fn sessions_of(log: &str) -> Vec<String> {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let path = temp.path().join("cli-20260101_120000.log");
@@ -188,9 +191,6 @@ mod tests {
         sessions.dedup();
         sessions
     }
-
-    const INPUT: &str =
-        r#"I0101 12:00:01.000000 1 input_loop.go:50] HandleUserInput called with text: "x""#;
 
     #[test]
     fn input_joins_the_conversation_named_after_it() {

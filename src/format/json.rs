@@ -1,13 +1,3 @@
-use std::io::{self, ErrorKind, Write};
-
-use anyhow::{Context as _, Result};
-use serde::Serialize;
-use time::{Date, OffsetDateTime, UtcOffset};
-
-use crate::analyzer::SessionReport;
-use crate::model::{AppSummary, Collection, Provider, TokenUsage};
-use crate::timestamp::to_local;
-
 mod brief;
 mod escape;
 mod events;
@@ -18,6 +8,16 @@ mod summary;
 #[cfg(test)]
 mod tests;
 
+use std::io::{self, ErrorKind, Write};
+
+use anyhow::{Context as _, Result};
+use serde::Serialize;
+use time::{Date, OffsetDateTime, UtcOffset};
+
+use crate::analyzer::SessionReport;
+use crate::model::{AppSummary, Collection, Provider, TokenUsage};
+use crate::timestamp::to_local;
+
 use brief::BriefDto;
 pub(crate) use escape::must_escape;
 use events::EventsDto;
@@ -27,43 +27,6 @@ use summary::SummaryDto;
 time::serde::format_description!(ymd, Date, "[year]-[month]-[day]");
 
 const SCHEMA_VERSION: u32 = 3;
-
-pub(crate) fn write_json(
-    writer: &mut impl Write,
-    report: &AppSummary,
-    collections: &[Collection],
-    offset: UtcOffset,
-) -> Result<()> {
-    write_dto(writer, &ReportDto::new(report, collections, offset)?)
-}
-
-pub(crate) fn write_json_summary(
-    writer: &mut impl Write,
-    report: &AppSummary,
-    offset: UtcOffset,
-    card_svg: &str,
-) -> Result<()> {
-    write_dto(writer, &BriefDto::new(report, offset, card_svg))
-}
-
-pub(crate) fn write_json_session(
-    writer: &mut impl Write,
-    report: &SessionReport,
-    offset: UtcOffset,
-) -> Result<()> {
-    write_dto(writer, &SessionDocDto::new(report, offset))
-}
-
-fn write_dto(writer: &mut impl Write, dto: &impl Serialize) -> Result<()> {
-    let written = escape::to_writer_pretty(&mut *writer, dto)
-        .map_err(io::Error::from)
-        .and_then(|()| writer.write_all(b"\n"))
-        .and_then(|()| writer.flush());
-    match written {
-        Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
-        other => other.context("write JSON report"),
-    }
-}
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -140,7 +103,7 @@ struct WindowDto {
 }
 
 impl WindowDto {
-    fn new(report: &AppSummary) -> Self {
+    const fn new(report: &AppSummary) -> Self {
         Self {
             days: report.period_days,
             start: report.combined.period_start,
@@ -173,18 +136,6 @@ struct ProviderDto {
     summary: SummaryDto,
     #[serde(flatten)]
     events: EventsDto,
-}
-
-fn provider_name(provider: Provider) -> &'static str {
-    match provider {
-        Provider::Combined => "total",
-        Provider::Claude => "claude",
-        Provider::Codex => "codex",
-        Provider::Agy => "agy",
-        Provider::OpenCode => "opencode",
-        Provider::Copilot => "copilot",
-        Provider::Grok => "grok",
-    }
 }
 
 #[derive(Serialize)]
@@ -247,5 +198,54 @@ impl EventWindow {
             .into_iter()
             .map(|(at, event)| row(event, at))
             .collect()
+    }
+}
+
+pub(crate) fn write_json(
+    writer: &mut impl Write,
+    report: &AppSummary,
+    collections: &[Collection],
+    offset: UtcOffset,
+) -> Result<()> {
+    write_dto(writer, &ReportDto::new(report, collections, offset)?)
+}
+
+pub(crate) fn write_json_summary(
+    writer: &mut impl Write,
+    report: &AppSummary,
+    offset: UtcOffset,
+    card_svg: &str,
+) -> Result<()> {
+    write_dto(writer, &BriefDto::new(report, offset, card_svg))
+}
+
+pub(crate) fn write_json_session(
+    writer: &mut impl Write,
+    report: &SessionReport,
+    offset: UtcOffset,
+) -> Result<()> {
+    write_dto(writer, &SessionDocDto::new(report, offset))
+}
+
+fn write_dto(writer: &mut impl Write, dto: &impl Serialize) -> Result<()> {
+    let written = escape::to_writer_pretty(&mut *writer, dto)
+        .map_err(io::Error::from)
+        .and_then(|()| writer.write_all(b"\n"))
+        .and_then(|()| writer.flush());
+    match written {
+        Err(error) if error.kind() == ErrorKind::BrokenPipe => Ok(()),
+        other => other.context("write JSON report"),
+    }
+}
+
+const fn provider_name(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Combined => "total",
+        Provider::Claude => "claude",
+        Provider::Codex => "codex",
+        Provider::Agy => "agy",
+        Provider::OpenCode => "opencode",
+        Provider::Copilot => "copilot",
+        Provider::Grok => "grok",
     }
 }

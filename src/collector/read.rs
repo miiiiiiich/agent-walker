@@ -12,6 +12,66 @@ use super::FileEvents;
 /// tool call; the lines that do stay far below it.
 pub(in crate::collector) const MAX_LINE_BYTES: u64 = 64 << 20;
 
+pub(in crate::collector) enum Line {
+    Text,
+    Oversized,
+}
+
+/// Lines of a log, each counted in `lines_seen`. An oversized line counts as
+/// a parse error and is skipped; a read error counts as one and ends the
+/// file, since a broken zstd frame (or a directory read as a file) fails the
+/// same way on every read and skipping it like a bad line would loop forever.
+pub(in crate::collector) struct Lines<R> {
+    reader: R,
+    line: Vec<u8>,
+    index: usize,
+    done: bool,
+}
+
+impl<R: BufRead> Lines<R> {
+    pub(in crate::collector) const fn new(reader: R) -> Self {
+        Self {
+            reader,
+            line: Vec::new(),
+            index: 0,
+            done: false,
+        }
+    }
+
+    /// The next line's index among all lines read (skipped ones included) and
+    /// its bytes without the `\n` / `\r\n` terminator, as `BufRead::lines`
+    /// yields them.
+    pub(in crate::collector) fn next(&mut self, events: &mut FileEvents) -> Option<(usize, &[u8])> {
+        loop {
+            if self.done {
+                return None;
+            }
+            let read = next_line(&mut self.reader, &mut self.line, MAX_LINE_BYTES);
+            if matches!(read, Ok(None)) {
+                self.done = true;
+                return None;
+            }
+            events.lines_seen += 1;
+            let index = self.index;
+            self.index += 1;
+            match read {
+                Ok(Some(Line::Text)) => {
+                    let mut text = self.line.as_slice();
+                    if let Some(rest) = text.strip_suffix(b"\n") {
+                        text = rest.strip_suffix(b"\r").unwrap_or(rest);
+                    }
+                    return Some((index, text));
+                }
+                Ok(Some(Line::Oversized)) => events.parse_errors += 1,
+                Ok(None) | Err(_) => {
+                    events.parse_errors += 1;
+                    self.done = true;
+                }
+            }
+        }
+    }
+}
+
 /// Opens `path` only when it resolves to a regular file. A FIFO blocks the
 /// open forever and a device streams without end (a `.jsonl` symlinked to
 /// `/dev/zero` grew to gigabytes), so neither is read. Symlinks are followed:
@@ -64,11 +124,6 @@ fn not_regular() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, "not a regular file")
 }
 
-pub(in crate::collector) enum Line {
-    Text,
-    Oversized,
-}
-
 /// Reads the next line into `line`; `Ok(None)` at end of input. A line past
 /// `max_bytes` is consumed without being kept.
 pub(in crate::collector) fn next_line(
@@ -87,61 +142,6 @@ pub(in crate::collector) fn next_line(
         return Ok(Some(Line::Oversized));
     }
     Ok(Some(Line::Text))
-}
-
-/// Lines of a log, each counted in `lines_seen`. An oversized line counts as
-/// a parse error and is skipped; a read error counts as one and ends the
-/// file, since a broken zstd frame (or a directory read as a file) fails the
-/// same way on every read and skipping it like a bad line would loop forever.
-pub(in crate::collector) struct Lines<R> {
-    reader: R,
-    line: Vec<u8>,
-    index: usize,
-    done: bool,
-}
-
-impl<R: BufRead> Lines<R> {
-    pub(in crate::collector) fn new(reader: R) -> Self {
-        Self {
-            reader,
-            line: Vec::new(),
-            index: 0,
-            done: false,
-        }
-    }
-
-    /// The next line's index among all lines read (skipped ones included) and
-    /// its bytes without the `\n` / `\r\n` terminator, as `BufRead::lines`
-    /// yields them.
-    pub(in crate::collector) fn next(&mut self, events: &mut FileEvents) -> Option<(usize, &[u8])> {
-        loop {
-            if self.done {
-                return None;
-            }
-            let read = next_line(&mut self.reader, &mut self.line, MAX_LINE_BYTES);
-            if matches!(read, Ok(None)) {
-                self.done = true;
-                return None;
-            }
-            events.lines_seen += 1;
-            let index = self.index;
-            self.index += 1;
-            match read {
-                Ok(Some(Line::Text)) => {
-                    let mut text = self.line.as_slice();
-                    if let Some(rest) = text.strip_suffix(b"\n") {
-                        text = rest.strip_suffix(b"\r").unwrap_or(rest);
-                    }
-                    return Some((index, text));
-                }
-                Ok(Some(Line::Oversized)) => events.parse_errors += 1,
-                Ok(None) | Err(_) => {
-                    events.parse_errors += 1;
-                    self.done = true;
-                }
-            }
-        }
-    }
 }
 
 #[cfg(test)]

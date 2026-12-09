@@ -100,7 +100,7 @@ pub(super) fn orchestration(
     }
 }
 
-fn level_bucket(active: i32) -> Option<usize> {
+const fn level_bucket(active: i32) -> Option<usize> {
     match active {
         1 => Some(0),
         2 => Some(1),

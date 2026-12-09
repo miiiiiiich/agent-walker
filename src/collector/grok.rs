@@ -20,6 +20,14 @@ use crate::model::{
 };
 use crate::timestamp::from_unix_seconds;
 
+struct DirMeta {
+    kind: Option<String>,
+    project: Option<String>,
+    /// Fork ancestry (`parent_session_id`), used to order nested forks
+    /// ancestor-first so merge metadata always comes from the oldest copy.
+    parent_session_id: Option<String>,
+}
+
 /// Subagent usage and durations are suppressed because coordinator totals
 /// include them; unique tools and activity remain marked as subagent work.
 /// Forks preserve `prompt_id` while rewriting timestamps (GH-36); deduplication
@@ -183,14 +191,6 @@ fn sort_forks_ancestor_first(fork_copies: &mut [PathBuf], dir_meta: &HashMap<Pat
             .cmp(&depth_of(right))
             .then_with(|| left.cmp(right))
     });
-}
-
-struct DirMeta {
-    kind: Option<String>,
-    project: Option<String>,
-    /// Fork ancestry (`parent_session_id`), used to order nested forks
-    /// ancestor-first so merge metadata always comes from the oldest copy.
-    parent_session_id: Option<String>,
 }
 
 /// Read the sibling `summary.json`: a missing file or absent kind gives
@@ -426,6 +426,8 @@ mod tests {
     use crate::collector::ident::tests::overlong_ident;
     use crate::collector::read::tests::oversized_json;
 
+    const TURN: &str = r#"{"timestamp":1785170203,"method":"_x.ai/session/update","params":{"sessionId":"s","update":{"sessionUpdate":"turn_completed","prompt_id":"p1","stop_reason":"end_turn","usage":{"inputTokens":264488,"outputTokens":4276,"totalTokens":268764,"cachedReadTokens":148864,"reasoningTokens":1789,"modelCalls":8,"apiDurationMs":85907,"modelUsage":{"grok-4.5":{"inputTokens":264488,"outputTokens":4276,"totalTokens":268764,"cachedReadTokens":148864,"reasoningTokens":1789,"modelCalls":8,"apiDurationMs":85907}},"numTurns":8}}}}"#;
+
     fn write_session(root: &Path, cwd: &str, session: &str, updates: &str, summary: Option<&str>) {
         let dir = root.join("sessions").join(cwd).join(session);
         fs::create_dir_all(&dir).expect("test dirs should be created");
@@ -434,8 +436,6 @@ mod tests {
             fs::write(dir.join("summary.json"), summary).expect("summary should be written");
         }
     }
-
-    const TURN: &str = r#"{"timestamp":1785170203,"method":"_x.ai/session/update","params":{"sessionId":"s","update":{"sessionUpdate":"turn_completed","prompt_id":"p1","stop_reason":"end_turn","usage":{"inputTokens":264488,"outputTokens":4276,"totalTokens":268764,"cachedReadTokens":148864,"reasoningTokens":1789,"modelCalls":8,"apiDurationMs":85907,"modelUsage":{"grok-4.5":{"inputTokens":264488,"outputTokens":4276,"totalTokens":268764,"cachedReadTokens":148864,"reasoningTokens":1789,"modelCalls":8,"apiDurationMs":85907}},"numTurns":8}}}}"#;
 
     #[test]
     fn collects_turn_usage_tools_and_project() {

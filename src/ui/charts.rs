@@ -1,20 +1,28 @@
 //! Chart adapters live in one file per chart (`charts/*.rs`) so a PR's
 //! changed-file list names exactly which panel it touches.
 
-use ratatui::prelude::*;
-
-use super::theme;
-use super::utils;
-
 mod credits;
 mod hourly;
 mod limits;
 mod model_daily;
 
+use ratatui::prelude::*;
+
+use super::theme;
+use super::utils;
+
 pub(super) use credits::credits_chart_lines;
 pub(super) use hourly::hourly_chart_lines;
 pub(super) use limits::limits_chart_lines;
 pub(super) use model_daily::model_chart_lines;
+
+pub(super) const Y_AXIS_WIDTH: usize = 7;
+
+pub(super) struct ChartColumn {
+    pub level: usize,
+    pub color: Color,
+    pub baseline: &'static str,
+}
 
 /// Hand-positioned x-axis label row. Each label is centered on an absolute
 /// character column, computed by the caller from the same mapping that
@@ -36,14 +44,6 @@ fn axis_label_row(width: u16, points: &[(usize, String)]) -> Line<'static> {
         buffer.into_iter().collect::<String>(),
         Style::default().fg(theme::MUTED),
     ))
-}
-
-pub(super) const Y_AXIS_WIDTH: usize = 7;
-
-pub(super) struct ChartColumn {
-    pub level: usize,
-    pub color: Color,
-    pub baseline: &'static str,
 }
 
 pub(super) fn column_chart_lines(

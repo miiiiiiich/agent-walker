@@ -7,6 +7,8 @@ use crate::model::{AppSummary, Provider, Summary};
 
 use super::theme;
 
+pub(super) const SHARE_ACTIONS: [&str; 2] = ["Copy image", "Save image to Downloads"];
+
 pub(super) struct UiState {
     pub(super) config: Config,
     pub(super) report: AppSummary,
@@ -23,16 +25,14 @@ pub(super) struct ShareModal {
     pub(super) selected: usize,
 }
 
-pub(super) const SHARE_ACTIONS: [&str; 2] = ["Copy image", "Save image to Downloads"];
-
 impl ShareModal {
-    pub(super) fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self { selected: 0 }
     }
 }
 
 impl UiState {
-    pub(super) fn tab_count(&self) -> usize {
+    pub(super) const fn tab_count(&self) -> usize {
         self.report.providers.len() + 1
     }
 
@@ -62,12 +62,12 @@ impl UiState {
             .unwrap_or(&self.report.combined)
     }
 
-    pub(super) fn next_tab(&mut self) {
+    pub(super) const fn next_tab(&mut self) {
         self.tab_index = (self.tab_index + 1) % self.tab_count();
         self.scroll = 0;
     }
 
-    pub(super) fn previous_tab(&mut self) {
+    pub(super) const fn previous_tab(&mut self) {
         self.tab_index = if self.tab_index == 0 {
             self.tab_count() - 1
         } else {

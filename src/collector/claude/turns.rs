@@ -19,74 +19,6 @@ const GENERATED_PROMPT_PREFIXES: [&str; 6] = [
     "<local-command-stderr>",
 ];
 
-fn flagged(value: &Value, field: &str) -> bool {
-    value.get(field).and_then(Value::as_bool).unwrap_or(false)
-}
-
-/// The text of a main-thread user row that reads as a prompt rather than a
-/// tool result.
-fn prompt_text(value: &Value) -> Option<&str> {
-    if value.get("type").and_then(Value::as_str) != Some("user")
-        || flagged(value, "isSidechain")
-        || flagged(value, "isMeta")
-    {
-        return None;
-    }
-    match value
-        .get("message")
-        .and_then(|message| message.get("content"))?
-    {
-        Value::String(text) => Some(text.as_str()),
-        Value::Array(blocks) => {
-            if blocks
-                .iter()
-                .any(|block| block.get("type").and_then(Value::as_str) == Some("tool_result"))
-            {
-                return None;
-            }
-            blocks
-                .iter()
-                .find(|block| block.get("type").and_then(Value::as_str) == Some("text"))
-                .and_then(|block| block.get("text"))
-                .and_then(Value::as_str)
-        }
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => None,
-    }
-}
-
-/// A prompt Claude Code wrote itself (a background-task notification, a
-/// peer session's message, a scheduled run) is not a human turn: counting
-/// it as one splits one delegation into several short turns and records
-/// the wait for a background task as the human's pace.
-pub(in crate::collector::claude) fn is_human_turn(value: &Value) -> bool {
-    let Some(text) = prompt_text(value) else {
-        return false;
-    };
-    if flagged(value, "isCompactSummary") {
-        return false;
-    }
-    let origin = value
-        .get("origin")
-        .and_then(|origin| origin.get("kind"))
-        .and_then(Value::as_str)
-        .or_else(|| value.get("turnOrigin").and_then(Value::as_str));
-    if origin.is_some_and(|kind| kind != "human") {
-        return false;
-    }
-    let text = text.trim_start();
-    !GENERATED_PROMPT_PREFIXES
-        .iter()
-        .any(|prefix| text.starts_with(prefix))
-}
-
-fn is_compact_command(value: &Value) -> bool {
-    prompt_text(value).is_some_and(|text| text.contains("<command-name>/compact</command-name>"))
-}
-
-fn is_generated_prompt(value: &Value) -> bool {
-    prompt_text(value).is_some() && !is_human_turn(value)
-}
-
 #[derive(Default)]
 pub(in crate::collector::claude) struct TurnState {
     pub(in crate::collector::claude) start: Option<OffsetDateTime>,
@@ -295,6 +227,74 @@ impl TurnState {
             },
         });
     }
+}
+
+fn flagged(value: &Value, field: &str) -> bool {
+    value.get(field).and_then(Value::as_bool).unwrap_or(false)
+}
+
+/// The text of a main-thread user row that reads as a prompt rather than a
+/// tool result.
+fn prompt_text(value: &Value) -> Option<&str> {
+    if value.get("type").and_then(Value::as_str) != Some("user")
+        || flagged(value, "isSidechain")
+        || flagged(value, "isMeta")
+    {
+        return None;
+    }
+    match value
+        .get("message")
+        .and_then(|message| message.get("content"))?
+    {
+        Value::String(text) => Some(text.as_str()),
+        Value::Array(blocks) => {
+            if blocks
+                .iter()
+                .any(|block| block.get("type").and_then(Value::as_str) == Some("tool_result"))
+            {
+                return None;
+            }
+            blocks
+                .iter()
+                .find(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+                .and_then(|block| block.get("text"))
+                .and_then(Value::as_str)
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => None,
+    }
+}
+
+/// A prompt Claude Code wrote itself (a background-task notification, a
+/// peer session's message, a scheduled run) is not a human turn: counting
+/// it as one splits one delegation into several short turns and records
+/// the wait for a background task as the human's pace.
+pub(in crate::collector::claude) fn is_human_turn(value: &Value) -> bool {
+    let Some(text) = prompt_text(value) else {
+        return false;
+    };
+    if flagged(value, "isCompactSummary") {
+        return false;
+    }
+    let origin = value
+        .get("origin")
+        .and_then(|origin| origin.get("kind"))
+        .and_then(Value::as_str)
+        .or_else(|| value.get("turnOrigin").and_then(Value::as_str));
+    if origin.is_some_and(|kind| kind != "human") {
+        return false;
+    }
+    let text = text.trim_start();
+    !GENERATED_PROMPT_PREFIXES
+        .iter()
+        .any(|prefix| text.starts_with(prefix))
+}
+
+fn is_compact_command(value: &Value) -> bool {
+    prompt_text(value).is_some_and(|text| text.contains("<command-name>/compact</command-name>"))
+}
+
+fn is_generated_prompt(value: &Value) -> bool {
+    prompt_text(value).is_some() && !is_human_turn(value)
 }
 
 fn question_tool_use_ids(value: &Value) -> Vec<String> {
