@@ -169,7 +169,7 @@ impl Store {
         Ok(())
     }
 
-    pub(in crate::collector) fn spent(&self) -> bool {
+    pub(in crate::collector) const fn spent(&self) -> bool {
         self.return_budget.get() == 0
     }
 }

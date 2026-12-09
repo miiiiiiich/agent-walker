@@ -213,7 +213,7 @@ impl AgentAccumulator {
         self.usage.add_assign(usage);
     }
 
-    fn add_call(&mut self) {
+    const fn add_call(&mut self) {
         self.calls += 1;
     }
 

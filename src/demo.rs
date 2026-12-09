@@ -17,7 +17,7 @@ use crate::timestamp::now_local;
 struct Rng(u64);
 
 impl Rng {
-    fn next(&mut self) -> u64 {
+    const fn next(&mut self) -> u64 {
         let mut x = self.0;
         x ^= x << 13;
         x ^= x >> 7;
@@ -30,7 +30,7 @@ impl Rng {
         lo + self.next() % (hi - lo).max(1)
     }
 
-    fn chance(&mut self, percent: u64) -> bool {
+    const fn chance(&mut self, percent: u64) -> bool {
         self.next() % 100 < percent
     }
 }

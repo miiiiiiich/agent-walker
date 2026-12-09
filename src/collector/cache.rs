@@ -110,7 +110,7 @@ fn sweep(dir: &Path, now: SystemTime) {
 /// A cached file is reusable only when both the format version and the
 /// local-offset it was compressed under match the current run; a mismatch in
 /// either means the compressed touches could be misplaced, so it is discarded.
-fn cache_is_reusable(cache: &CacheFile, offset_seconds: i32) -> bool {
+const fn cache_is_reusable(cache: &CacheFile, offset_seconds: i32) -> bool {
     cache.version == CACHE_VERSION && cache.offset_seconds == offset_seconds
 }
 

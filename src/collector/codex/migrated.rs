@@ -50,7 +50,7 @@ impl HeldRows {
         }
     }
 
-    pub(super) fn wanted(&self) -> bool {
+    pub(super) const fn wanted(&self) -> bool {
         self.parent.is_some() && !self.any_record && !self.left_window
     }
 

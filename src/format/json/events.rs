@@ -127,7 +127,7 @@ impl EventsDto {
     }
 }
 
-fn source_name(source: SourceKind) -> &'static str {
+const fn source_name(source: SourceKind) -> &'static str {
     match source {
         SourceKind::Main => "main",
         SourceKind::Subagent => "subagent",

@@ -14,7 +14,7 @@ pub enum Provider {
 }
 
 impl Provider {
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Combined => "Total",
             Self::Claude => "Claude",
@@ -56,7 +56,7 @@ impl TokenUsage {
     // All arithmetic saturates: token counts come from untrusted log files,
     // and a poisoned value must degrade to a pinned number, never wrap or
     // panic the whole dashboard.
-    pub fn token_volume(&self) -> u64 {
+    pub const fn token_volume(&self) -> u64 {
         self.input_tokens
             .saturating_add(self.output_tokens)
             .saturating_add(self.cache_creation_input_tokens)

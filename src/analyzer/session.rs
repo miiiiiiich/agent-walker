@@ -142,7 +142,7 @@ fn slice(collection: &Collection, id: &str) -> Collection {
     slice
 }
 
-fn holds_anything(slice: &Collection) -> bool {
+const fn holds_anything(slice: &Collection) -> bool {
     !(slice.usage_events.is_empty()
         && slice.tool_events.is_empty()
         && slice.session_touches.is_empty()

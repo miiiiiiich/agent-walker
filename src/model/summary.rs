@@ -17,7 +17,7 @@ impl CostTally {
         self.unpriced_volume = self.unpriced_volume.saturating_add(other.unpriced_volume);
     }
 
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.unpriced_volume == 0
     }
 
@@ -103,7 +103,7 @@ pub struct ModesSummary {
 }
 
 impl ModesSummary {
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assistant_turns == 0 && self.efforts.is_empty() && self.permissions.is_empty()
     }
 }

@@ -80,7 +80,7 @@ pub struct DurationEvent {
 }
 
 impl DurationEvent {
-    pub fn active_ms(&self) -> u64 {
+    pub const fn active_ms(&self) -> u64 {
         self.duration_ms.saturating_sub(self.human_wait_ms)
     }
 }
@@ -140,7 +140,7 @@ pub struct ScanStats {
 }
 
 impl ScanStats {
-    pub fn add_assign(&mut self, other: &Self) {
+    pub const fn add_assign(&mut self, other: &Self) {
         self.files_seen += other.files_seen;
         self.lines_seen += other.lines_seen;
         self.usage_events += other.usage_events;

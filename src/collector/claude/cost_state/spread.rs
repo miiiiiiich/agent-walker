@@ -134,7 +134,7 @@ fn carries(earlier: &CostStateRow, later: &CostStateRow) -> bool {
 }
 
 /// Whether every counter of `usage` is at least that of `floor`.
-pub(super) fn at_least(usage: &TokenUsage, floor: &TokenUsage) -> bool {
+pub(super) const fn at_least(usage: &TokenUsage, floor: &TokenUsage) -> bool {
     usage.input_tokens >= floor.input_tokens
         && usage.output_tokens >= floor.output_tokens
         && usage.cache_creation_input_tokens >= floor.cache_creation_input_tokens

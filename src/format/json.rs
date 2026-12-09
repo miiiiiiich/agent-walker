@@ -140,7 +140,7 @@ struct WindowDto {
 }
 
 impl WindowDto {
-    fn new(report: &AppSummary) -> Self {
+    const fn new(report: &AppSummary) -> Self {
         Self {
             days: report.period_days,
             start: report.combined.period_start,
@@ -175,7 +175,7 @@ struct ProviderDto {
     events: EventsDto,
 }
 
-fn provider_name(provider: Provider) -> &'static str {
+const fn provider_name(provider: Provider) -> &'static str {
     match provider {
         Provider::Combined => "total",
         Provider::Claude => "claude",

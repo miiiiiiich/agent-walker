@@ -6,7 +6,7 @@ use crate::model::Summary;
 
 use super::theme;
 
-pub(super) fn kv_label_width(width: u16) -> usize {
+pub(super) const fn kv_label_width(width: u16) -> usize {
     if width < 40 { 11 } else { 17 }
 }
 
@@ -95,7 +95,7 @@ pub(super) fn bar_width_for(width: u16) -> usize {
     usize::from(width).saturating_sub(22).clamp(8, 24)
 }
 
-pub(super) fn weekday_index(date: Date) -> u8 {
+pub(super) const fn weekday_index(date: Date) -> u8 {
     match date.weekday() {
         Weekday::Monday => 0,
         Weekday::Tuesday => 1,
@@ -117,7 +117,7 @@ pub(super) fn format_credits(credits: f64) -> String {
     }
 }
 
-pub(crate) fn month_abbrev(month: time::Month) -> &'static str {
+pub(crate) const fn month_abbrev(month: time::Month) -> &'static str {
     match month {
         time::Month::January => "Jan",
         time::Month::February => "Feb",
@@ -199,6 +199,6 @@ pub(super) fn compact_label(label: &str, width: usize) -> String {
     value
 }
 
-pub(super) fn token_usage_available(summary: &Summary) -> bool {
+pub(super) const fn token_usage_available(summary: &Summary) -> bool {
     summary.total_usage.token_volume() > 0
 }

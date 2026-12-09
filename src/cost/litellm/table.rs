@@ -143,7 +143,7 @@ fn slot(key: &str) -> Option<Slot<'_>> {
 }
 
 impl Entry {
-    fn keys_mut(&mut self, tier: ServiceTier) -> &mut RateKeys {
+    const fn keys_mut(&mut self, tier: ServiceTier) -> &mut RateKeys {
         match tier {
             ServiceTier::Priority => &mut self.priority,
             ServiceTier::Ultrafast => &mut self.ultrafast,

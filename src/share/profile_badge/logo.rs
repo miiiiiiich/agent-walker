@@ -77,7 +77,7 @@ impl Frame {
     clippy::cast_possible_truncation,
     reason = "Every point lies inside the frame, so on the small grid."
 )]
-fn snap(value: f64) -> i32 {
+const fn snap(value: f64) -> i32 {
     value.round_ties_even() as i32
 }
 

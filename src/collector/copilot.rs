@@ -589,7 +589,7 @@ struct RawCounters {
 }
 
 impl RawCounters {
-    fn any_less_than(self, other: Self) -> bool {
+    const fn any_less_than(self, other: Self) -> bool {
         self.input < other.input
             || self.output < other.output
             || self.cache_read < other.cache_read
@@ -597,7 +597,7 @@ impl RawCounters {
             || self.reasoning < other.reasoning
     }
 
-    fn add(&mut self, other: Self) {
+    const fn add(&mut self, other: Self) {
         self.input = self.input.saturating_add(other.input);
         self.output = self.output.saturating_add(other.output);
         self.cache_read = self.cache_read.saturating_add(other.cache_read);
@@ -605,7 +605,7 @@ impl RawCounters {
         self.reasoning = self.reasoning.saturating_add(other.reasoning);
     }
 
-    fn minus(self, other: Self) -> Self {
+    const fn minus(self, other: Self) -> Self {
         Self {
             input: self.input.saturating_sub(other.input),
             output: self.output.saturating_sub(other.output),

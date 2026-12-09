@@ -123,7 +123,7 @@ struct RateCard {
 }
 
 impl RateCard {
-    fn rates_for(&self, usage: &TokenUsage) -> Pricing {
+    const fn rates_for(&self, usage: &TokenUsage) -> Pricing {
         match self.long_context {
             Some(tier) if prompt_tokens(usage) > tier.above_prompt_tokens => tier.rates,
             _ => self.base,
@@ -134,7 +134,7 @@ impl RateCard {
 /// The threshold measures the whole prompt. `input_tokens` is fresh input
 /// only, and counting just that would leave a mostly-cached long call at
 /// base rates.
-fn prompt_tokens(usage: &TokenUsage) -> u64 {
+const fn prompt_tokens(usage: &TokenUsage) -> u64 {
     usage
         .input_tokens
         .saturating_add(usage.cache_read_input_tokens)
@@ -364,7 +364,7 @@ fn cost_at(rates: &Pricing, usage: &TokenUsage) -> f64 {
 /// The cache writes at the 5m and the 1h rate. The split comes from
 /// untrusted logs; if it is absent, broken, or would overflow, every write
 /// is at the 5m rate.
-pub fn write_split(usage: &TokenUsage) -> (u64, u64) {
+pub const fn write_split(usage: &TokenUsage) -> (u64, u64) {
     let split = usage
         .cache_creation_ephemeral_5m_input_tokens
         .checked_add(usage.cache_creation_ephemeral_1h_input_tokens);

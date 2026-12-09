@@ -67,7 +67,7 @@ impl Origin {
         Self { agent, session }
     }
 
-    pub(super) fn source_kind(&self) -> SourceKind {
+    pub(super) const fn source_kind(&self) -> SourceKind {
         if self.agent.is_some() {
             SourceKind::Subagent
         } else {

@@ -42,7 +42,10 @@ pub(crate) fn from_unix_millis(millis: i64) -> Option<OffsetDateTime> {
 
 /// `None` only for a timestamp that never went through `plausible` (a parse
 /// cache written by another build): skipped like an undated row, not a panic.
-pub(crate) fn to_local(timestamp: OffsetDateTime, offset: UtcOffset) -> Option<OffsetDateTime> {
+pub(crate) const fn to_local(
+    timestamp: OffsetDateTime,
+    offset: UtcOffset,
+) -> Option<OffsetDateTime> {
     timestamp.checked_to_offset(offset)
 }
 

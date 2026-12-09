@@ -149,12 +149,12 @@ fn empty_summary() -> ContextSummary {
     }
 }
 
-fn add_totals(summary: &mut ContextSummary, call: &CallAccount) {
+const fn add_totals(summary: &mut ContextSummary, call: &CallAccount) {
     summary.context_tokens = summary.context_tokens.saturating_add(call.context);
     summary.cached_tokens = summary.cached_tokens.saturating_add(call.cached);
 }
 
-fn add_reason(reason: &mut ContextReason, call: &CallAccount) {
+const fn add_reason(reason: &mut ContextReason, call: &CallAccount) {
     reason.calls += 1;
     reason.effective = reason.effective.saturating_add(call.uncached_effective);
 }

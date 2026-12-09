@@ -82,7 +82,7 @@ pub(in crate::collector) fn dedupe_into<K: Eq + Hash, E>(
     }
 }
 
-fn absorb_file_stats(collection: &mut Collection, events: &FileEvents) {
+const fn absorb_file_stats(collection: &mut Collection, events: &FileEvents) {
     collection.stats.lines_seen += events.lines_seen;
     collection.stats.parse_errors += events.parse_errors;
 }

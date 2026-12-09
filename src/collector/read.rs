@@ -101,7 +101,7 @@ pub(in crate::collector) struct Lines<R> {
 }
 
 impl<R: BufRead> Lines<R> {
-    pub(in crate::collector) fn new(reader: R) -> Self {
+    pub(in crate::collector) const fn new(reader: R) -> Self {
         Self {
             reader,
             line: Vec::new(),
