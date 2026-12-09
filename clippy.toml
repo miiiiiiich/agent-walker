@@ -1,3 +1,42 @@
 # Proper nouns / product names that `clippy::doc_markdown` must not flag as
 # un-backticked code identifiers. `..` keeps clippy's built-in allowlist.
 doc-valid-idents = ["OpenCode", "Ollama", "SQLite", "LiteLLM", ".."]
+# A failing test may stop on the spot.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true
+allow-renamed-params-for = ["..", "serde::de::Visitor"]
+# The product is 100% local and treats agent logs as attacker-controlled.
+# A new network call or an unbounded file read needs a reasoned #[expect].
+disallowed-methods = [
+  { path = "ureq::get", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::post", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::put", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::delete", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::head", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::options", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::patch", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::trace", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::run", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::get", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::post", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::put", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::delete", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::head", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::options", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::patch", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::trace", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::run", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::connect", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::Agent::connect", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::RequestExt::with_agent", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "ureq::RequestExt::with_default_agent", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "std::net::TcpStream::connect_timeout", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "std::net::TcpStream::connect", reason = "Network egress lives only in cost/remote.rs (the LiteLLM price fetch)" },
+  { path = "std::fs::File::open", reason = "Agent logs are untrusted input: read them through collector::read, and files this app owns through owned_file" },
+  { path = "std::fs::read", reason = "Agent logs are untrusted input: read them through collector::read, and files this app owns through owned_file" },
+  { path = "std::fs::read_to_string", reason = "Agent logs are untrusted input: read them through collector::read, and files this app owns through owned_file" },
+]

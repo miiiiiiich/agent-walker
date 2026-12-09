@@ -339,6 +339,10 @@ mod tests {
     /// `-shm` hard-linked to another file would destroy it.
     #[cfg(unix)]
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn hard_linked_stores_and_sidecars_are_not_opened() {
         let temp = TempDir::new().expect("test tempdir should be created");
         let victim = temp.path().join("victim.txt");

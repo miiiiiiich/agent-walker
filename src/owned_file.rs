@@ -101,6 +101,10 @@ fn open_no_follow(path: &Path) -> io::Result<File> {
 /// check runs by path; a link swapped in before the open is followed, and the
 /// handle check still refuses anything but a regular file.
 #[cfg(not(unix))]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Reads back a file this app wrote, not an agent log; `read_regular` caps the read."
+)]
 fn open_no_follow(path: &Path) -> io::Result<File> {
     if !fs::symlink_metadata(path)?.is_file() {
         return Err(not_regular());
@@ -169,6 +173,10 @@ mod tests {
     use super::*;
 
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn symlink_at_target_is_replaced_not_followed() {
         let dir = tempfile::tempdir().unwrap();
         let victim = dir.path().join("victim");
@@ -184,6 +192,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn hard_link_at_target_keeps_the_other_name() {
         let dir = tempfile::tempdir().unwrap();
         let victim = dir.path().join("victim");
@@ -198,6 +210,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn temp_open_refuses_a_planted_symlink() {
         let dir = tempfile::tempdir().unwrap();
         let victim = dir.path().join("victim");
@@ -217,6 +233,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn writes_leave_no_temp_and_apply_the_mode() {
         let dir = tempfile::tempdir().unwrap();
         let target = dir.path().join("claude.bin");

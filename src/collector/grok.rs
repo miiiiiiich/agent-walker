@@ -470,6 +470,10 @@ mod tests {
     /// and tools must collapse into the originals (keeping the original's
     /// earlier timestamp), and the copied turns must not re-emit durations.
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn fork_copy_dedupes_usage_tools_and_durations() {
         let temp = TempDir::new().expect("test tempdir should be created");
         let tool = r#"{"timestamp":1785170100,"method":"_x.ai/session/update","params":{"sessionId":"s","update":{"sessionUpdate":"tool_call","toolCallId":"call-1","title":"read_file"}}}"#;
