@@ -26,12 +26,9 @@ use crate::ui;
 mod config;
 
 #[expect(
-    clippy::useless_attribute,
-    reason = "Clippy does not count pub_use among the lints a use item may carry."
-)]
-#[expect(
     clippy::pub_use,
-    reason = "lib.rs hands Args to the binaries, so it is public here too."
+    clippy::useless_attribute,
+    reason = "lib.rs hands Args to the binaries, so it is public here too. useless_attribute: clippy does not list pub_use among the lints a use item may carry."
 )]
 pub use config::Args;
 pub(crate) use config::{ANALYSIS_WINDOW_DAYS, Config};

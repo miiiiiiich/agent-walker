@@ -16,11 +16,8 @@ mod timestamp;
 mod ui;
 
 #[expect(
-    clippy::useless_attribute,
-    reason = "Clippy does not count pub_use among the lints a use item may carry."
-)]
-#[expect(
     clippy::pub_use,
-    reason = "The binaries are the only consumers; expose just the entry point."
+    clippy::useless_attribute,
+    reason = "The binaries import the entry point from here. useless_attribute: clippy does not list pub_use among the lints a use item may carry."
 )]
 pub use app::{Args, run};
