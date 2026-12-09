@@ -272,7 +272,10 @@ impl Grass {
             if weekday == 6 {
                 columns.push(mem::replace(&mut column, vec![None; 7]));
             }
-            cursor = cursor.saturating_add(Duration::days(1));
+            let Some(next) = cursor.next_day() else {
+                break;
+            };
+            cursor = next;
         }
         if column.iter().any(Option::is_some) {
             columns.push(column);

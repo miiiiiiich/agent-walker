@@ -123,13 +123,15 @@ fn heatmap_grid(summary: &Summary, value_by_date: &BTreeMap<Date, u64>) -> Vec<L
             Style::default().fg(theme::DIM),
         )];
         for week in 0..weeks {
-            let date = start.saturating_add(Duration::days(
-                week.saturating_mul(7).saturating_add(weekday),
-            ));
-            if date < summary.period_start || date > summary.period_end {
+            let in_window = start
+                .checked_add(Duration::days(
+                    week.saturating_mul(7).saturating_add(weekday),
+                ))
+                .filter(|date| *date >= summary.period_start && *date <= summary.period_end);
+            let Some(date) = in_window else {
                 spans.push(Span::raw("  "));
                 continue;
-            }
+            };
             let value = value_by_date.get(&date).copied().unwrap_or(0);
             spans.push(Span::styled(
                 "▄",
