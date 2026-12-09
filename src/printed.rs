@@ -4,6 +4,7 @@ use std::env;
 use std::io::{self, ErrorKind, IsTerminal, Write};
 
 use anyhow::{Context, Result};
+use crossterm::terminal;
 use ratatui::text::Line;
 
 mod clean;
@@ -64,7 +65,7 @@ fn terminal_width(is_terminal: bool) -> u16 {
         return DEFAULT_WIDTH;
     }
     // A pty nobody sized reports zero columns.
-    crossterm::terminal::size()
+    terminal::size()
         .ok()
         .map(|(columns, _)| columns)
         .filter(|&columns| columns > 0)

@@ -1,18 +1,19 @@
 use anyhow::{Context, Result};
+use resvg::tiny_skia;
 
 use super::card::ShareCard;
 use super::svg::svg;
 
-pub(crate) fn render_pixmap(card: &ShareCard) -> Result<resvg::tiny_skia::Pixmap> {
+pub(crate) fn render_pixmap(card: &ShareCard) -> Result<tiny_skia::Pixmap> {
     use std::sync::OnceLock;
 
-    use resvg::tiny_skia;
     use resvg::usvg;
+    use resvg::usvg::fontdb::Database;
 
     // Scanning system font directories is slow; do it once and reuse the index.
-    static FONT_DB: OnceLock<usvg::fontdb::Database> = OnceLock::new();
+    static FONT_DB: OnceLock<Database> = OnceLock::new();
     let fontdb = FONT_DB.get_or_init(|| {
-        let mut db = usvg::fontdb::Database::new();
+        let mut db = Database::new();
         db.load_system_fonts();
         db
     });

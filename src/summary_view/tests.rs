@@ -1,5 +1,5 @@
 use super::lines;
-use crate::codename::{Codename, Rank, all_animals};
+use crate::codename::{Codename, Rank, all_animals, for_summary};
 use crate::share::ShareCard;
 use crate::share::fixtures::sample_summary;
 
@@ -12,7 +12,7 @@ fn plain(width: u16) -> Vec<String> {
 
 #[test]
 fn a_wide_terminal_puts_the_numbers_beside_the_codename() {
-    let title = crate::codename::for_summary(&sample_summary()).title();
+    let title = for_summary(&sample_summary()).title();
     let wide = plain(100);
     assert!(wide[0].starts_with(&title), "{wide:#?}");
     assert!(wide[0].contains("Tokens"), "{wide:#?}");

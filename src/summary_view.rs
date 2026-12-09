@@ -6,6 +6,7 @@ use std::io;
 use anyhow::Result;
 use time::UtcOffset;
 
+use crate::format::write_json_summary;
 use crate::model::AppSummary;
 use crate::printed;
 use crate::share::{ShareCard, card_svg};
@@ -26,7 +27,7 @@ pub(crate) fn run(args: &SummaryArgs, report: &AppSummary, offset: UtcOffset) ->
     if args.json {
         let svg = card_svg(&ShareCard::from_summary(&report.combined));
         let mut out = io::BufWriter::new(stdout.lock());
-        return crate::format::write_json_summary(&mut out, report, offset, &svg);
+        return write_json_summary(&mut out, report, offset, &svg);
     }
 
     let output = printed::output();

@@ -3,9 +3,10 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use time::{Date, OffsetDateTime, UtcOffset};
 
-use crate::codename::Codename;
+use crate::codename::{Codename, for_summary};
 use crate::format::short_model_name;
 use crate::model::{CostTally, Summary};
+use crate::timestamp::to_local;
 
 use super::histories::{CreditsDto, LimitsDto, ModesDto};
 use super::panels::{ContextDto, ParallelDto, TurnLengthDto, WorkingTimeDto};
@@ -68,7 +69,7 @@ impl SummaryDto {
         reason = "Flat mapping of the output contract's named fields."
     )]
     pub(in crate::format::json) fn new(summary: &Summary, offset: UtcOffset) -> Self {
-        let codename = crate::codename::for_summary(summary);
+        let codename = for_summary(summary);
         let daily_sessions = summary
             .daily_sessions
             .iter()
@@ -168,10 +169,8 @@ impl SummaryDto {
                     .busiest_hour
                     .map(|(hour, tokens)| HourDto { hour, tokens }),
                 longest_session: summary.longest_session.as_ref().map(|span| SessionSpanDto {
-                    started_at: crate::timestamp::to_local(span.started_at, offset)
-                        .unwrap_or(span.started_at),
-                    ended_at: crate::timestamp::to_local(span.ended_at, offset)
-                        .unwrap_or(span.ended_at),
+                    started_at: to_local(span.started_at, offset).unwrap_or(span.started_at),
+                    ended_at: to_local(span.ended_at, offset).unwrap_or(span.ended_at),
                     duration_ms: u64::try_from(
                         (span.ended_at - span.started_at)
                             .whole_milliseconds()

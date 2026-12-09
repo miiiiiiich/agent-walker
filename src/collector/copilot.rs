@@ -6,7 +6,9 @@ mod sources;
 mod truncation;
 
 use std::collections::{BTreeMap, HashMap};
-use std::io::BufReader;
+use std::fs;
+use std::io::{BufReader, ErrorKind};
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -23,8 +25,8 @@ use crate::collector::{
     parse_files_cached, project_from_cwd,
 };
 use crate::model::{
-    Collection, CreditSample, DurationEvent, Provider, SessionTouch, SourceKind, TokenUsage,
-    ToolEvent, UsageEvent, UsageGranularity,
+    Billing, Collection, CreditSample, DurationEvent, Provider, SessionTouch, SourceKind,
+    TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
 };
 use crate::timestamp::parse_rfc3339;
 
@@ -82,7 +84,7 @@ fn event_files(
     // for the extension: the session directory also holds `files/` snapshots
     // of workspace content, which may themselves be .jsonl.
     let mut files: Vec<PathBuf> = Vec::new();
-    match std::fs::read_dir(sessions) {
+    match fs::read_dir(sessions) {
         Err(_) => {
             // An unopenable session-state must not read as "no Copilot data".
             collection.stats.unreadable_dirs += 1;
@@ -94,12 +96,12 @@ fn event_files(
                     continue;
                 };
                 let path = entry.path().join("events.jsonl");
-                let meta = match std::fs::metadata(&path) {
+                let meta = match fs::metadata(&path) {
                     Ok(meta) => meta,
                     // Absent is the normal case (not every session dir has an
                     // event stream); anything else is a real read failure
                     // worth surfacing in the stats line.
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
                     Err(_) => {
                         collection.stats.unreadable_files += 1;
                         continue;
@@ -304,7 +306,7 @@ impl SessionState {
     /// The marks of the exits read since the last marker go to the session
     /// whose history they are.
     fn mark_latest_exits(&mut self, owner: Option<&String>) {
-        let latest = std::mem::take(&mut self.latest_exits);
+        let latest = mem::take(&mut self.latest_exits);
         if let Some(owner) = owner {
             self.summary.exit_marks.extend(
                 latest
@@ -562,7 +564,7 @@ impl SessionState {
                     project: self.project.clone(),
                     usage,
                     granularity: UsageGranularity::Aggregate,
-                    billing: crate::model::Billing::default(),
+                    billing: Billing::default(),
                 },
             });
         }

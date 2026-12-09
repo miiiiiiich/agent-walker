@@ -1,5 +1,6 @@
 use std::cell::Cell;
 use std::io;
+use std::panic;
 
 use anyhow::{Context, Result};
 use crossterm::cursor::{Hide, Show};
@@ -9,7 +10,7 @@ use crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use ratatui::Terminal;
-use ratatui::backend::CrosstermBackend;
+use ratatui::backend::{CrosstermBackend, TestBackend};
 
 use crate::app::{Config, load_report};
 use crate::model::AppSummary;
@@ -38,7 +39,7 @@ pub fn render_report_tab(
         max_scroll: Cell::new(0),
         share: None,
     };
-    let backend = ratatui::backend::TestBackend::new(width, height);
+    let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).context("create test terminal backend")?;
     terminal
         .draw(|frame| draw(frame, &state))
@@ -89,8 +90,8 @@ pub fn run(config: Config) -> Result<()> {
 /// defers to the previous hook so the panic message prints on the normal screen
 /// instead of the discarded alternate buffer.
 fn install_panic_hook() {
-    let original = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
+    let original = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
         _ = disable_raw_mode();
         _ = execute!(io::stdout(), LeaveAlternateScreen, Show);
         original(info);

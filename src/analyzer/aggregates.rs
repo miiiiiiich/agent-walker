@@ -2,8 +2,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use time::{Date, UtcOffset};
 
+use crate::cost;
 use crate::model::{
-    AgentStat, CostTally, ModelStat, ProjectStat, SourceKind, TokenUsage, UsageGranularity,
+    AgentStat, CostTally, ModelStat, ProjectStat, SessionTouch, SourceKind, TokenUsage, ToolEvent,
+    UsageEvent, UsageGranularity,
 };
 use crate::timestamp::{local_date, to_local};
 
@@ -27,7 +29,7 @@ pub(super) struct Aggregates {
 impl Aggregates {
     pub(super) fn add_usage_event(
         &mut self,
-        event: &crate::model::UsageEvent,
+        event: &UsageEvent,
         period_start: Date,
         period_end: Date,
         previous_start: Date,
@@ -67,8 +69,7 @@ impl Aggregates {
         }
 
         let model_name = event.model.clone().unwrap_or_else(|| "unknown".to_owned());
-        let estimated =
-            crate::cost::estimate(&model_name, &event.usage, event.granularity, event.billing);
+        let estimated = cost::estimate(&model_name, &event.usage, event.granularity, event.billing);
         self.model_map.entry(model_name.clone()).or_default().add(
             &event.usage,
             &estimated,
@@ -104,7 +105,7 @@ impl Aggregates {
 
     pub(super) fn add_tool_event(
         &mut self,
-        event: &crate::model::ToolEvent,
+        event: &ToolEvent,
         period_start: Date,
         period_end: Date,
         local_offset: UtcOffset,
@@ -134,7 +135,7 @@ impl Aggregates {
 
     pub(super) fn add_session_touch(
         &mut self,
-        touch: &crate::model::SessionTouch,
+        touch: &SessionTouch,
         period_start: Date,
         period_end: Date,
         previous_start: Date,

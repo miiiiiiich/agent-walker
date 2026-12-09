@@ -1,3 +1,4 @@
+use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
@@ -18,15 +19,13 @@ where
 }
 
 pub fn claude_home() -> Result<PathBuf> {
-    resolve_root(std::env::var_os("CLAUDE_CONFIG_DIR"), || {
+    resolve_root(env::var_os("CLAUDE_CONFIG_DIR"), || {
         Ok(home_dir()?.join(".claude"))
     })
 }
 
 pub fn codex_home() -> Result<PathBuf> {
-    resolve_root(std::env::var_os("CODEX_HOME"), || {
-        Ok(home_dir()?.join(".codex"))
-    })
+    resolve_root(env::var_os("CODEX_HOME"), || Ok(home_dir()?.join(".codex")))
 }
 
 pub fn agy_home() -> Result<PathBuf> {
@@ -34,20 +33,18 @@ pub fn agy_home() -> Result<PathBuf> {
 }
 
 pub fn grok_home() -> Result<PathBuf> {
-    resolve_root(std::env::var_os("GROK_HOME"), || {
-        Ok(home_dir()?.join(".grok"))
-    })
+    resolve_root(env::var_os("GROK_HOME"), || Ok(home_dir()?.join(".grok")))
 }
 
 pub fn copilot_home() -> Result<PathBuf> {
-    resolve_root(std::env::var_os("COPILOT_HOME"), || {
+    resolve_root(env::var_os("COPILOT_HOME"), || {
         Ok(home_dir()?.join(".copilot"))
     })
 }
 
 pub fn opencode_home() -> Result<PathBuf> {
-    resolve_root(std::env::var_os("OPENCODE_HOME"), || {
-        let xdg = std::env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty());
+    resolve_root(env::var_os("OPENCODE_HOME"), || {
+        let xdg = env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty());
         let base = match xdg {
             Some(value) => PathBuf::from(value),
             None => home_dir()?.join(".local").join("share"),

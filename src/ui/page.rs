@@ -1,5 +1,6 @@
 use ratatui::prelude::*;
 
+use crate::codename::for_summary;
 use crate::model::{Provider, Summary};
 
 use super::activity;
@@ -44,7 +45,7 @@ pub(super) fn page_lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
     // gutter would collapse and the badge would collide with the grass. Ignore
     // the ACTIVITY title/legend row only when measuring grass width.
     let activity = activity::activity_lines(summary);
-    let badge = badge::codename_badge_lines(&crate::codename::for_summary(summary));
+    let badge = badge::codename_badge_lines(&for_summary(summary));
     let grass_width = activity.iter().skip(1).map(Line::width).max().unwrap_or(0);
     if badge.is_empty() {
         lines.extend(activity);
@@ -227,11 +228,19 @@ fn centre_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use time::macros::date;
 
     use super::*;
-    use crate::model::{LimitDay, LimitsHistory, ModesSummary, SkillStat, TokenUsage};
+    use crate::analyzer::summarize;
+    use crate::app::Config;
+    use crate::demo::{copilot_collection_for_tests, demo_report};
+    use crate::model::{
+        CreditsHistory, LimitDay, LimitsHistory, ModesSummary, SkillStat, TokenUsage,
+    };
     use crate::share::fixtures::sample_summary;
+    use crate::ui::theme;
 
     fn rendered(summary: &Summary, width: u16) -> String {
         page_lines(summary, width)
@@ -271,7 +280,7 @@ mod tests {
             efforts: vec![("xhigh".to_owned(), 93), ("low".to_owned(), 6)],
             permissions: Vec::new(),
         };
-        summary.credits = Some(crate::model::CreditsHistory {
+        summary.credits = Some(CreditsHistory {
             days: (0..30)
                 .map(|offset| {
                     let date = time::macros::date!(2026 - 06 - 28) + time::Duration::days(offset);
@@ -286,7 +295,7 @@ mod tests {
 
     #[test]
     fn column_chart_wrappers_share_the_frame() {
-        let text = |line: &ratatui::text::Line<'_>| -> String {
+        let text = |line: &Line<'_>| -> String {
             line.spans
                 .iter()
                 .map(|span| span.content.as_ref())
@@ -315,7 +324,7 @@ mod tests {
         assert_eq!(credits[1].width(), charts::Y_AXIS_WIDTH + credit_days);
         assert!(text(&credits[1]).starts_with("  4.20│"));
 
-        let row = utils::stat_bar_line("grok", crate::ui::theme::GREEN, 5, 10, "1.2B", "48%");
+        let row = utils::stat_bar_line("grok", theme::GREEN, 5, 10, "1.2B", "48%");
         assert_eq!(
             text(&row),
             format!(
@@ -373,10 +382,10 @@ mod tests {
     /// fixtures that compile but never fire, such as a pick rate rounding to zero.
     #[test]
     fn demo_report_renders_v09_sections() {
-        let config = crate::app::Config {
+        let config = Config {
             demo: true,
-            claude_dir: std::path::PathBuf::new(),
-            codex_dir: std::path::PathBuf::new(),
+            claude_dir: PathBuf::new(),
+            codex_dir: PathBuf::new(),
             agy_dir: None,
             copilot_dir: None,
             grok_dir: None,
@@ -384,7 +393,7 @@ mod tests {
             use_cache: false,
             local_offset: time::UtcOffset::UTC,
         };
-        let report = crate::demo::demo_report(&config);
+        let report = demo_report(&config);
 
         let claude = report
             .providers
@@ -416,8 +425,8 @@ mod tests {
     #[test]
     fn copilot_collection_renders_credits_end_to_end() {
         let now = time::OffsetDateTime::now_utc();
-        let collection = crate::demo::copilot_collection_for_tests(now, 30);
-        let summary = crate::analyzer::summarize(&collection, now, 30, time::UtcOffset::UTC);
+        let collection = copilot_collection_for_tests(now, 30);
+        let summary = summarize(&collection, now, 30, time::UtcOffset::UTC);
         let page = rendered(&summary, 110);
         assert!(page.contains("CREDITS"));
         assert!(page.contains("30d total"));

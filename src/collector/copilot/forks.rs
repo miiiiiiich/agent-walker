@@ -151,6 +151,8 @@ fn session_ref(text: &str) -> Option<(&str, &str)> {
 
 #[cfg(test)]
 pub(in crate::collector::copilot) mod tests {
+    use std::slice;
+
     use serde_json::json;
     use tempfile::TempDir;
     use time::UtcOffset;
@@ -382,7 +384,7 @@ pub(in crate::collector::copilot) mod tests {
 
         let temp = TempDir::new().expect("test tempdir should be created");
         let copied = receipt("2026-07-27T10:00:00.000Z", "parent", 1, 100, 10);
-        write_session(temp.path(), "parent", &lines(std::slice::from_ref(&copied)));
+        write_session(temp.path(), "parent", &lines(slice::from_ref(&copied)));
         write_session(
             temp.path(),
             "fork",
@@ -423,7 +425,7 @@ pub(in crate::collector::copilot) mod tests {
         for marker in [Some(r#"Forked from "broken as fork."#), None] {
             let temp = TempDir::new().expect("test tempdir should be created");
             let copied = receipt("2026-07-27T10:00:00.000Z", "parent", 1, 100, 10);
-            write_session(temp.path(), "parent", &lines(std::slice::from_ref(&copied)));
+            write_session(temp.path(), "parent", &lines(slice::from_ref(&copied)));
             let mut fork = vec![fork_start("fork", "2026-07-27T11:00:00.000Z"), copied];
             fork.extend(
                 marker.map(|message| fork_info("m-1", "2026-07-27T11:00:00.000Z", message)),
@@ -1125,7 +1127,7 @@ pub(in crate::collector::copilot) mod tests {
             "data": {"usage": {"model": "gpt-5-mini", "inputTokens": 100, "outputTokens": 10, "cacheReadTokens": 0, "cacheWriteTokens": 0, "reasoningTokens": 0}},
         })
         .to_string();
-        write_session(temp.path(), "parent", &lines(std::slice::from_ref(&bare)));
+        write_session(temp.path(), "parent", &lines(slice::from_ref(&bare)));
         write_session(
             temp.path(),
             "fork",

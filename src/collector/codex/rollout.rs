@@ -1,3 +1,4 @@
+use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
@@ -45,7 +46,7 @@ pub(super) fn thread_id_of(path: &Path) -> Option<String> {
 /// not compared: it is whatever the file claims, and a forged one would drop
 /// the plain file's usage.
 pub(super) fn supersedes(candidate: &Path, existing: &Path) -> bool {
-    let disk_len = |path: &Path| std::fs::metadata(path).map_or(0, |meta| meta.len());
+    let disk_len = |path: &Path| fs::metadata(path).map_or(0, |meta| meta.len());
     match (is_compressed(candidate), is_compressed(existing)) {
         (false, true) => true,
         (true, false) => false,
@@ -331,8 +332,10 @@ pub(super) mod tests {
     #[cfg(unix)]
     #[test]
     fn rollout_linked_to_a_device_is_unreadable() {
+        use std::os::unix::fs::symlink;
+
         let temp = TempDir::new().expect("test tempdir should be created");
-        std::os::unix::fs::symlink("/dev/null", temp.path().join("rollout-z.jsonl"))
+        symlink("/dev/null", temp.path().join("rollout-z.jsonl"))
             .expect("symlink should be created");
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);

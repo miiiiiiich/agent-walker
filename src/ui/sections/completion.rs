@@ -101,9 +101,10 @@ fn completion_annotation(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::share::fixtures::sample_summary;
 
     fn summary_with_interrupts(interrupted: usize) -> Summary {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         summary.interrupted = interrupted;
         summary
     }

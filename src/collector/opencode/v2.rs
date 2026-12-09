@@ -9,7 +9,10 @@ use crate::collector::ident::{ident, ident_string};
 use crate::collector::json::parse_bounded;
 use crate::collector::project_from_cwd;
 use crate::collector::store::Store;
-use crate::model::{Collection, DurationEvent, SessionTouch, SourceKind, ToolEvent, UsageEvent};
+use crate::model::{
+    Billing, Collection, DurationEvent, SessionTouch, SourceKind, ToolEvent, UsageEvent,
+    UsageGranularity,
+};
 
 use super::parts::{PartTool, split_parts};
 use super::{Generation, ms_to_offset, token_usage};
@@ -155,8 +158,8 @@ fn push_usage(
             .filter(|dir| !dir.is_empty())
             .and_then(project_from_cwd),
         usage,
-        granularity: crate::model::UsageGranularity::Call,
-        billing: crate::model::Billing::default(),
+        granularity: UsageGranularity::Call,
+        billing: Billing::default(),
     });
 }
 

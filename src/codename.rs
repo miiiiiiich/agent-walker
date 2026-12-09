@@ -12,6 +12,10 @@
     reason = "Scores are display-only thresholds; approximate float math never feeds back into integer state."
 )]
 
+use std::cmp::Reverse;
+#[cfg(test)]
+use std::iter;
+
 use crate::model::Summary;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,7 +144,7 @@ pub fn for_summary(summary: &Summary) -> Codename {
 
 #[cfg(test)]
 pub(crate) fn all_animals() -> impl Iterator<Item = &'static str> {
-    std::iter::once(FLOOR_ANIMAL).chain(
+    iter::once(FLOOR_ANIMAL).chain(
         LADDER
             .iter()
             .rev()
@@ -194,7 +198,7 @@ fn ops(hourly: &[u64; 24]) -> &'static str {
         return "Eclipse";
     }
     let mut bands = [("Aurora", aurora), ("Sol", sol), ("Luna", luna)];
-    bands.sort_by_key(|band| std::cmp::Reverse(band.1));
+    bands.sort_by_key(|band| Reverse(band.1));
     let top = bands[0].1 as f64 / total as f64 * 100.0;
     let second = bands[1].1 as f64 / total as f64 * 100.0;
     if top - second >= OPS_DOMINANCE_PT {
@@ -207,9 +211,11 @@ fn ops(hourly: &[u64; 24]) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::Provider;
+    use crate::share::fixtures::sample_summary;
 
     fn summary_at(tokens_per_day: u64) -> Summary {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         summary.recent_window_volume = tokens_per_day * u64::from(summary.period_days);
         summary.recent_window_active_days = 25;
         summary
@@ -296,7 +302,7 @@ mod tests {
     fn tabs_rank_on_their_own_volume() {
         let combined = summary_at(800_000_000);
         let mut tab = combined.clone();
-        tab.provider = crate::model::Provider::Claude;
+        tab.provider = Provider::Claude;
         tab.recent_window_volume = 250_000_000 * u64::from(tab.period_days);
         assert_eq!(for_summary(&combined).animal, "Orca");
         assert_eq!(for_summary(&tab).animal, "Octopus");

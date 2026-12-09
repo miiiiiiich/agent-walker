@@ -190,7 +190,8 @@ mod tests {
 
     use super::*;
     use crate::model::{
-        PaceEvent, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
+        Billing, PaceEvent, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent,
+        UsageGranularity,
     };
 
     const NOW: OffsetDateTime = datetime!(2026-11-06 12:00 +09:00);
@@ -209,7 +210,7 @@ mod tests {
                 ..TokenUsage::default()
             },
             granularity: UsageGranularity::Call,
-            billing: crate::model::Billing::default(),
+            billing: Billing::default(),
         }
     }
 

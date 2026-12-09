@@ -10,6 +10,7 @@ use tracing::debug;
 
 use super::events::FileEvents;
 use crate::owned_file;
+use crate::paths;
 
 /// Parsing, attribution, or encoding changes require a version bump so cached
 /// events are never read with old semantics.
@@ -68,7 +69,7 @@ fn cache_file(dir: &Path, cache_name: &str) -> PathBuf {
 const ORPHAN_TEMP_AGE: Duration = Duration::from_hours(1);
 
 pub fn sweep_cache_dir() {
-    if let Ok(dir) = crate::paths::cache_dir() {
+    if let Ok(dir) = paths::cache_dir() {
         sweep(&dir, SystemTime::now());
     }
 }
@@ -163,8 +164,7 @@ pub fn parse_files_cached(
     local_offset: UtcOffset,
     parse: impl Fn(&Path) -> Option<FileEvents> + Sync,
 ) -> Vec<(PathBuf, Option<FileEvents>)> {
-    let cache_file =
-        cache_name.and_then(|name| Some(cache_file(&crate::paths::cache_dir().ok()?, name)));
+    let cache_file = cache_name.and_then(|name| Some(cache_file(&paths::cache_dir().ok()?, name)));
     parse_files_with_cache(cache_file.as_deref(), files, local_offset, parse)
 }
 
@@ -235,6 +235,8 @@ fn parse_files_with_cache(
 
 #[cfg(test)]
 mod tests {
+    use std::io::ErrorKind;
+
     use super::*;
 
     fn cache_with(version: u32, offset_seconds: i32) -> CacheFile {
@@ -364,7 +366,7 @@ mod tests {
 
         // Stamp the cache with a time no write could produce, so "rewritten"
         // is a plain inequality instead of a sleep-dependent ordering.
-        let sentinel = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+        let sentinel = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000);
         fs::File::options()
             .write(true)
             .open(&cache)
@@ -437,7 +439,7 @@ mod tests {
             owned_file::read_regular(&cache, MAX_CACHE_BYTES)
                 .unwrap_err()
                 .kind(),
-            std::io::ErrorKind::FileTooLarge
+            ErrorKind::FileTooLarge
         );
         assert!(load_cache(&cache, 0).is_none());
     }
@@ -445,12 +447,14 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn symlinked_cache_file_is_not_read() {
+        use std::os::unix::fs::symlink;
+
         let dir = tempfile::tempdir().unwrap();
         let elsewhere = dir.path().join("elsewhere.bin");
         fs::write(&elsewhere, encoded(&cache_with(CACHE_VERSION, 0))).unwrap();
         assert!(load_cache(&elsewhere, 0).is_some());
         let cache = dir.path().join("claude.bin");
-        std::os::unix::fs::symlink(&elsewhere, &cache).unwrap();
+        symlink(&elsewhere, &cache).unwrap();
 
         assert!(load_cache(&cache, 0).is_none());
     }
@@ -458,17 +462,18 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn fifo_at_the_cache_path_is_skipped_without_blocking() {
+        use std::process::Command;
+        use std::sync::mpsc;
+        use std::thread;
+
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("claude.bin");
-        let made = std::process::Command::new("mkfifo")
-            .arg(&cache)
-            .status()
-            .unwrap();
+        let made = Command::new("mkfifo").arg(&cache).status().unwrap();
         assert!(made.success());
 
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let (sender, receiver) = mpsc::channel();
         let path = cache.clone();
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             _ = sender.send(load_cache(&path, 0).is_none());
         });
         let outcome = receiver.recv_timeout(Duration::from_secs(5));
@@ -487,6 +492,7 @@ mod tests {
     )]
     fn store_ignores_a_symlink_planted_at_the_old_temp_name() {
         use std::os::unix::fs::{PermissionsExt, symlink};
+        use std::process;
 
         let dir = tempfile::tempdir().unwrap();
         let victim = dir.path().join("victim");
@@ -494,7 +500,7 @@ mod tests {
         fs::set_permissions(&victim, fs::Permissions::from_mode(0o644)).unwrap();
         symlink(
             &victim,
-            dir.path().join(format!("claude.tmp{}", std::process::id())),
+            dir.path().join(format!("claude.tmp{}", process::id())),
         )
         .unwrap();
         let cache = dir.path().join("claude.bin");

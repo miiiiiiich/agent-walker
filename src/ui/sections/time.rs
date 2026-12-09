@@ -1,5 +1,5 @@
 use crate::format::{format_count, format_duration_ms, format_hours, format_tokens};
-use crate::model::Summary;
+use crate::model::{ActiveTimeSummary, Summary};
 use crate::ui::{theme, utils};
 use ratatui::prelude::*;
 
@@ -90,11 +90,7 @@ pub(in crate::ui) fn time_lines(summary: &Summary, width: u16) -> Vec<Line<'stat
     lines
 }
 
-fn made_of_line(
-    time: &crate::model::ActiveTimeSummary,
-    label_width: usize,
-    width: u16,
-) -> Option<Line<'static>> {
+fn made_of_line(time: &ActiveTimeSummary, label_width: usize, width: u16) -> Option<Line<'static>> {
     let model = time.model_share()?;
     let pct = |share: f64| format!("{:.0}%", share * 100.0);
     let label = Span::styled(
@@ -150,7 +146,7 @@ fn made_of_line(
     ]))
 }
 
-fn pace_line(time: &crate::model::ActiveTimeSummary, label_width: usize) -> Option<Line<'static>> {
+fn pace_line(time: &ActiveTimeSummary, label_width: usize) -> Option<Line<'static>> {
     let (p50, p90) = time.pace_percentiles()?;
     let mut spans = vec![
         Span::styled(
@@ -184,6 +180,7 @@ fn pace_line(time: &crate::model::ActiveTimeSummary, label_width: usize) -> Opti
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::share::fixtures::sample_summary;
 
     fn rendered(line: &Line<'_>) -> String {
         line.spans
@@ -194,7 +191,7 @@ mod tests {
 
     #[test]
     fn renders_working_time_and_density() {
-        let summary = crate::share::fixtures::sample_summary();
+        let summary = sample_summary();
         let lines = time_lines(&summary, 60);
         let text: Vec<String> = lines.iter().map(rendered).collect();
         assert!(
@@ -214,7 +211,7 @@ mod tests {
                 && text[4].contains("of 80h 00m measured"),
             "{text:?}"
         );
-        let mut full = crate::share::fixtures::sample_summary();
+        let mut full = sample_summary();
         if let Some(time) = full.active_time.as_mut() {
             time.measured_ms = time.active_ms;
         }

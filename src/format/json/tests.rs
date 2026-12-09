@@ -1,16 +1,27 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::slice;
+use std::str;
+
 use serde_json::{Value, json};
 use time::macros::{date, datetime, offset};
 
 use super::*;
+use crate::analyzer::SessionModel;
 use crate::codename::{Codename, Rank};
+use crate::format::format_tokens;
 use crate::model::CostTally;
 use crate::model::{
-    CreditSample, DurationEvent, EffortEvent, InterruptEvent, LimitDay, LimitsHistory, ModeEvent,
-    PaceEvent, PermissionEvent, RateLimitSample, SessionTouch, SourceKind, ToolEvent, UsageEvent,
+    AgentStat, Billing, CreditSample, DurationEvent, EffortEvent, InterruptEvent, LimitDay,
+    LimitsHistory, ModeEvent, Orchestration, PaceEvent, PermissionEvent, RateLimitSample,
+    SessionTouch, SourceKind, ToolEvent, ToolStat, UsageEvent, UsageGranularity,
 };
+use crate::share::ShareCard;
+use crate::share::fixtures::sample_summary;
+use crate::ui::art_rows;
 
 fn report() -> AppSummary {
-    let mut summary = crate::share::fixtures::sample_summary();
+    let mut summary = sample_summary();
     summary.provider = Provider::Claude;
     summary.period_days = 1;
     summary.period_start = date!(2026 - 09 - 15);
@@ -25,7 +36,7 @@ fn report() -> AppSummary {
 }
 
 fn collection() -> Collection {
-    Collection::new(Provider::Claude, std::path::PathBuf::new())
+    Collection::new(Provider::Claude, PathBuf::new())
 }
 
 #[test]
@@ -35,7 +46,7 @@ fn document_shape_dates_nulls_and_newline() {
     let mut bytes = Vec::new();
     write_json(&mut bytes, &report, &[collection()], offset!(+09:00)).unwrap();
     assert_eq!(bytes.last(), Some(&b'\n'));
-    let text = std::str::from_utf8(&bytes).unwrap();
+    let text = str::from_utf8(&bytes).unwrap();
     assert!(text.starts_with("{\n"));
     let value: Value = serde_json::from_slice(&bytes).unwrap();
     let mut keys = value
@@ -147,8 +158,8 @@ fn every_event_stream_uses_local_dates_and_drops_undated_rows() {
                 input_tokens: 10,
                 ..TokenUsage::default()
             },
-            granularity: crate::model::UsageGranularity::Call,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Call,
+            billing: Billing::default(),
         });
         collection.duration_events.push(DurationEvent {
             timestamp,
@@ -201,7 +212,7 @@ fn every_event_stream_uses_local_dates_and_drops_undated_rows() {
         }
     }
     let value = serde_json::to_value(
-        ReportDto::new(&report, std::slice::from_ref(&collection), offset!(+09:00)).unwrap(),
+        ReportDto::new(&report, slice::from_ref(&collection), offset!(+09:00)).unwrap(),
     )
     .unwrap();
     let provider = &value["providers"][0];
@@ -261,7 +272,7 @@ fn every_event_stream_uses_local_dates_and_drops_undated_rows() {
 
 #[test]
 fn cost_estimate_is_null_while_tokens_are_unpriced() {
-    let mut summary = crate::share::fixtures::sample_summary();
+    let mut summary = sample_summary();
     summary.models[0].estimated = CostTally {
         priced_usd: 5.0,
         unpriced_volume: 0,
@@ -288,7 +299,7 @@ fn cost_estimate_is_null_while_tokens_are_unpriced() {
 
 #[test]
 fn project_ids_units_and_large_integer_literals_are_preserved() {
-    let mut summary = crate::share::fixtures::sample_summary();
+    let mut summary = sample_summary();
     summary.projects[0].path = "work/agent-walker".to_owned();
     summary.total_usage.input_tokens = u64::MAX;
     summary.orchestration.time_by_level[0] = 2;
@@ -300,11 +311,7 @@ fn project_ids_units_and_large_integer_literals_are_preserved() {
         value["parallel"]["time_by_level"][0],
         json!({"level": "1", "active_ms": 2_000})
     );
-    let plain = serde_json::to_value(SummaryDto::new(
-        &crate::share::fixtures::sample_summary(),
-        offset!(+09:00),
-    ))
-    .unwrap();
+    let plain = serde_json::to_value(SummaryDto::new(&sample_summary(), offset!(+09:00))).unwrap();
     let share_sum: f64 = plain["models"]
         .as_array()
         .unwrap()
@@ -358,7 +365,7 @@ fn invisible_code_points() -> Vec<char> {
 }
 
 fn assert_escaped(bytes: &[u8], code_points: &[char]) {
-    let text = std::str::from_utf8(bytes).unwrap();
+    let text = str::from_utf8(bytes).unwrap();
     for &ch in code_points {
         let code = u32::from(ch);
         let escape = ch
@@ -378,21 +385,17 @@ fn invisible_code_points_are_escaped_and_round_trip() {
         .into_iter()
         .flat_map(|ch| [ch, 'x'])
         .collect::<String>();
-    let value = std::collections::BTreeMap::from([(
+    let value = BTreeMap::from([(
         hostile.clone(),
         vec![hostile.clone(), format!("\u{1b}[2J\u{9b}31m{hostile}")],
     )]);
     let mut bytes = Vec::new();
     escape::to_writer_pretty(&mut bytes, &value).unwrap();
     assert_escaped(&bytes, &invisible_code_points());
-    assert!(
-        std::str::from_utf8(&bytes)
-            .unwrap()
-            .contains("\\udb40\\udc41")
-    );
+    assert!(str::from_utf8(&bytes).unwrap().contains("\\udb40\\udc41"));
     assert!(!bytes.contains(&0x1B));
     assert_eq!(
-        serde_json::from_slice::<std::collections::BTreeMap<String, Vec<String>>>(&bytes).unwrap(),
+        serde_json::from_slice::<BTreeMap<String, Vec<String>>>(&bytes).unwrap(),
         value
     );
 }
@@ -514,14 +517,11 @@ fn the_summary_holds_only_what_it_shows() {
 
 #[test]
 fn the_summary_has_the_rate_the_card_prints() {
-    let card = crate::share::ShareCard::from_summary(&report().combined);
+    let card = ShareCard::from_summary(&report().combined);
     let rate = summary_json()["total"]["working_time"]["tokens_per_minute"]
         .as_u64()
         .unwrap();
-    assert_eq!(
-        card.tokens_per_min,
-        Some(crate::format::format_tokens(rate))
-    );
+    assert_eq!(card.tokens_per_min, Some(format_tokens(rate)));
 }
 
 #[test]
@@ -560,8 +560,8 @@ fn the_codename_carries_the_art_of_its_animal() {
         .iter()
         .map(|row| row.as_str().unwrap())
         .collect();
-    assert_eq!(rows, crate::ui::art_rows("Lion"));
-    assert_ne!(rows, crate::ui::art_rows("Ant"));
+    assert_eq!(rows, art_rows("Lion"));
+    assert_ne!(rows, art_rows("Ant"));
     assert!(
         rows.iter()
             .all(|row| row.chars().any(|ch| ch != '⠀' && ch != ' '))
@@ -588,7 +588,7 @@ fn the_rank_color_is_the_shade_the_surfaces_draw() {
 
 #[test]
 fn an_unranked_codename_has_art_and_no_rank_color() {
-    let summary = crate::share::fixtures::sample_summary();
+    let summary = sample_summary();
     let dto =
         serde_json::to_value(super::summary::SummaryDto::new(&summary, offset!(+09:00))).unwrap();
     assert_eq!(dto["codename"]["rank"], "unranked");
@@ -619,7 +619,7 @@ fn the_token_total_adds_up_the_four_kinds() {
 
 #[test]
 fn four_plus_share_counts_the_top_three_levels() {
-    let mut orchestration = crate::model::Orchestration {
+    let mut orchestration = Orchestration {
         time_by_level: [1, 1, 0, 1, 0, 1],
         ..Default::default()
     };
@@ -632,12 +632,12 @@ fn four_plus_share_counts_the_top_three_levels() {
 }
 
 fn session_json() -> Value {
-    let mut summary = crate::share::fixtures::sample_summary();
-    summary.tools = vec![crate::model::ToolStat {
+    let mut summary = sample_summary();
+    summary.tools = vec![ToolStat {
         name: "Bash".to_owned(),
         calls: 3,
     }];
-    summary.agents = vec![crate::model::AgentStat {
+    summary.agents = vec![AgentStat {
         name: "code-evaluator".to_owned(),
         usage: TokenUsage {
             input_tokens: 40,
@@ -645,13 +645,13 @@ fn session_json() -> Value {
         },
         calls: 2,
     }];
-    let report = crate::analyzer::SessionReport {
+    let report = SessionReport {
         id: "s1".to_owned(),
         first_at: datetime!(2026-11-03 08:43 UTC),
         last_at: datetime!(2026-11-05 15:10 UTC),
         summary,
         turn_lengths_ms: vec![60_000, 1_500_000],
-        models: vec![crate::analyzer::SessionModel {
+        models: vec![SessionModel {
             label: "Opus 5.5".to_owned(),
             tokens: 100,
         }],

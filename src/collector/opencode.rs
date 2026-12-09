@@ -5,7 +5,9 @@
 //! recent-window rows we actually parse, not the entire history.
 
 use std::collections::{HashMap, HashSet};
+use std::env;
 use std::ffi::{OsStr, OsString};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -91,7 +93,7 @@ pub fn collect(
 
 /// Keep path resolution env-free so it stays testable.
 fn db_paths(root: &Path) -> Vec<PathBuf> {
-    resolve_db_paths(root, std::env::var_os("OPENCODE_DB"))
+    resolve_db_paths(root, env::var_os("OPENCODE_DB"))
 }
 
 /// Skip `:memory:` because another process cannot read it.
@@ -112,7 +114,7 @@ fn resolve_db_paths(root: &Path, override_db: Option<OsString>) -> Vec<PathBuf> 
             Vec::new()
         };
     }
-    let Ok(entries) = std::fs::read_dir(root) else {
+    let Ok(entries) = fs::read_dir(root) else {
         return Vec::new();
     };
     let mut paths: Vec<PathBuf> = entries
@@ -271,7 +273,7 @@ mod tests {
         let dir = TempDir::new().expect("tempdir");
         write_db_at(&dir.path().join("opencode.db"));
         write_db_at(&dir.path().join("opencode-beta.db"));
-        std::fs::write(dir.path().join("opencode.db-wal"), b"").expect("wal");
+        fs::write(dir.path().join("opencode.db-wal"), b"").expect("wal");
         let paths = resolve_db_paths(dir.path(), None);
         assert_eq!(
             paths,
@@ -324,7 +326,7 @@ mod tests {
             clippy::duration_suboptimal_units,
             reason = "The millis are a unix timestamp, not a span."
         )]
-        let floor = std::time::UNIX_EPOCH + Duration::from_millis(1_781_542_500_000);
+        let floor = UNIX_EPOCH + Duration::from_millis(1_781_542_500_000);
         let collection = collect(dir.path(), Some(floor), false, UtcOffset::UTC);
         assert!(collection.usage_events.is_empty());
         assert!(collection.tool_events.is_empty());

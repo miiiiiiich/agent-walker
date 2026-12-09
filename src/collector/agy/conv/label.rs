@@ -1,4 +1,5 @@
 use super::proto::{message_field, string_field};
+use crate::cost;
 
 /// The display name (`Gemini 4 Neon (High)`) in the pricing id form
 /// (`gemini-4-neon`). Rows on a `-tiered` selection carry no display name, so
@@ -19,7 +20,7 @@ pub(in crate::collector::agy) fn display_name_label(display: &str) -> Option<Str
     {
         return None;
     }
-    let label = crate::cost::normalize(display);
+    let label = cost::normalize(display);
     (!label.is_empty()).then_some(label)
 }
 

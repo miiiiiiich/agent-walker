@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyModifiers};
 
 use crate::app::load_report;
-use crate::share::ShareCard;
+use crate::share::{self, ShareCard};
 
 use super::state::{SHARE_ACTIONS, ShareModal, UiState};
 
@@ -91,10 +91,10 @@ fn execute_share(state: &UiState) -> String {
     // canonical card per person, same as the CLI `--share` path.
     let card = ShareCard::from_summary(&state.report.combined);
     let result = if modal.selected == 0 {
-        crate::share::copy_image(&card).map(|()| "card image copied to clipboard".to_owned())
+        share::copy_image(&card).map(|()| "card image copied to clipboard".to_owned())
     } else {
-        let path = crate::share::default_save_path();
-        crate::share::save(&card, &path).map(|()| format!("saved card to {}", path.display()))
+        let path = share::default_save_path();
+        share::save(&card, &path).map(|()| format!("saved card to {}", path.display()))
     };
     result.unwrap_or_else(|error| format!("share failed: {error:#}"))
 }

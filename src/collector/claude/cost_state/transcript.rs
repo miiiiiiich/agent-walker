@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::mem;
 use std::path::PathBuf;
 
 use time::OffsetDateTime;
@@ -73,7 +74,7 @@ pub(super) fn transcripts<'a>(
                 |kept, call| {
                     let earliest = older_timestamp(kept.timestamp, call.timestamp);
                     if call.usage.token_volume() > kept.usage.token_volume() {
-                        let replaced = std::mem::replace(kept, call);
+                        let replaced = mem::replace(kept, call);
                         kept.fill_from(replaced);
                     } else {
                         kept.fill_from(call);

@@ -1,12 +1,14 @@
 //! Keep network egress here so changes to what leaves the machine can be audited by file.
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use tracing::{debug, warn};
 
 use super::{SNAPSHOT_FORMAT, Snapshot, litellm, loaded, parse_snapshot_json, replace_loaded};
 use crate::owned_file;
+use crate::paths;
 
 /// Decoded bytes, with room for the table to grow: past the cap pricing
 /// freezes on the stored snapshot. What is stored is a filtered subset of a
@@ -106,7 +108,7 @@ fn fetch_from(agent: &ureq::Agent, url: &str) -> Result<String, FetchError> {
 }
 
 fn pricing_file() -> Option<PathBuf> {
-    Some(crate::paths::cache_dir().ok()?.join("pricing.json"))
+    Some(paths::cache_dir().ok()?.join("pricing.json"))
 }
 
 /// A FIFO planted at the path would block `open`, and startup joins this
@@ -191,13 +193,14 @@ pub(super) fn refresh_pricing() {
     }
 }
 
-pub fn spawn_pricing_refresh() -> std::thread::JoinHandle<()> {
-    std::thread::spawn(refresh_pricing)
+pub fn spawn_pricing_refresh() -> JoinHandle<()> {
+    thread::spawn(refresh_pricing)
 }
 
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::net::TcpListener;
     use std::{fs, io};
 
     use super::*;
@@ -311,7 +314,7 @@ mod tests {
     /// client trusts, so the redirect cap is checked on the config.
     #[test]
     fn the_fetch_refuses_plain_http_without_connecting() {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         listener.set_nonblocking(true).unwrap();
         let url = format!("http://{}/pricing.json", listener.local_addr().unwrap());
         let agent = agent();
@@ -387,16 +390,20 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_fifo_or_device_at_the_cache_path_is_not_read() {
+        use std::os::unix::fs::symlink;
+        use std::process::Command;
+        use std::sync::mpsc;
+
         let dir = tempfile::tempdir().unwrap();
         let fifo = dir.path().join("pricing.json");
-        let made = std::process::Command::new("mkfifo")
+        let made = Command::new("mkfifo")
             .arg(&fifo)
             .status()
             .expect("mkfifo runs");
         assert!(made.success());
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let (sender, receiver) = mpsc::channel();
         let path = fifo.clone();
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             let refreshed = refresh(Some(&path), "2026-10-26", || None);
             _ = sender.send(matches!(refreshed, Refreshed::Nothing));
         });
@@ -408,7 +415,7 @@ mod tests {
         assert_eq!(outcome, Ok(true));
 
         let device = dir.path().join("device.json");
-        std::os::unix::fs::symlink("/dev/zero", &device).unwrap();
+        symlink("/dev/zero", &device).unwrap();
         assert!(matches!(
             refresh(Some(&device), "2026-10-26", || None),
             Refreshed::Nothing
@@ -440,6 +447,9 @@ mod tests {
         reason = "Reads back a file the test wrote into a temp dir, not an agent log."
     )]
     fn storing_never_writes_through_a_symlink() {
+        use std::os::unix::fs::symlink;
+        use std::process;
+
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("agent-walker");
         fs::create_dir(&cache).unwrap();
@@ -448,9 +458,9 @@ mod tests {
         let file = cache.join("pricing.json");
         // A link at a temp name derived from the pid, and one at the target
         // itself: neither is followed.
-        let predictable = file.with_extension(format!("tmp{}", std::process::id()));
-        std::os::unix::fs::symlink(&victim, &predictable).unwrap();
-        std::os::unix::fs::symlink(&victim, &file).unwrap();
+        let predictable = file.with_extension(format!("tmp{}", process::id()));
+        symlink(&victim, &predictable).unwrap();
+        symlink(&victim, &file).unwrap();
         store_snapshot(&file, "stored");
         assert_eq!(fs::read_to_string(&victim).unwrap(), "original");
         assert!(fs::symlink_metadata(&file).unwrap().is_file());

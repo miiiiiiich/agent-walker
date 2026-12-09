@@ -109,9 +109,10 @@ fn mix_line(
 mod tests {
     use super::*;
     use crate::model::{ModesSummary, Summary};
+    use crate::share::fixtures::sample_summary;
 
     fn summary_with_permissions(permissions: Vec<(String, usize)>) -> Summary {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         summary.modes = ModesSummary {
             assistant_turns: 0,
             thinking_turns: 0,

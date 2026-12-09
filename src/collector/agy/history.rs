@@ -54,13 +54,15 @@ pub(in crate::collector::agy) fn parse_history_file(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
     fn line_without_a_conversation_opens_no_session() {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let path = temp.path().join("history.jsonl");
-        std::fs::write(
+        fs::write(
             &path,
             concat!(
                 r#"{"timestamp":1780726748000,"display":"/model","type":"slash_command","workspace":"/w"}"#,

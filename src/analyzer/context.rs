@@ -269,7 +269,8 @@ mod tests {
     use time::macros::{date, datetime};
 
     use super::*;
-    use crate::model::TokenUsage;
+    use crate::cost::tests::install_test_pricing;
+    use crate::model::{Billing, TokenUsage};
 
     fn event(session: &str, at: OffsetDateTime, input: u64, write: u64, read: u64) -> UsageEvent {
         UsageEvent {
@@ -286,8 +287,8 @@ mod tests {
                 cache_read_input_tokens: read,
                 ..TokenUsage::default()
             },
-            granularity: crate::model::UsageGranularity::Call,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Call,
+            billing: Billing::default(),
         }
     }
 
@@ -466,7 +467,7 @@ mod tests {
 
     #[test]
     fn priced_model_uses_table_multipliers() {
-        crate::cost::tests::install_test_pricing();
+        install_test_pricing();
         // Use nonfallback cache ratios so this test distinguishes the pricing-table path.
         let mut e = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 10_000, 100_000);
         e.model = Some("gpt-5.5".to_owned());
@@ -484,7 +485,7 @@ mod tests {
     /// every cached token to the counter's ceiling.
     #[test]
     fn a_near_zero_input_rate_falls_back_to_default_multipliers() {
-        crate::cost::tests::install_test_pricing();
+        install_test_pricing();
         let mut e = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 0, 100_000);
         e.model = Some("tiny-input".to_owned());
         let summary = context_summary(

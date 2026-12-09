@@ -1,5 +1,5 @@
 use ratatui::prelude::*;
-use ratatui::widgets::{Block, Clear, Paragraph};
+use ratatui::widgets::{Block, Borders, Clear, Paragraph};
 
 use super::state::{SHARE_ACTIONS, UiState};
 use super::theme::{BLACK, DIM, GOLD, MUTED, TEXT};
@@ -51,7 +51,7 @@ pub(super) fn draw_share_modal(frame: &mut Frame<'_>, area: Rect, state: &UiStat
     )));
 
     let block = Block::default()
-        .borders(ratatui::widgets::Borders::ALL)
+        .borders(Borders::ALL)
         .border_style(Style::default().fg(GOLD))
         .style(Style::default().bg(BLACK));
     frame.render_widget(Paragraph::new(lines).block(block), modal_area);

@@ -3,9 +3,11 @@ use super::svg::{
     CELL_GUTTER, CONTEXT_W, HERO_GUTTER, HERO_PITCH, SESSIONS_W, TURNS_W, number_markup, svg,
 };
 use super::{REPO_URL, ShareCard, badge_art, render_png};
+use crate::codename::{Rank, all_animals};
+use crate::model::{CostTally, ModelDailyStat, TokenUsage};
 
 fn animals() -> Vec<&'static str> {
-    crate::codename::all_animals().collect()
+    all_animals().collect()
 }
 
 pub(super) fn assert_path_only(name: &str, svg: &str) {
@@ -78,14 +80,14 @@ fn every_badge_rasterizes() {
 #[test]
 fn unpriced_cost_renders_as_dash_not_zero() {
     let mut summary = sample_summary();
-    let usage = crate::model::TokenUsage {
+    let usage = TokenUsage {
         input_tokens: 1_000_000,
-        ..crate::model::TokenUsage::default()
+        ..TokenUsage::default()
     };
-    summary.model_daily.push(crate::model::ModelDailyStat {
+    summary.model_daily.push(ModelDailyStat {
         date: summary.period_end,
         model: "model-nobody-priced".to_owned(),
-        estimated: crate::model::CostTally {
+        estimated: CostTally {
             priced_usd: 0.0,
             unpriced_volume: usage.token_volume(),
         },
@@ -141,11 +143,11 @@ fn x_weight_counts_whitespace_and_flat_urls() {
 fn caption_and_header_fit_their_budgets() {
     let mut summary = sample_summary();
     summary.total_usage.input_tokens = u64::MAX;
-    summary.model_daily.push(crate::model::ModelDailyStat {
+    summary.model_daily.push(ModelDailyStat {
         date: summary.period_end,
         model: "claude-opus-4-8".to_owned(),
-        usage: crate::model::TokenUsage::default(),
-        estimated: crate::model::CostTally {
+        usage: TokenUsage::default(),
+        estimated: CostTally {
             priced_usd: 1.0e18,
             unpriced_volume: 0,
         },
@@ -195,7 +197,7 @@ fn card_rank_badge_reflects_own_volume() {
         "expected A-band Octopus, got {}",
         card.codename
     );
-    assert_eq!(card.rank, crate::codename::Rank::A);
+    assert_eq!(card.rank, Rank::A);
     assert!(card.caption().contains("Rank A"));
     let svg_text = svg(&card);
     assert!(svg_text.contains("rank-badge"), "rank badge missing");
@@ -208,7 +210,7 @@ fn card_rank_badge_reflects_own_volume() {
     render_png(&card).expect("ranked card must rasterize");
 
     let unranked = ShareCard::from_summary(&sample_summary());
-    assert_eq!(unranked.rank, crate::codename::Rank::Unranked);
+    assert_eq!(unranked.rank, Rank::Unranked);
     assert!(!unranked.caption().contains("Rank"));
     assert!(!svg(&unranked).contains("rank-badge"));
 }
@@ -230,9 +232,7 @@ fn rank_badge_variants_cover_width_and_ink_lift() {
     let e = svg(&card_at(5_000_000));
     assert!(e.contains(">RANK E</text>"));
     assert!(e.contains("#7a8088"), "E ink lift missing");
-    let (r, g, b) = crate::codename::Rank::E
-        .color_rgb()
-        .expect("E has a canonical colour");
+    let (r, g, b) = Rank::E.color_rgb().expect("E has a canonical colour");
     let raw_ink = format!("#{r:02x}{g:02x}{b:02x}");
     assert!(!e.contains(&raw_ink), "raw ink must not reach the card");
 }
@@ -493,9 +493,9 @@ fn panels_caption_active_days_model_count_and_period() {
 
     // The halves add up: two 60s outrank a single 100 once merged.
     let mut halves = sample_summary();
-    let volume = |tokens: u64| crate::model::TokenUsage {
+    let volume = |tokens: u64| TokenUsage {
         input_tokens: tokens,
-        ..crate::model::TokenUsage::default()
+        ..TokenUsage::default()
     };
     let base = halves.models[0].clone();
     halves.models.clear();

@@ -1,6 +1,8 @@
 use std::ffi::OsStr;
 use std::io::{self, ErrorKind, Write};
+use std::slice;
 
+use crossterm::style::force_color_output;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 
@@ -15,9 +17,9 @@ fn the_output_starts_with_a_blank_line() {
 
 #[test]
 fn text_is_plain_without_color_and_ansi_with_it() {
-    crossterm::style::force_color_output(true);
+    force_color_output(true);
     let line = Line::from(Span::styled("label", Style::default().fg(MUTED)));
-    let plain = text::lines(std::slice::from_ref(&line), false).unwrap();
+    let plain = text::lines(slice::from_ref(&line), false).unwrap();
     assert!(!plain.contains(&0x1b));
     let colored = String::from_utf8(text::lines(&[line], true).unwrap()).unwrap();
     assert!(colored.contains("38;2;"), "{colored:?}");
@@ -25,7 +27,7 @@ fn text_is_plain_without_color_and_ansi_with_it() {
 
 #[test]
 fn body_text_keeps_the_terminals_own_color() {
-    crossterm::style::force_color_output(true);
+    force_color_output(true);
     let style = Style::default().fg(TEXT).add_modifier(Modifier::BOLD);
     let line = Line::from(Span::styled("23.2B", style));
     let printed = String::from_utf8(text::lines(&[line], true).unwrap()).unwrap();

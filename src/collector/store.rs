@@ -15,7 +15,7 @@
 //! a store to read it safely.
 
 use std::cell::Cell;
-use std::fs::Metadata;
+use std::fs::{self, Metadata};
 use std::io;
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
-use rusqlite::{Connection, OpenFlags, Row};
+use rusqlite::{Connection, OpenFlags, Row, ffi};
 
 /// SQLite time one provider's stores may take together, shared across all of
 /// them so a directory of crafted stores can't multiply it.
@@ -79,12 +79,12 @@ fn open_with_return_cap(path: &Path, deadline: Instant, max_returned: u64) -> Op
     if Instant::now() >= deadline {
         return None;
     }
-    let path = std::fs::canonicalize(path).ok()?;
-    if !sole_regular_file(&std::fs::symlink_metadata(&path).ok()?) {
+    let path = fs::canonicalize(path).ok()?;
+    if !sole_regular_file(&fs::symlink_metadata(&path).ok()?) {
         return None;
     }
     for suffix in ["-wal", "-shm", "-journal"] {
-        match std::fs::symlink_metadata(sidecar(&path, suffix)) {
+        match fs::symlink_metadata(sidecar(&path, suffix)) {
             Ok(meta) if sole_regular_file(&meta) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             _ => return None,
@@ -107,7 +107,9 @@ fn open_with_return_cap(path: &Path, deadline: Instant, max_returned: u64) -> Op
 
 #[cfg(unix)]
 fn sole_regular_file(meta: &Metadata) -> bool {
-    meta.is_file() && std::os::unix::fs::MetadataExt::nlink(meta) == 1
+    use std::os::unix::fs::MetadataExt;
+
+    meta.is_file() && meta.nlink() == 1
 }
 
 /// Windows exposes no stable link count, so only the file type is checked.
@@ -159,7 +161,7 @@ impl Store {
         if bytes > remaining {
             self.return_budget.set(0);
             return Err(rusqlite::Error::SqliteFailure(
-                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_TOOBIG),
+                ffi::Error::new(ffi::SQLITE_TOOBIG),
                 Some("store returned more than its read budget".to_owned()),
             ));
         }
@@ -257,7 +259,7 @@ mod tests {
                  ALTER TABLE t ADD COLUMN pad BLOB DEFAULT x'{pad}';"
             ),
         );
-        assert!(std::fs::metadata(&path).expect("store exists").len() < 64 << 10);
+        assert!(fs::metadata(&path).expect("store exists").len() < 64 << 10);
         let cap = 1 << 20;
         let store = open_with_return_cap(&path, read_deadline(), cap).expect("store should open");
 
@@ -344,26 +346,27 @@ mod tests {
         reason = "Reads back a file the test wrote into a temp dir, not an agent log."
     )]
     fn hard_linked_stores_and_sidecars_are_not_opened() {
+        use std::os::unix::fs::symlink;
+
         let temp = TempDir::new().expect("test tempdir should be created");
         let victim = temp.path().join("victim.txt");
-        std::fs::write(&victim, "keep me").expect("victim should be written");
+        fs::write(&victim, "keep me").expect("victim should be written");
 
         let store_dir = temp.path().join("linked-shm");
-        std::fs::create_dir(&store_dir).expect("dir should be created");
+        fs::create_dir(&store_dir).expect("dir should be created");
         let wal_store = store_dir.join("store.db");
         write_store(
             &wal_store,
             "PRAGMA journal_mode = WAL; CREATE TABLE real (x);",
         );
-        std::fs::hard_link(&victim, sidecar(&wal_store, "-shm")).expect("link should be created");
+        fs::hard_link(&victim, sidecar(&wal_store, "-shm")).expect("link should be created");
         // Reached through a symlink, the sidecars beside the target count.
         let link = temp.path().join("link.db");
-        std::os::unix::fs::symlink(&wal_store, &link).expect("symlink should be created");
+        symlink(&wal_store, &link).expect("symlink should be created");
 
         let linked_store = temp.path().join("linked.db");
         write_store(&linked_store, "CREATE TABLE real (x);");
-        std::fs::hard_link(&linked_store, temp.path().join("other.db"))
-            .expect("link should be created");
+        fs::hard_link(&linked_store, temp.path().join("other.db")).expect("link should be created");
 
         for path in [&wal_store, &link, &linked_store] {
             assert!(
@@ -373,7 +376,7 @@ mod tests {
             );
         }
         assert_eq!(
-            std::fs::read_to_string(&victim).expect("victim reads"),
+            fs::read_to_string(&victim).expect("victim reads"),
             "keep me"
         );
     }
@@ -381,11 +384,13 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn symlink_to_a_store_is_followed() {
+        use std::os::unix::fs::symlink;
+
         let temp = TempDir::new().expect("test tempdir should be created");
         let target = temp.path().join("store.db");
         write_store(&target, "CREATE TABLE real (x);");
         let link = temp.path().join("link.db");
-        std::os::unix::fs::symlink(&target, &link).expect("symlink should be created");
+        symlink(&target, &link).expect("symlink should be created");
 
         let store = open_store(&link, read_deadline()).expect("linked store should open");
 

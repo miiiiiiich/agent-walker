@@ -1,6 +1,6 @@
 //! Bounded reading of agent log files, shared by every line-based collector.
 
-use std::fs::File;
+use std::fs::{self, File};
 use std::io::{self, BufRead, Read};
 use std::path::Path;
 
@@ -22,7 +22,7 @@ pub(in crate::collector) const MAX_LINE_BYTES: u64 = 64 << 20;
 /// is read still count.
 pub(in crate::collector) fn open_regular(path: &Path) -> io::Result<File> {
     // Skips opening a device at all in the common case.
-    if !std::fs::metadata(path)?.is_file() {
+    if !fs::metadata(path)?.is_file() {
         return Err(not_regular());
     }
     open_checked(path)
@@ -45,7 +45,7 @@ fn open_checked(path: &Path) -> io::Result<File> {
 fn open_nonblocking(path: &Path) -> io::Result<File> {
     use std::os::unix::fs::OpenOptionsExt;
 
-    std::fs::OpenOptions::new()
+    fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NONBLOCK)
         .open(path)
@@ -147,6 +147,9 @@ impl<R: BufRead> Lines<R> {
 #[cfg(test)]
 pub(in crate::collector) mod tests {
     use std::io::{BufReader, Cursor};
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
 
     use tempfile::TempDir;
 
@@ -167,18 +170,20 @@ pub(in crate::collector) mod tests {
     pub(in crate::collector) fn finishes_quickly<T: Send + 'static>(
         work: impl FnOnce() -> T + Send + 'static,
     ) -> T {
-        let (sender, receiver) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
             _ = sender.send(work());
         });
         receiver
-            .recv_timeout(std::time::Duration::from_secs(10))
+            .recv_timeout(Duration::from_secs(10))
             .expect("reading should not block")
     }
 
     #[cfg(unix)]
     pub(in crate::collector) fn make_fifo(path: &Path) {
-        let status = std::process::Command::new("mkfifo")
+        use std::process::Command;
+
+        let status = Command::new("mkfifo")
             .arg(path)
             .status()
             .expect("mkfifo should run");
@@ -240,13 +245,15 @@ pub(in crate::collector) mod tests {
     #[cfg(unix)]
     #[test]
     fn special_files_are_not_opened() {
+        use std::os::unix::fs::symlink;
+
         let temp = TempDir::new().expect("test tempdir should be created");
         let fifo = temp.path().join("fifo.jsonl");
         make_fifo(&fifo);
         let device = temp.path().join("device.jsonl");
-        std::os::unix::fs::symlink("/dev/zero", &device).expect("symlink should be created");
+        symlink("/dev/zero", &device).expect("symlink should be created");
         let directory = temp.path().join("dir.jsonl");
-        std::fs::create_dir(&directory).expect("dir should be created");
+        fs::create_dir(&directory).expect("dir should be created");
 
         let opened = finishes_quickly(move || {
             [fifo, device, directory].map(|path| open_regular(&path).is_ok())
@@ -272,11 +279,13 @@ pub(in crate::collector) mod tests {
     #[cfg(unix)]
     #[test]
     fn symlink_to_a_regular_file_is_followed() {
+        use std::os::unix::fs::symlink;
+
         let temp = TempDir::new().expect("test tempdir should be created");
         let target = temp.path().join("real.jsonl");
-        std::fs::write(&target, "{}\n").expect("fixture should be written");
+        fs::write(&target, "{}\n").expect("fixture should be written");
         let link = temp.path().join("link.jsonl");
-        std::os::unix::fs::symlink(&target, &link).expect("symlink should be created");
+        symlink(&target, &link).expect("symlink should be created");
 
         let mut text = String::new();
         open_regular(&link)

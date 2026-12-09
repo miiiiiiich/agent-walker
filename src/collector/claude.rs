@@ -5,7 +5,7 @@ mod turns;
 use std::collections::{BTreeMap, HashSet};
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration as StdDuration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 use time::{Duration, OffsetDateTime, UtcOffset};
@@ -17,6 +17,7 @@ use crate::collector::{
     FileEvents, KeyedPaceEvent, list_files, merge_into, parse_files_cached, project_from_cwd,
 };
 use crate::model::{Collection, PaceEvent, Provider, ScanStats, SourceKind};
+use crate::paths;
 use crate::timestamp::parse_rfc3339;
 
 pub use cost_state::CostStateLog;
@@ -129,8 +130,7 @@ fn earlier_files(per_file: &[(PathBuf, Option<FileEvents>)], floor: SystemTime) 
     let mut stats = ScanStats::default();
     let mut files = Vec::new();
     for (dir, start) in since {
-        let start =
-            UNIX_EPOCH + std::time::Duration::from_millis(u64::try_from(start).unwrap_or(0));
+        let start = UNIX_EPOCH + StdDuration::from_millis(u64::try_from(start).unwrap_or(0));
         files.extend(
             list_files(dir, "jsonl", Some(start), &mut stats)
                 .into_iter()
@@ -178,7 +178,7 @@ fn project_label(path: &Path, root: &Path) -> Option<String> {
 
 fn normalize_project_name(directory: &str) -> String {
     // Trim and normalize the home prefix so a trailing separator cannot produce a double hyphen.
-    let home_prefix = crate::paths::home_dir()
+    let home_prefix = paths::home_dir()
         .ok()
         .and_then(|home| home.to_str().map(ToOwned::to_owned))
         .map(|home| {
@@ -371,6 +371,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
+    use crate::analyzer::summarize;
     use crate::collector::ident::tests::{overlong_ident, overlong_path};
     use crate::collector::json::tests::over_structured_line;
     use crate::collector::read::tests::oversized_json;
@@ -459,7 +460,7 @@ mod tests {
         assert_eq!(collection.duration_events.len(), 1);
 
         let now = time::macros::datetime!(2026-06-08 12:00 UTC);
-        let summary = crate::analyzer::summarize(&collection, now, 7, UtcOffset::UTC);
+        let summary = summarize(&collection, now, 7, UtcOffset::UTC);
         assert_eq!(summary.total_usage.token_volume(), 165);
         assert_eq!(summary.sessions, 1);
         assert_eq!(summary.active_days, 1);
@@ -495,7 +496,7 @@ mod tests {
         )
         .expect("fixture should be written");
 
-        let future = SystemTime::now() + std::time::Duration::from_hours(1);
+        let future = SystemTime::now() + StdDuration::from_hours(1);
         let collection = collect(temp.path(), Some(future), false, UtcOffset::UTC);
 
         assert_eq!(collection.stats.files_seen, 0);
@@ -528,14 +529,15 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn special_files_count_as_unreadable_without_being_opened() {
+        use std::os::unix::fs::symlink;
+
         use crate::collector::read::tests::{finishes_quickly, make_fifo};
 
         let temp = TempDir::new().expect("test tempdir should be created");
         let project = temp.path().join("project");
         fs::create_dir_all(&project).expect("test dirs should be created");
         make_fifo(&project.join("fifo.jsonl"));
-        std::os::unix::fs::symlink("/dev/null", project.join("null.jsonl"))
-            .expect("symlink should be created");
+        symlink("/dev/null", project.join("null.jsonl")).expect("symlink should be created");
         fs::write(
             project.join("session.jsonl"),
             assistant("2026-10-25T00:00:00Z", "m0"),

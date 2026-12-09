@@ -1,3 +1,5 @@
+use std::iter;
+
 use crate::format::format_tokens;
 use crate::model::{ContextReason, ContextSummary, Summary};
 use crate::ui::{theme, utils};
@@ -44,8 +46,8 @@ pub(in crate::ui) fn context_lines(summary: &Summary, width: u16) -> Vec<Line<'s
         .map(|band| band.cached_effective)
         .chain(context.expired.iter().map(|r| r.effective))
         .chain(context.cold_start.iter().map(|r| r.effective))
-        .chain(std::iter::once(context.uncached.effective))
-        .chain(std::iter::once(context.unclassified_effective))
+        .chain(iter::once(context.uncached.effective))
+        .chain(iter::once(context.unclassified_effective))
         .max()
         .unwrap_or(0);
     for band in context.bands.iter().filter(|band| band.calls > 0) {
@@ -131,6 +133,7 @@ fn context_annotation(context: &ContextSummary, summary: &Summary, width: u16) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::share::fixtures::sample_summary;
 
     fn rendered(line: &Line<'_>) -> String {
         line.spans
@@ -141,7 +144,7 @@ mod tests {
 
     #[test]
     fn renders_populated_bands_and_reasons_within_width() {
-        let summary = crate::share::fixtures::sample_summary();
+        let summary = sample_summary();
         let lines = context_lines(&summary, 100);
         let text: Vec<String> = lines.iter().map(rendered).collect();
         assert!(text[0].contains("30d · 95% cached"), "{:?}", text[0]);
@@ -177,7 +180,7 @@ mod tests {
 
     #[test]
     fn saturated_values_stay_within_width() {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         if let Some(context) = summary.context.as_mut() {
             context.effective_tokens = u64::MAX;
             context.bands[0].cached_effective = u64::MAX;
@@ -200,7 +203,7 @@ mod tests {
 
     #[test]
     fn aggregate_only_and_unpriced_shapes() {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         if let Some(context) = summary.context.as_mut() {
             context.calls = 0;
             context.bands.iter_mut().for_each(|b| {
@@ -231,11 +234,11 @@ mod tests {
 
     #[test]
     fn absent_and_sessionless_shapes() {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         summary.context = None;
         assert_eq!(context_lines(&summary, 100), Vec::<Line>::new());
 
-        let mut sessionless = crate::share::fixtures::sample_summary();
+        let mut sessionless = sample_summary();
         if let Some(context) = sessionless.context.as_mut() {
             context.expired = None;
             context.cold_start = None;

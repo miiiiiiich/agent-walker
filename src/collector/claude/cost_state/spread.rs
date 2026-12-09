@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::iter;
 use std::path::PathBuf;
 
 use time::{Date, OffsetDateTime, UtcOffset};
@@ -100,7 +101,7 @@ fn log_per_session(
 /// the models it has not used yet; judged by volume alone, it read as carried
 /// and their excess was lost.
 fn restarts(rows: &[CostStateRow]) -> Vec<bool> {
-    let previous = std::iter::once(None).chain(rows.iter().map(Some));
+    let previous = iter::once(None).chain(rows.iter().map(Some));
     rows.iter()
         .zip(previous)
         .map(|(row, previous)| {

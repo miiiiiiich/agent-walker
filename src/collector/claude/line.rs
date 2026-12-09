@@ -9,7 +9,7 @@ use crate::collector::{
 };
 use crate::model::{
     Billing, EffortEvent, InterruptEvent, ModeEvent, PermissionEvent, ServiceTier, SessionTouch,
-    SourceKind, TokenUsage, ToolEvent, UsageEvent,
+    SourceKind, TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
 };
 
 use super::turns::is_human_turn;
@@ -86,7 +86,7 @@ pub(in crate::collector::claude) fn parse_line(
                 attribution_skill: attribution_skill.clone(),
                 project: project.map(ToOwned::to_owned),
                 usage,
-                granularity: crate::model::UsageGranularity::Call,
+                granularity: UsageGranularity::Call,
                 billing: billing(usage_value),
             },
         });
@@ -118,7 +118,7 @@ pub(in crate::collector::claude) fn parse_line(
                     attribution_skill: attribution_skill.clone(),
                     project: project.map(ToOwned::to_owned),
                     usage,
-                    granularity: crate::model::UsageGranularity::Call,
+                    granularity: UsageGranularity::Call,
                     billing: billing(Some(iteration)),
                 },
             });
