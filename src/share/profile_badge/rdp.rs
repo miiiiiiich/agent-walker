@@ -2,7 +2,7 @@
 
 use super::flatten::Point;
 
-/// Below this the chord is a point, and distance is measured from `p`.
+/// Below this the chord is a point, and distance is measured from `start_point`.
 const DEGENERATE_CHORD: f64 = 1e-9;
 
 /// A ring has no endpoints for RDP to anchor on, so split it at the point
@@ -35,15 +35,15 @@ fn polyline(points: &[Point], epsilon: f64) -> Vec<Point> {
     keep[0] = true;
     keep[last] = true;
     let mut spans = vec![(0, last)];
-    while let Some((a, b)) = spans.pop() {
-        if b - a < 2 {
+    while let Some((start, end)) = spans.pop() {
+        if end - start < 2 {
             continue;
         }
-        let (p, q) = (points[a], points[b]);
-        let chord = [q[0] - p[0], q[1] - p[1]];
+        let (start_point, end_point) = (points[start], points[end]);
+        let chord = [end_point[0] - start_point[0], end_point[1] - start_point[1]];
         let length = chord[0].hypot(chord[1]);
-        let (offset, distance) = first_max(points[a + 1..b].iter().map(|point| {
-            let from = [point[0] - p[0], point[1] - p[1]];
+        let (offset, distance) = first_max(points[start + 1..end].iter().map(|point| {
+            let from = [point[0] - start_point[0], point[1] - start_point[1]];
             let along = chord[0] * from[0] + chord[1] * from[1];
             // Distance to the segment, not the infinite line: a point that
             // projects past either end measured short against the line and
@@ -51,16 +51,16 @@ fn polyline(points: &[Point], epsilon: f64) -> Vec<Point> {
             if length <= DEGENERATE_CHORD || along <= 0.0 {
                 from[0].hypot(from[1])
             } else if along >= length * length {
-                (point[0] - q[0]).hypot(point[1] - q[1])
+                (point[0] - end_point[0]).hypot(point[1] - end_point[1])
             } else {
                 (chord[0] * from[1] - chord[1] * from[0]).abs() / length
             }
         }));
         if distance > epsilon {
-            let split = a + 1 + offset;
+            let split = start + 1 + offset;
             keep[split] = true;
-            spans.push((a, split));
-            spans.push((split, b));
+            spans.push((start, split));
+            spans.push((split, end));
         }
     }
     points

@@ -32,15 +32,15 @@ impl TurnLengthDto {
         interrupted: usize,
     ) -> Self {
         Self {
-            turns: duration.map_or(0, |d| d.count),
-            p50_ms: duration.map(|d| d.p50_ms),
-            p90_ms: duration.map(|d| d.p90_ms),
-            p95_ms: duration.map(|d| d.p95_ms),
-            max_ms: duration.map(|d| d.max_ms),
+            turns: duration.map_or(0, |duration| duration.count),
+            p50_ms: duration.map(|duration| duration.p50_ms),
+            p90_ms: duration.map(|duration| duration.p90_ms),
+            p95_ms: duration.map(|duration| duration.p95_ms),
+            max_ms: duration.map(|duration| duration.max_ms),
             interrupted,
             buckets: duration
                 .into_iter()
-                .flat_map(|d| d.buckets.iter())
+                .flat_map(|duration| duration.buckets.iter())
                 .map(|bucket| CountDto {
                     label: bucket.label.clone(),
                     turns: bucket.count,

@@ -78,7 +78,7 @@ fn path_data(art: &str) -> impl Iterator<Item = Result<&str>> {
     art.match_indices("d=\"")
         .filter(|(index, _)| {
             art.get(..*index)
-                .is_some_and(|before| before.ends_with(|c: char| c.is_ascii_whitespace()))
+                .is_some_and(|before| before.ends_with(|ch: char| ch.is_ascii_whitespace()))
         })
         .map(|(index, attribute)| {
             art.get(index + attribute.len()..)
@@ -190,13 +190,13 @@ fn parse(data: &str, transform: &Transform) -> Result<Vec<Vec<Point>>> {
                 let p0 = current;
                 let (c1, c2, p3) = (at(p0, [x1, y1]), at(p0, [x2, y2]), at(p0, [x, y]));
                 for step in 1..=CUBIC_SAMPLES {
-                    let s = f64::from(step) / f64::from(CUBIC_SAMPLES);
-                    let u = 1.0 - s;
+                    let progress = f64::from(step) / f64::from(CUBIC_SAMPLES);
+                    let remaining = 1.0 - progress;
                     let bezier = |from: f64, first: f64, second: f64, to: f64| {
-                        u * u * u * from
-                            + 3.0 * u * u * s * first
-                            + 3.0 * u * s * s * second
-                            + s * s * s * to
+                        remaining * remaining * remaining * from
+                            + 3.0 * remaining * remaining * progress * first
+                            + 3.0 * remaining * progress * progress * second
+                            + progress * progress * progress * to
                     };
                     let point = [
                         bezier(p0[0], c1[0], c2[0], p3[0]),

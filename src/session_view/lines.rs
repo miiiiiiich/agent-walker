@@ -119,7 +119,7 @@ fn time_rows(summary: &Summary) -> Vec<Row> {
         ),
         row(
             "Working time",
-            time.map_or_else(|| DASH.to_owned(), |t| format_hours(t.active_ms)),
+            time.map_or_else(|| DASH.to_owned(), |time| format_hours(time.active_ms)),
             time.map(made_of).unwrap_or_default(),
         ),
     ];
@@ -132,18 +132,19 @@ fn time_rows(summary: &Summary) -> Vec<Row> {
     }
     rows.push(row(
         "Turns",
-        duration.map_or_else(|| DASH.to_owned(), |d| format_count(d.count)),
+        duration.map_or_else(|| DASH.to_owned(), |duration| format_count(duration.count)),
         duration
-            .map(|d| {
+            .map(|duration| {
                 vec![
-                    format!("p50 {}", format_duration_ms(d.p50_ms)),
-                    format!("p90 {}", format_duration_ms(d.p90_ms)),
-                    format!("max {}", format_duration_ms(d.max_ms)),
+                    format!("p50 {}", format_duration_ms(duration.p50_ms)),
+                    format!("p90 {}", format_duration_ms(duration.p90_ms)),
+                    format!("max {}", format_duration_ms(duration.max_ms)),
                 ]
             })
             .unwrap_or_default(),
     ));
-    if let Some(((p50, p90), mean)) = time.and_then(|t| t.pace_percentiles().zip(t.pace_mean_ms()))
+    if let Some(((p50, p90), mean)) =
+        time.and_then(|time| time.pace_percentiles().zip(time.pace_mean_ms()))
     {
         rows.push(row(
             "Your pace",

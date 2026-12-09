@@ -658,7 +658,11 @@ mod tests {
                 .map(|turn| turn.duration_ms)
                 .collect();
             assert_eq!(durations, vec![6 * 60_000], "{row}");
-            let gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+            let gaps: Vec<u64> = collection
+                .pace_events
+                .iter()
+                .map(|event| event.gap_ms)
+                .collect();
             assert_eq!(gaps, vec![2 * 60_000], "{row}");
             assert_eq!(collection.permission_events.len(), 2, "{row}");
         }
@@ -700,7 +704,11 @@ mod tests {
             turn_shapes(&collection),
             vec![(60_000, "turn"), (10 * 60_000, "generated")]
         );
-        let mut gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+        let mut gaps: Vec<u64> = collection
+            .pace_events
+            .iter()
+            .map(|event| event.gap_ms)
+            .collect();
         gaps.sort_unstable();
         assert_eq!(gaps, vec![4 * 60_000, 5 * 60_000]);
         assert_eq!(collection.permission_events.len(), 2);
@@ -737,7 +745,11 @@ mod tests {
                 vec![(60_000, "turn"), (5 * 60_000, "generated")],
                 "{lead:?}"
             );
-            let gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+            let gaps: Vec<u64> = collection
+                .pace_events
+                .iter()
+                .map(|event| event.gap_ms)
+                .collect();
             assert_eq!(gaps, vec![5 * 60_000], "{lead:?}");
             assert_eq!(collection.permission_events.len(), 2, "{lead:?}");
         }
@@ -855,7 +867,11 @@ mod tests {
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
 
-        let gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+        let gaps: Vec<u64> = collection
+            .pace_events
+            .iter()
+            .map(|event| event.gap_ms)
+            .collect();
         assert_eq!(gaps, vec![120_000]);
     }
 

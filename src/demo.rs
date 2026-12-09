@@ -224,8 +224,9 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                 let time = Time::from_hms(hour, u8::try_from(rng.range(0, 60)).unwrap_or(0), 0)
                     .unwrap_or(Time::MIDNIGHT);
                 let timestamp = date.with_time(time).assume_offset(now.offset());
-                first_time = Some(first_time.map_or(timestamp, |t| t.min(timestamp)));
-                last_time = Some(last_time.map_or(timestamp, |t| t.max(timestamp)));
+                first_time =
+                    Some(first_time.map_or(timestamp, |first_time| first_time.min(timestamp)));
+                last_time = Some(last_time.map_or(timestamp, |last_time| last_time.max(timestamp)));
 
                 collection.usage_events.push(UsageEvent {
                     timestamp: Some(timestamp),

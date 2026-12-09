@@ -66,9 +66,9 @@ fn local_error(diff: &[f64]) -> f64 {
     for row in 0..side {
         for column in 0..side {
             let mut sum = 0.0;
-            for r in row.saturating_sub(1)..=(row + 1).min(side - 1) {
-                for c in column.saturating_sub(1)..=(column + 1).min(side - 1) {
-                    sum += diff[r * side + c];
+            for neighbor_row in row.saturating_sub(1)..=(row + 1).min(side - 1) {
+                for neighbor_column in column.saturating_sub(1)..=(column + 1).min(side - 1) {
+                    sum += diff[neighbor_row * side + neighbor_column];
                 }
             }
             worst = worst.max(sum / 9.0);
@@ -114,7 +114,7 @@ fn logo_stays_close_to_the_art() {
         let diff: Vec<f64> = original
             .iter()
             .zip(&light)
-            .map(|(a, b)| (a - b).abs())
+            .map(|(left, right)| (left - right).abs())
             .collect();
         let relative = diff.iter().sum::<f64>() / original.iter().sum::<f64>();
         let local = local_error(&diff);

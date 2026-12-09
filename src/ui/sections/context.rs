@@ -44,8 +44,8 @@ pub(in crate::ui) fn context_lines(summary: &Summary, width: u16) -> Vec<Line<'s
         .bands
         .iter()
         .map(|band| band.cached_effective)
-        .chain(context.expired.iter().map(|r| r.effective))
-        .chain(context.cold_start.iter().map(|r| r.effective))
+        .chain(context.expired.iter().map(|reason| reason.effective))
+        .chain(context.cold_start.iter().map(|reason| reason.effective))
         .chain(iter::once(context.uncached.effective))
         .chain(iter::once(context.unclassified_effective))
         .max()
@@ -206,9 +206,9 @@ mod tests {
         let mut summary = sample_summary();
         if let Some(context) = summary.context.as_mut() {
             context.calls = 0;
-            context.bands.iter_mut().for_each(|b| {
-                b.calls = 0;
-                b.cached_effective = 0;
+            context.bands.iter_mut().for_each(|band| {
+                band.calls = 0;
+                band.cached_effective = 0;
             });
             context.expired = None;
             context.cold_start = None;

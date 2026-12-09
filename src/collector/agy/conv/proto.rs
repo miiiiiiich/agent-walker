@@ -8,17 +8,17 @@ pub(in crate::collector::agy) fn proto_timestamp_ms(ts: &[u8]) -> Option<i64> {
     seconds.checked_mul(1000)?.checked_add(nanos / 1_000_000)
 }
 
-enum Wire<'a> {
+enum Wire<'buf> {
     Varint(u64),
-    Len(&'a [u8]),
+    Len(&'buf [u8]),
 }
 
-struct ProtoReader<'a> {
-    buf: &'a [u8],
+struct ProtoReader<'buf> {
+    buf: &'buf [u8],
     pos: usize,
 }
 
-impl<'a> ProtoReader<'a> {
+impl<'buf> ProtoReader<'buf> {
     fn read_varint(&mut self) -> Option<u64> {
         let mut result = 0_u64;
         let mut shift = 0_u32;
@@ -36,7 +36,7 @@ impl<'a> ProtoReader<'a> {
         }
     }
 
-    fn next_field(&mut self) -> Option<(u64, Wire<'a>)> {
+    fn next_field(&mut self) -> Option<(u64, Wire<'buf>)> {
         if self.pos >= self.buf.len() {
             return None;
         }
@@ -44,7 +44,10 @@ impl<'a> ProtoReader<'a> {
         let wire = match tag & 0x7 {
             0 => Wire::Varint(self.read_varint()?),
             1 => {
-                self.pos = self.pos.checked_add(8).filter(|&p| p <= self.buf.len())?;
+                self.pos = self
+                    .pos
+                    .checked_add(8)
+                    .filter(|&pos| pos <= self.buf.len())?;
                 return Some((tag >> 3, Wire::Varint(0))); // fixed64, value unused
             }
             2 => {
@@ -55,7 +58,10 @@ impl<'a> ProtoReader<'a> {
                 Wire::Len(bytes)
             }
             5 => {
-                self.pos = self.pos.checked_add(4).filter(|&p| p <= self.buf.len())?;
+                self.pos = self
+                    .pos
+                    .checked_add(4)
+                    .filter(|&pos| pos <= self.buf.len())?;
                 return Some((tag >> 3, Wire::Varint(0))); // fixed32, value unused
             }
             _ => return None,

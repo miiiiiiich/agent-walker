@@ -33,7 +33,7 @@ pub(crate) fn session_report(
 ) -> Option<SessionReport> {
     let mut slices: Vec<Collection> = collections
         .iter()
-        .map(|c| slice(c, id))
+        .map(|collection| slice(collection, id))
         .filter(holds_anything)
         .collect();
     // A session is one agent's: kept as that agent's, CONTEXT is worked out as on
@@ -83,7 +83,12 @@ fn models_by_label(summary: &Summary) -> Vec<SessionModel> {
         .into_iter()
         .map(|(label, tokens)| SessionModel { label, tokens })
         .collect();
-    models.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.label.cmp(&b.label)));
+    models.sort_by(|left, right| {
+        right
+            .tokens
+            .cmp(&left.tokens)
+            .then_with(|| left.label.cmp(&right.label))
+    });
     models
 }
 
@@ -372,7 +377,11 @@ mod tests {
         dated.model = Some("claude-opus-4-8-20260101".to_owned());
         logs.usage_events.push(dated);
         let report = session_report(&[logs], "mine", NOW, 30, offset!(+09:00)).unwrap();
-        let labels: Vec<&str> = report.models.iter().map(|m| m.label.as_str()).collect();
+        let labels: Vec<&str> = report
+            .models
+            .iter()
+            .map(|model| model.label.as_str())
+            .collect();
         assert_eq!(labels.len(), 1, "{labels:?}");
         assert_eq!(report.models[0].tokens, 400);
     }

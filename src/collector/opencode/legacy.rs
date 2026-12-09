@@ -465,7 +465,7 @@ mod tests {
         let event = collection
             .usage_events
             .iter()
-            .find(|e| e.usage.token_volume() == 2)
+            .find(|event| event.usage.token_volume() == 2)
             .expect("the row still counts");
         assert_eq!(event.session_id.as_deref(), Some(""));
         assert_eq!(event.model, None);

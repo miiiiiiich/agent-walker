@@ -44,7 +44,7 @@ pub(in crate::collector::agy) fn auto_approved_tool(message: &str) -> Option<Str
 fn command_name(command_line: &str) -> Option<String> {
     let token = command_line.split_whitespace().next()?;
     let executable = token.split(')').next()?;
-    let executable = executable.trim_matches(|c| c == '"' || c == '\'');
+    let executable = executable.trim_matches(|ch| ch == '"' || ch == '\'');
     if executable.contains('=') {
         return None;
     }

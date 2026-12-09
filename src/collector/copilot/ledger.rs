@@ -57,7 +57,7 @@ impl Row {
     }
 }
 
-fn keys<'a>(rows: impl Iterator<Item = &'a Row>) -> HashSet<String> {
+fn keys<'item>(rows: impl Iterator<Item = &'item Row>) -> HashSet<String> {
     rows.filter_map(Row::key).cloned().collect()
 }
 
@@ -452,23 +452,23 @@ pub(super) mod tests {
     use crate::collector::copilot::tests::{shutdown, total_volume, write_session};
     use crate::collector::ident::tests::overlong_ident;
 
-    pub(in crate::collector::copilot) struct Call<'a> {
-        session: &'a str,
-        model: &'a str,
+    pub(in crate::collector::copilot) struct Call<'log> {
+        session: &'log str,
+        model: &'log str,
         input: i64,
         output: i64,
         cache_read: i64,
         cache_write: i64,
-        agent_id: Option<&'a str>,
-        created_at: Option<&'a str>,
+        agent_id: Option<&'log str>,
+        created_at: Option<&'log str>,
     }
 
-    pub(in crate::collector::copilot) fn call<'a>(
-        session: &'a str,
-        created_at: &'a str,
+    pub(in crate::collector::copilot) fn call<'log>(
+        session: &'log str,
+        created_at: &'log str,
         input: i64,
         output: i64,
-    ) -> Call<'a> {
+    ) -> Call<'log> {
         Call {
             session,
             model: "gpt-5-mini",

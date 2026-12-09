@@ -116,7 +116,7 @@ struct CallAccount {
 
 fn account_call(event: &UsageEvent) -> CallAccount {
     let usage = &event.usage;
-    let m = multipliers(event.model.as_deref());
+    let multipliers = multipliers(event.model.as_deref());
     // COST's split, so this panel and COST agree on the same row.
     let (short_writes, long_writes) = write_split(usage);
     // Counters come from untrusted logs: a poisoned row saturates instead
@@ -130,9 +130,9 @@ fn account_call(event: &UsageEvent) -> CallAccount {
         uncached,
         uncached_effective: usage
             .input_tokens
-            .saturating_add(weighted(short_writes, m.write_5m))
-            .saturating_add(weighted(long_writes, m.write_1h)),
-        cached_effective: weighted(usage.cache_read_input_tokens, m.read),
+            .saturating_add(weighted(short_writes, multipliers.write_5m))
+            .saturating_add(weighted(long_writes, multipliers.write_1h)),
+        cached_effective: weighted(usage.cache_read_input_tokens, multipliers.read),
     }
 }
 
@@ -442,10 +442,10 @@ mod tests {
 
     #[test]
     fn long_ttl_writes_weigh_more() {
-        let mut e = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 10_000, 0);
-        e.usage.cache_creation_ephemeral_1h_input_tokens = 4_000;
+        let mut long_ttl = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 10_000, 0);
+        long_ttl.usage.cache_creation_ephemeral_1h_input_tokens = 4_000;
         let summary = context_summary(
-            &collection(Provider::Claude, vec![e]),
+            &collection(Provider::Claude, vec![long_ttl]),
             date!(2026 - 06 - 01),
             date!(2026 - 06 - 30),
             UtcOffset::UTC,
@@ -469,10 +469,10 @@ mod tests {
     fn priced_model_uses_table_multipliers() {
         install_test_pricing();
         // Use nonfallback cache ratios so this test distinguishes the pricing-table path.
-        let mut e = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 10_000, 100_000);
-        e.model = Some("gpt-5.5".to_owned());
+        let mut event = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 10_000, 100_000);
+        event.model = Some("gpt-5.5".to_owned());
         let summary = context_summary(
-            &collection(Provider::Codex, vec![e]),
+            &collection(Provider::Codex, vec![event]),
             date!(2026 - 06 - 01),
             date!(2026 - 06 - 30),
             UtcOffset::UTC,
@@ -486,10 +486,10 @@ mod tests {
     #[test]
     fn a_near_zero_input_rate_falls_back_to_default_multipliers() {
         install_test_pricing();
-        let mut e = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 0, 100_000);
-        e.model = Some("tiny-input".to_owned());
+        let mut event = event("s1", datetime!(2026-06-08 10:00 UTC), 0, 0, 100_000);
+        event.model = Some("tiny-input".to_owned());
         let summary = context_summary(
-            &collection(Provider::Codex, vec![e]),
+            &collection(Provider::Codex, vec![event]),
             date!(2026 - 06 - 01),
             date!(2026 - 06 - 30),
             UtcOffset::UTC,
@@ -500,7 +500,7 @@ mod tests {
 
     #[test]
     fn saturated_counters_do_not_overflow() {
-        let e = event(
+        let event = event(
             "s1",
             datetime!(2026-06-08 10:00 UTC),
             u64::MAX,
@@ -508,7 +508,7 @@ mod tests {
             u64::MAX,
         );
         let summary = context_summary(
-            &collection(Provider::Claude, vec![e]),
+            &collection(Provider::Claude, vec![event]),
             date!(2026 - 06 - 01),
             date!(2026 - 06 - 30),
             UtcOffset::UTC,
@@ -524,11 +524,11 @@ mod tests {
     fn retention_follows_the_serving_model_elsewhere() {
         let t0 = datetime!(2026-06-08 10:00 UTC);
         let events = |model: &str| {
-            let mut a = event("s1", t0, 50_000, 0, 0);
-            let mut b = event("s1", t0 + Duration::minutes(40), 50_000, 0, 0);
-            a.model = Some(model.to_owned());
-            b.model = Some(model.to_owned());
-            vec![a, b]
+            let mut first = event("s1", t0, 50_000, 0, 0);
+            let mut second = event("s1", t0 + Duration::minutes(40), 50_000, 0, 0);
+            first.model = Some(model.to_owned());
+            second.model = Some(model.to_owned());
+            vec![first, second]
         };
         let run = |model: &str| {
             context_summary(
@@ -568,10 +568,10 @@ mod tests {
 
     #[test]
     fn sessionless_events_skip_reasons() {
-        let mut e = event("x", datetime!(2026-06-08 10:00 UTC), 50_000, 0, 0);
-        e.session_id = None;
+        let mut event = event("x", datetime!(2026-06-08 10:00 UTC), 50_000, 0, 0);
+        event.session_id = None;
         let summary = context_summary(
-            &collection(Provider::Claude, vec![e]),
+            &collection(Provider::Claude, vec![event]),
             date!(2026 - 06 - 01),
             date!(2026 - 06 - 30),
             UtcOffset::UTC,

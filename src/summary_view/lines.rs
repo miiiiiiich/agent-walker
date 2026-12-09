@@ -95,7 +95,7 @@ enum Layout {
 }
 
 impl Layout {
-    fn for_rows<'a>(rows: impl Iterator<Item = &'a Row> + Clone, width: usize) -> Self {
+    fn for_rows<'item>(rows: impl Iterator<Item = &'item Row> + Clone, width: usize) -> Self {
         let inline = rows.clone().all(|row| {
             LABEL_WIDTH
                 + row.value.chars().count().max(VALUE_WIDTH)

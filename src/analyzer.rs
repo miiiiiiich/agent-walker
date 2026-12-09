@@ -790,11 +790,11 @@ mod v09_tests {
         let limits = summary.limits.expect("limits history should exist");
         assert_eq!(limits.days.len(), 30);
         assert_eq!(limits.peak, Some((date!(2026 - 06 - 22), 100.0)));
-        let day = |d: Date| {
+        let day = |target: Date| {
             limits
                 .days
                 .iter()
-                .find(|(date, _)| *date == d)
+                .find(|(date, _)| *date == target)
                 .map(|(_, day)| *day)
                 .expect("day should be in window")
         };

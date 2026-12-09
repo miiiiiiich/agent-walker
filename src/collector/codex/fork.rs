@@ -11,10 +11,10 @@ use super::string_path;
 pub(super) fn is_copied_fork(session_meta: &Value) -> bool {
     let payload = session_meta.get("payload");
     payload
-        .and_then(|p| p.get("forked_from_id"))
+        .and_then(|payload| payload.get("forked_from_id"))
         .is_some_and(|id| !id.is_null())
         && payload
-            .and_then(|p| p.get("history_base"))
+            .and_then(|payload| payload.get("history_base"))
             .is_none_or(Value::is_null)
 }
 

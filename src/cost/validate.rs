@@ -218,12 +218,17 @@ mod tests {
             bad_long = tier(2e-6, 0.5),
         );
         let snapshot = parse_snapshot_json(&raw).expect("both models stay");
-        let m = snapshot.models["m"];
-        assert!(m.priority.and_then(|card| card.long_context).is_some());
-        assert!(m.ultrafast.is_none());
-        let n = snapshot.models["n"].priority.expect("the tier stays");
-        assert!(n.long_context.is_none());
-        assert!((n.base.input - 2e-6).abs() < f64::EPSILON);
+        let model_m = snapshot.models["m"];
+        assert!(
+            model_m
+                .priority
+                .and_then(|card| card.long_context)
+                .is_some()
+        );
+        assert!(model_m.ultrafast.is_none());
+        let priority_n = snapshot.models["n"].priority.expect("the tier stays");
+        assert!(priority_n.long_context.is_none());
+        assert!((priority_n.base.input - 2e-6).abs() < f64::EPSILON);
     }
 
     /// Fields a stored model does not use are skipped unbuilt, and a stored

@@ -254,12 +254,12 @@ struct Generation {
     event: UsageEvent,
 }
 
-struct Conversation<'a> {
+struct Conversation<'log> {
     /// The DB file name. Id-less rows are keyed by it, not by the session: a
     /// subagent shares its parent's session, and the same row index in both
     /// would collide and drop one row's tokens.
-    id: &'a str,
-    project: Option<&'a str>,
+    id: &'log str,
+    project: Option<&'log str>,
     fallback: (TimeSource, i64),
     selected_models: Vec<String>,
     step_times_ms: HashMap<String, i64>,
@@ -280,13 +280,13 @@ fn parse_gen(
 
     // Clamp untrusted u64 varints into i64 (a corrupt blob could exceed i64::MAX)
     // and combine with saturating arithmetic so totals never wrap negative.
-    let v = |field: u64| varint_field(usage_message, field).unwrap_or(0);
+    let varint = |field: u64| varint_field(usage_message, field).unwrap_or(0);
     let to_u64 = |x: u64| x.min(i64::MAX as u64);
-    let input = to_u64(v(2));
-    let cache_write = to_u64(v(4));
-    let cache_read = to_u64(v(5));
-    let thinking = to_u64(v(9));
-    let output_text = to_u64(v(10));
+    let input = to_u64(varint(2));
+    let cache_write = to_u64(varint(4));
+    let cache_read = to_u64(varint(5));
+    let thinking = to_u64(varint(9));
+    let output_text = to_u64(varint(10));
 
     match varint_field(usage_message, 3) {
         Some(total) if to_u64(total) == output_text.saturating_add(thinking) => {}
@@ -421,16 +421,16 @@ pub(super) mod tests {
         out.extend_from_slice(payload);
         out
     }
-    fn enc(mut v: u64) -> Vec<u8> {
+    fn enc(mut value: u64) -> Vec<u8> {
         let mut out = Vec::new();
         loop {
-            let mut b = (v & 0x7f) as u8;
-            v >>= 7;
-            if v != 0 {
-                b |= 0x80;
+            let mut byte = (value & 0x7f) as u8;
+            value >>= 7;
+            if value != 0 {
+                byte |= 0x80;
             }
-            out.push(b);
-            if v == 0 {
+            out.push(byte);
+            if value == 0 {
                 break;
             }
         }
@@ -490,13 +490,13 @@ pub(super) mod tests {
             project: Some("/x/proj"),
             ..conversation(1_700_000_000_000)
         };
-        let e = event_of(parse_gen(&blob, 0, &conversation, UtcOffset::UTC));
-        assert_eq!(e.usage.input_tokens, 500);
-        assert_eq!(e.usage.cache_read_input_tokens, 16000);
-        assert_eq!(e.usage.cache_creation_input_tokens, 0);
-        assert_eq!(e.usage.output_tokens, 340); // 300 + 40 (thinking folded in)
-        assert_eq!(e.usage.reasoning_output_tokens, 40);
-        assert_eq!(e.model.as_deref(), Some("gemini-3-flash"));
+        let event = event_of(parse_gen(&blob, 0, &conversation, UtcOffset::UTC));
+        assert_eq!(event.usage.input_tokens, 500);
+        assert_eq!(event.usage.cache_read_input_tokens, 16000);
+        assert_eq!(event.usage.cache_creation_input_tokens, 0);
+        assert_eq!(event.usage.output_tokens, 340); // 300 + 40 (thinking folded in)
+        assert_eq!(event.usage.reasoning_output_tokens, 40);
+        assert_eq!(event.model.as_deref(), Some("gemini-3-flash"));
     }
 
     #[test]
@@ -513,10 +513,10 @@ pub(super) mod tests {
         usage.extend(varint(4, 7000));
         usage.extend(varint(10, 10));
         usage.extend(lenf(11, b"r1"));
-        let e = event_of(parse(&lenf(1, &lenf(4, &usage))));
-        assert_eq!(e.usage.input_tokens, 100);
-        assert_eq!(e.usage.cache_creation_input_tokens, 7000);
-        assert_eq!(e.usage.token_volume(), 7110);
+        let event = event_of(parse(&lenf(1, &lenf(4, &usage))));
+        assert_eq!(event.usage.input_tokens, 100);
+        assert_eq!(event.usage.cache_creation_input_tokens, 7000);
+        assert_eq!(event.usage.token_volume(), 7110);
 
         let mut only_write = varint(3, 0);
         only_write.extend(varint(4, 7000));
@@ -537,8 +537,8 @@ pub(super) mod tests {
         chat.extend(lenf(19, b"gemini-3-flash-a"));
         chat.extend(lenf(21, b"Gemini 3.5 Flash (High)"));
         let blob = lenf(1, &chat);
-        let e = event_of(parse(&blob));
-        assert_eq!(e.model.as_deref(), Some("gemini-3.5-flash"));
+        let event = event_of(parse(&blob));
+        assert_eq!(event.model.as_deref(), Some("gemini-3.5-flash"));
     }
 
     #[test]
@@ -575,8 +575,8 @@ pub(super) mod tests {
             let mut chat = lenf(4, &usage);
             chat.extend(lenf(19, b"gemini-4-argon"));
             chat.extend(lenf(21, display));
-            let e = event_of(parse(&lenf(1, &chat)));
-            assert_eq!(e.model.as_deref(), Some("gemini-4-argon"));
+            let event = event_of(parse(&lenf(1, &chat)));
+            assert_eq!(event.model.as_deref(), Some("gemini-4-argon"));
         }
     }
 
@@ -662,30 +662,30 @@ pub(super) mod tests {
             step_times_ms: HashMap::from([("r1".to_owned(), 1_790_000_000_000)]),
             ..conversation(1_700_000_000_000)
         };
-        let e = event_of(parse_gen(&blob, 0, &conversation, UtcOffset::UTC));
+        let event = event_of(parse_gen(&blob, 0, &conversation, UtcOffset::UTC));
         assert_eq!(
-            e.timestamp.map(OffsetDateTime::unix_timestamp),
+            event.timestamp.map(OffsetDateTime::unix_timestamp),
             Some(1_790_000_000)
         );
-        assert_eq!(e.model.as_deref(), Some("gemini-3.8-flash"));
-        assert_eq!(e.usage.input_tokens, 200);
-        assert_eq!(e.usage.output_tokens, 70);
-        assert_eq!(e.usage.reasoning_output_tokens, 50);
-        assert_eq!(e.usage.cache_read_input_tokens, 4000);
-        assert_eq!(e.usage.token_volume(), 4270);
+        assert_eq!(event.model.as_deref(), Some("gemini-3.8-flash"));
+        assert_eq!(event.usage.input_tokens, 200);
+        assert_eq!(event.usage.output_tokens, 70);
+        assert_eq!(event.usage.reasoning_output_tokens, 50);
+        assert_eq!(event.usage.cache_read_input_tokens, 4000);
+        assert_eq!(event.usage.token_volume(), 4270);
     }
 
     #[test]
     fn row_without_its_step_falls_back_to_the_conversation_start() {
         let blob = served_only_gen_blob("gemini-3.8-flash", "r1", None);
-        let e = event_of(parse_gen(
+        let event = event_of(parse_gen(
             &blob,
             0,
             &conversation(1_700_000_000_000),
             UtcOffset::UTC,
         ));
         assert_eq!(
-            e.timestamp.map(OffsetDateTime::unix_timestamp),
+            event.timestamp.map(OffsetDateTime::unix_timestamp),
             Some(1_700_000_000)
         );
     }
@@ -701,8 +701,8 @@ pub(super) mod tests {
             step_times_ms: HashMap::from([("r1".to_owned(), 1_790_000_000_000)]),
             ..conversation(1)
         };
-        let e = event_of(parse_gen(&blob, 0, &conversation, local_offset));
-        e.timestamp.map(OffsetDateTime::unix_timestamp)
+        let event = event_of(parse_gen(&blob, 0, &conversation, local_offset));
+        event.timestamp.map(OffsetDateTime::unix_timestamp)
     }
 
     #[test]
@@ -817,7 +817,7 @@ pub(super) mod tests {
             let events = collect_usage(&stores, Some(floor), UtcOffset::UTC, &mut stats).events;
             let times: Vec<_> = events
                 .iter()
-                .map(|e| e.timestamp.map(OffsetDateTime::unix_timestamp))
+                .map(|event| event.timestamp.map(OffsetDateTime::unix_timestamp))
                 .collect();
             assert_eq!(times, [Some(step_ms / 1000)], "store order {stores:?}");
         }
@@ -854,7 +854,7 @@ pub(super) mod tests {
         assert_eq!(stats.files_seen, 3);
         assert_eq!(stats.parse_errors, 0);
         assert_eq!(events.len(), 5, "c1 rows once each, plus r3 and r4");
-        let input: u64 = events.iter().map(|e| e.usage.input_tokens).sum();
+        let input: u64 = events.iter().map(|event| event.usage.input_tokens).sum();
         assert_eq!(input, 10 + 4 * 200);
     }
 
@@ -887,11 +887,11 @@ pub(super) mod tests {
         let rows: Vec<_> = usage
             .events
             .iter()
-            .map(|e| {
+            .map(|event| {
                 (
-                    e.session_id.as_deref(),
-                    e.source_kind,
-                    e.attribution_agent.as_deref(),
+                    event.session_id.as_deref(),
+                    event.source_kind,
+                    event.attribution_agent.as_deref(),
                 )
             })
             .collect();
@@ -948,11 +948,11 @@ pub(super) mod tests {
                 let events = collect_usage(&stores, None, UtcOffset::UTC, &mut stats).events;
                 let rows: Vec<_> = events
                     .iter()
-                    .map(|e| {
+                    .map(|event| {
                         (
-                            e.session_id.as_deref(),
-                            e.source_kind,
-                            e.attribution_agent.as_deref(),
+                            event.session_id.as_deref(),
+                            event.source_kind,
+                            event.attribution_agent.as_deref(),
                         )
                     })
                     .collect();
@@ -1033,7 +1033,7 @@ pub(super) mod tests {
         assert_eq!(stats.parse_errors, 0);
         let times: Vec<_> = events
             .iter()
-            .map(|e| e.timestamp.map(OffsetDateTime::unix_timestamp))
+            .map(|event| event.timestamp.map(OffsetDateTime::unix_timestamp))
             .collect();
         assert_eq!(
             times,
@@ -1043,7 +1043,7 @@ pub(super) mod tests {
         assert!(
             events
                 .iter()
-                .all(|e| e.model.as_deref() == Some("gemini-4-argon"))
+                .all(|event| event.model.as_deref() == Some("gemini-4-argon"))
         );
     }
 }

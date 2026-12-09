@@ -83,7 +83,7 @@ impl ShareCard {
         }
         let model_count = by_label.len();
         let mut by_label: Vec<(String, u64)> = by_label.into_iter().collect();
-        by_label.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        by_label.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
         let max_model = by_label.first().map_or(1, |(_, vol)| *vol).max(1);
         let models = by_label
             .into_iter()
@@ -119,7 +119,7 @@ impl ShareCard {
         });
 
         let completion = summary.completion_duration.as_ref().map(|duration| {
-            let counts: Vec<usize> = duration.buckets.iter().map(|b| b.count).collect();
+            let counts: Vec<usize> = duration.buckets.iter().map(|bucket| bucket.count).collect();
             let unattended = duration.long_turns();
             (
                 counts,
@@ -307,22 +307,26 @@ fn heat_level(value: u64, thresholds: &[u64; 3]) -> usize {
     if value == 0 {
         return 0;
     }
-    1 + thresholds.iter().filter(|t| value > **t).count()
+    1 + thresholds
+        .iter()
+        .filter(|threshold| value > **threshold)
+        .count()
 }
 
 // Weight-1 ranges from twitter-text config v3; everything else weighs 2.
 pub(super) fn x_weight(text: &str) -> usize {
     const URL_WEIGHT: usize = 23;
-    let single = |c: char| {
-        let cp = u32::from(c);
+    let single = |ch: char| {
+        let cp = u32::from(ch);
         (0..=4351).contains(&cp)
             || (8192..=8205).contains(&cp)
             || (8208..=8223).contains(&cp)
             || (8242..=8247).contains(&cp)
     };
-    let per_char = |t: &str| {
-        t.chars()
-            .map(|c| if single(c) { 1 } else { 2 })
+    let per_char = |chunk: &str| {
+        chunk
+            .chars()
+            .map(|ch| if single(ch) { 1 } else { 2 })
             .sum::<usize>()
     };
     let mut weight = per_char(text);

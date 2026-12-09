@@ -10,11 +10,11 @@ pub(in crate::share::svg) fn dash() -> String {
 /// same baseline ("1h15m"), so the longest cell stops dwarfing its neighbours.
 /// Anything that is not plain digits-and-units is escaped and left alone.
 pub(in crate::share) fn number_markup(text: &str, size: f64) -> String {
-    let is_duration = text.chars().any(|c| c.is_ascii_digit())
-        && text.chars().any(|c| c.is_ascii_lowercase())
+    let is_duration = text.chars().any(|ch| ch.is_ascii_digit())
+        && text.chars().any(|ch| ch.is_ascii_lowercase())
         && text
             .chars()
-            .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase() || c == ' ');
+            .all(|ch| ch.is_ascii_digit() || ch.is_ascii_lowercase() || ch == ' ');
     if !is_duration {
         return xml_escape(text);
     }
@@ -26,12 +26,12 @@ pub(in crate::share) fn number_markup(text: &str, size: f64) -> String {
     );
     let mut out = String::new();
     let mut in_unit = false;
-    for c in text.chars().filter(|c| *c != ' ') {
-        if c.is_ascii_lowercase() != in_unit {
+    for ch in text.chars().filter(|ch| *ch != ' ') {
+        if ch.is_ascii_lowercase() != in_unit {
             in_unit = !in_unit;
             out.push_str(if in_unit { &open } else { "</tspan>" });
         }
-        out.push(c);
+        out.push(ch);
     }
     if in_unit {
         out.push_str("</tspan>");
@@ -51,19 +51,19 @@ pub(in crate::share::svg) fn fit_font(text: &str, width: f64, base: f64) -> f64 
 }
 
 pub(in crate::share::svg) fn section(
-    s: &mut String,
+    out: &mut String,
     x: u32,
     right: u32,
     label: &str,
     annotation: &str,
 ) {
     _ = write!(
-        s,
+        out,
         r#"<text x="{x}" y="{SEC_Y}" fill="{C_MUTED}" font-size="17" font-weight="700">{label}</text>"#
     );
     if !annotation.is_empty() && right > 0 {
         _ = write!(
-            s,
+            out,
             r#"<text x="{right}" y="{SEC_Y}" fill="{C_DIM}" font-size="14" text-anchor="end">{}</text>"#,
             xml_escape(annotation)
         );

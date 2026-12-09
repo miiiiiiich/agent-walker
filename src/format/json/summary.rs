@@ -216,7 +216,7 @@ impl CodenameDto {
             rank_color: codename
                 .rank
                 .display_rgb()
-                .map(|(r, g, b)| format!("#{r:02x}{g:02x}{b:02x}")),
+                .map(|(red, green, blue)| format!("#{red:02x}{green:02x}{blue:02x}")),
             braille: art_rows(codename.animal),
         }
     }

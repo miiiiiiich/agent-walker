@@ -7,12 +7,12 @@ use super::CostStateRow;
 use super::spread::{at_least, subtract};
 use super::transcript::Call;
 
-struct Discount<'a> {
-    fork: &'a str,
+struct Discount<'log> {
+    fork: &'log str,
     /// The fork's rows that hold the restored total.
     rows: Vec<usize>,
     carried: BTreeMap<String, TokenUsage>,
-    copied: HashSet<&'a str>,
+    copied: HashSet<&'log str>,
 }
 
 /// A session forked from another restores the other's total, `startTime`
@@ -26,19 +26,19 @@ struct Discount<'a> {
 /// too: left whole, its total counted that part again.
 /// Sessions that only share a `startTime`, with no call in common, are left
 /// as they are.
-pub(super) fn discount_forks<'a>(
-    logs: &mut BTreeMap<&'a str, Vec<CostStateRow>>,
-    transcripts: &mut HashMap<&'a str, Vec<Call<'a>>>,
-    restarts: &HashMap<&'a str, Vec<bool>>,
+pub(super) fn discount_forks<'log>(
+    logs: &mut BTreeMap<&'log str, Vec<CostStateRow>>,
+    transcripts: &mut HashMap<&'log str, Vec<Call<'log>>>,
+    restarts: &HashMap<&'log str, Vec<bool>>,
 ) {
-    let mut by_start: BTreeMap<i64, Vec<&'a str>> = BTreeMap::new();
+    let mut by_start: BTreeMap<i64, Vec<&'log str>> = BTreeMap::new();
     for (&session, rows) in logs.iter() {
         let starts: BTreeSet<i64> = rows.iter().filter_map(|row| row.start_time).collect();
         for start in starts {
             by_start.entry(start).or_default().push(session);
         }
     }
-    let keys: HashMap<&'a str, HashSet<&'a str>> = transcripts
+    let keys: HashMap<&'log str, HashSet<&'log str>> = transcripts
         .iter()
         .map(|(&session, calls)| (session, calls.iter().filter_map(|call| call.key).collect()))
         .collect();
@@ -144,9 +144,9 @@ fn holding(rows: &[CostStateRow], restarts: &[bool], start: i64) -> Vec<usize> {
 }
 
 /// The fork's first total less its own calls that total covers.
-fn inheritable<'c, 'a: 'c>(
+fn inheritable<'item, 'log: 'item>(
     restored: &CostStateRow,
-    own: impl Iterator<Item = &'c Call<'a>>,
+    own: impl Iterator<Item = &'item Call<'log>>,
 ) -> BTreeMap<String, TokenUsage> {
     let mut left = restored.models.clone();
     for call in own {
