@@ -219,8 +219,9 @@ pub(super) fn parse_tool_parts(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rusqlite::Connection;
     use std::path::Path;
+
+    use rusqlite::Connection;
     use tempfile::TempDir;
 
     use crate::collector::ident::tests::{overlong_ident, overlong_path};
