@@ -40,10 +40,14 @@ pub(in crate::collector::claude) fn uncounted_calls(
     discount_forks(&mut logs, &mut transcripts, &restarts);
     let mut buckets = Buckets::new();
     for (session, rows) in logs {
-        let (Some(calls), Some(restarted)) = (transcripts.remove(session), restarts.get(session))
-        else {
+        let Some(calls) = transcripts.remove(session) else {
             continue;
         };
+        #[expect(
+            clippy::indexing_slicing,
+            reason = "`restarts` was built from every key of `logs`, and `discount_forks` adds no session."
+        )]
+        let restarted = &restarts[session];
         let runs = runs(&rows, restarted);
         spread_session(session, &runs, calls, local_offset, &mut buckets);
     }

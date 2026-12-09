@@ -112,9 +112,11 @@ pub(super) fn discount_forks<'a>(
     for discount in discounts {
         if let Some(rows) = logs.get_mut(discount.fork) {
             for &index in &discount.rows {
-                let Some(row) = rows.get_mut(index) else {
-                    continue;
-                };
+                #[expect(
+                    clippy::indexing_slicing,
+                    reason = "`holding` took these indices from the same rows, and no row is added or removed before this."
+                )]
+                let row = &mut rows[index];
                 for (model, usage) in &mut row.models {
                     if let Some(carried) = discount.carried.get(model) {
                         subtract(usage, carried);

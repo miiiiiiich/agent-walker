@@ -15,9 +15,9 @@ pub(in crate::share::profile_badge) fn ring(ring: &[Point], epsilon: f64) -> Vec
         ring.iter()
             .map(|point| (point[0] - origin[0]).hypot(point[1] - origin[1])),
     );
-    let head: Vec<Point> = ring.iter().take(far + 1).copied().collect();
+    let (head, _) = ring.split_at(far + 1);
     let back: Vec<Point> = ring.iter().skip(far).copied().chain([origin]).collect();
-    let mut out = polyline(&head, epsilon);
+    let mut out = polyline(head, epsilon);
     out.pop();
     let mut tail = polyline(&back, epsilon);
     tail.pop();
