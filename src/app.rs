@@ -162,23 +162,28 @@ fn collect_all(config: &Config, mtime_floor: Option<SystemTime>) -> Result<Vec<C
             )
         });
 
-    let mut collections = vec![
-        claude_collection,
-        codex_result.map_err(|_| anyhow!("Codex collector thread panicked"))?,
-    ];
-    if let Some(agy) = agy_result.map_err(|_| anyhow!("Antigravity collector thread panicked"))? {
+    let mut collections = vec![claude_collection, joined(codex_result, "Codex")?];
+    if let Some(agy) = joined(agy_result, "Antigravity")? {
         collections.push(agy);
     }
-    if let Some(oc) = opencode_result.map_err(|_| anyhow!("OpenCode collector thread panicked"))? {
+    if let Some(oc) = joined(opencode_result, "OpenCode")? {
         collections.push(oc);
     }
-    if let Some(cp) = copilot_result.map_err(|_| anyhow!("Copilot collector thread panicked"))? {
+    if let Some(cp) = joined(copilot_result, "Copilot")? {
         collections.push(cp);
     }
-    if let Some(gk) = grok_result.map_err(|_| anyhow!("Grok collector thread panicked"))? {
+    if let Some(gk) = joined(grok_result, "Grok")? {
         collections.push(gk);
     }
     Ok(collections)
+}
+
+#[expect(
+    clippy::map_err_ignore,
+    reason = "The panic hook already printed the payload; the error names the worker that died."
+)]
+fn joined<T>(result: std::thread::Result<T>, worker: &str) -> Result<T> {
+    result.map_err(|_| anyhow!("{worker} collector thread panicked"))
 }
 
 /// Fill in the Total-tab fields that are sums over the provider summaries
