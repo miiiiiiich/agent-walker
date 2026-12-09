@@ -93,7 +93,7 @@ fn multipliers(model: Option<&str>) -> Multipliers {
     clippy::cast_precision_loss,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    reason = "Token counts are far below 2^52; the weighting is display-only."
+    reason = "The weighted count is an on-screen estimate; rounding at extreme counts is acceptable."
 )]
 fn weighted(tokens: u64, multiplier: f64) -> u64 {
     (tokens as f64 * multiplier).round() as u64

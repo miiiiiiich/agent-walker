@@ -350,7 +350,7 @@ fn priced(
 
 #[expect(
     clippy::cast_precision_loss,
-    reason = "Token counts are far below 2^52; estimate precision is dominated by pricing anyway."
+    reason = "Costs are estimates; f64 rounding at extreme token counts is far smaller than the pricing error."
 )]
 fn cost_at(rates: &Pricing, usage: &TokenUsage) -> f64 {
     let (write_short, write_long) = write_split(usage);
