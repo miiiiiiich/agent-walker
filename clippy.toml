@@ -42,3 +42,5 @@ disallowed-methods = [
   { path = "std::fs::read", reason = "Agent logs are untrusted input: read them through collector::read, and files this app owns through owned_file" },
   { path = "std::fs::read_to_string", reason = "Agent logs are untrusted input: read them through collector::read, and files this app owns through owned_file" },
 ]
+# Only the order of item kinds inside a module is checked, not enum variants, struct fields, impl items or trait items.
+source-item-ordering = ["module"]
