@@ -1,6 +1,8 @@
 //! JSON parsing bounded by the structure of the input, shared by every
 //! collector that reads JSON lines or JSON columns.
 
+use std::str;
+
 use serde_json::Value;
 
 use super::FileEvents;
@@ -25,7 +27,7 @@ pub(in crate::collector) fn parse_bounded(text: &str) -> Option<Value> {
 /// One JSONL line: `None` for a blank line, or, counted as a parse error, for
 /// invalid UTF-8 and for anything `parse_bounded` rejects.
 pub(in crate::collector) fn parse_line(line: &[u8], events: &mut FileEvents) -> Option<Value> {
-    let Ok(text) = std::str::from_utf8(line) else {
+    let Ok(text) = str::from_utf8(line) else {
         events.parse_errors += 1;
         return None;
     };

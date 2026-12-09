@@ -264,21 +264,17 @@ pub fn merge_into(collection: &mut Collection, per_file: Vec<(PathBuf, Option<Fi
 
 #[cfg(test)]
 mod tests {
+    use time::format_description::well_known::Rfc3339;
+
     use super::*;
     use crate::collector::{KeyedDurationEvent, KeyedUsageEvent};
-    use crate::model::{DurationEvent, Provider};
+    use crate::model::{Billing, DurationEvent, Provider, SourceKind, UsageGranularity};
 
     fn keyed_turn(timestamp: &str, duration_ms: u64) -> KeyedDurationEvent {
         KeyedDurationEvent {
             key: Some("grok-duration:p1".to_owned()),
             event: DurationEvent {
-                timestamp: Some(
-                    OffsetDateTime::parse(
-                        timestamp,
-                        &time::format_description::well_known::Rfc3339,
-                    )
-                    .expect("rfc3339"),
-                ),
+                timestamp: Some(OffsetDateTime::parse(timestamp, &Rfc3339).expect("rfc3339")),
                 session_id: None,
                 duration_ms,
                 human_wait_ms: 0,
@@ -349,7 +345,7 @@ mod tests {
                     timestamp: Some(timestamp),
                     session_id: Some("s1".to_owned()),
                     model: model.map(ToOwned::to_owned),
-                    source_kind: crate::model::SourceKind::Main,
+                    source_kind: SourceKind::Main,
                     attribution_agent: None,
                     attribution_skill: None,
                     project: project.map(ToOwned::to_owned),
@@ -357,12 +353,12 @@ mod tests {
                         input_tokens,
                         ..TokenUsage::default()
                     },
-                    granularity: crate::model::UsageGranularity::Call,
-                    billing: crate::model::Billing::default(),
+                    granularity: UsageGranularity::Call,
+                    billing: Billing::default(),
                 },
             };
         let mut small_early = event(early, 10, None, Some("proj"));
-        small_early.event.billing = crate::model::Billing {
+        small_early.event.billing = Billing {
             tier: ServiceTier::Fast,
             us_only: true,
         };

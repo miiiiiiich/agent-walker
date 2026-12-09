@@ -8,6 +8,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use time::UtcOffset;
 
+use crate::paths;
 use crate::session_view::SessionArgs;
 use crate::summary_view::SummaryArgs;
 
@@ -86,19 +87,19 @@ pub struct Config {
 }
 
 pub(super) fn default_claude_dir() -> Result<PathBuf> {
-    Ok(crate::paths::claude_home()?.join("projects"))
+    Ok(paths::claude_home()?.join("projects"))
 }
 
 pub(super) fn default_codex_dir() -> Result<PathBuf> {
-    Ok(crate::paths::codex_home()?.join("sessions"))
+    Ok(paths::codex_home()?.join("sessions"))
 }
 
 pub(super) fn default_agy_dir() -> Result<PathBuf> {
-    crate::paths::agy_home()
+    paths::agy_home()
 }
 
 pub(super) fn default_opencode_dir() -> Result<PathBuf> {
-    crate::paths::opencode_home()
+    paths::opencode_home()
 }
 
 pub(super) fn demo_enabled() -> bool {
@@ -116,15 +117,14 @@ pub(super) fn demo_enabled() -> bool {
 
 #[cfg(test)]
 mod tests {
+    use clap::error::ErrorKind;
+
     use super::*;
 
     #[test]
     fn days_requires_json() {
         let error = Args::try_parse_from(["agent-walker", "--days", "60"]).unwrap_err();
-        assert_eq!(
-            error.kind(),
-            clap::error::ErrorKind::MissingRequiredArgument
-        );
+        assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
         assert!(Args::try_parse_from(["agent-walker"]).is_ok());
         let defaults = Args::try_parse_from(["agent-walker", "--json"]).unwrap();
         assert_eq!(defaults.days, ANALYSIS_WINDOW_DAYS);

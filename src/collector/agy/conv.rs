@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
@@ -19,7 +20,7 @@ use time::{OffsetDateTime, UtcOffset};
 
 use crate::collector::project_from_cwd;
 use crate::collector::store::{Store, open_store, read_deadline};
-use crate::model::{ScanStats, SourceKind, TokenUsage, UsageEvent};
+use crate::model::{Billing, ScanStats, SourceKind, TokenUsage, UsageEvent, UsageGranularity};
 use crate::timestamp::{from_unix_millis, to_local};
 
 use label::{display_name_label, selected_models, served_model_label};
@@ -46,7 +47,7 @@ pub(super) fn collect_usage(
     let floor = mtime_floor.and_then(systemtime_to_ms);
     let mut dbs = Vec::new();
     for store in stores {
-        let Ok(entries) = std::fs::read_dir(store.join("conversations")) else {
+        let Ok(entries) = fs::read_dir(store.join("conversations")) else {
             continue;
         };
         let mut store_dbs: Vec<_> = entries
@@ -153,7 +154,7 @@ fn newest_mtime_ms(db: &Path) -> Option<i64> {
         .filter_map(|suffix| {
             let mut name = db.as_os_str().to_owned();
             name.push(suffix);
-            std::fs::metadata(name)
+            fs::metadata(name)
                 .ok()
                 .and_then(|meta| meta.modified().ok())
                 .and_then(systemtime_to_ms)
@@ -171,7 +172,7 @@ fn parse_db(
 ) -> Option<(String, Subagent)> {
     // Skipped unopened: there is nothing to read yet, and a 0-byte file is still
     // in rollback-journal mode, where our read lock would block agy's first write.
-    if std::fs::metadata(db).is_ok_and(|meta| meta.len() == 0) {
+    if fs::metadata(db).is_ok_and(|meta| meta.len() == 0) {
         return None;
     }
     let Some(store) = open_store(db, deadline) else {
@@ -345,8 +346,8 @@ fn parse_gen(
         attribution_skill: None,
         project: conversation.project.and_then(project_from_cwd),
         usage,
-        granularity: crate::model::UsageGranularity::Call,
-        billing: crate::model::Billing::default(),
+        granularity: UsageGranularity::Call,
+        billing: Billing::default(),
     };
     ParseGen::Event(Box::new(Generation { key, source, event }))
 }
@@ -402,6 +403,7 @@ pub(in crate::collector::agy) fn plausible_ms(ms: i64) -> bool {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use std::slice;
     use std::time::Duration;
 
     use rusqlite::Connection;
@@ -800,12 +802,12 @@ pub(super) mod tests {
             (&cli, Vec::new()),
             (&app, vec![step_metadata(step_ms, "r1")]),
         ] {
-            std::fs::create_dir_all(store.join("conversations"))
+            fs::create_dir_all(store.join("conversations"))
                 .expect("conversations dir should be created");
             write_dated_conversation(
                 &store.join("conversations").join("c1.db"),
                 started_ms,
-                std::slice::from_ref(&row),
+                slice::from_ref(&row),
                 &steps,
             );
         }
@@ -826,7 +828,7 @@ pub(super) mod tests {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let stores = [temp.path().join("cli"), temp.path().join("app")];
         for store in &stores {
-            std::fs::create_dir_all(store.join("conversations"))
+            fs::create_dir_all(store.join("conversations"))
                 .expect("conversations dir should be created");
         }
         let gen_row = |rid: &str| served_only_gen_blob("gemini-3.8-flash", rid, None);
@@ -860,22 +862,17 @@ pub(super) mod tests {
     fn subagent_rows_join_the_top_level_session_and_keep_their_own_keys() {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let dir = temp.path().join("conversations");
-        std::fs::create_dir_all(&dir).expect("conversations dir should be created");
+        fs::create_dir_all(&dir).expect("conversations dir should be created");
         let started_ms = 1_780_000_000_000;
         // Neither row has a response id, so both are keyed by DB name + index 0.
         let unkeyed = gen_blob(1532, 10, 0, 5, 0, Some(5), "");
         let mut top = lenf(2, &timestamp(started_ms));
         top.extend(lenf(6, b"parent"));
-        write_trajectory_conversation(
-            &dir.join("parent.db"),
-            &top,
-            std::slice::from_ref(&unkeyed),
-            &[],
-        );
+        write_trajectory_conversation(&dir.join("parent.db"), &top, slice::from_ref(&unkeyed), &[]);
         write_trajectory_conversation(
             &dir.join("child.db"),
             &subagent_trajectory(started_ms, "parent", "parent", "research"),
-            std::slice::from_ref(&unkeyed),
+            slice::from_ref(&unkeyed),
             &[],
         );
 
@@ -930,19 +927,19 @@ pub(super) mod tests {
             let plain = temp.path().join(case).join("plain");
             let marked = temp.path().join(case).join("marked");
             for store in [&plain, &marked] {
-                std::fs::create_dir_all(store.join("conversations"))
+                fs::create_dir_all(store.join("conversations"))
                     .expect("conversations dir should be created");
             }
             write_dated_conversation(
                 &plain.join("conversations").join("child.db"),
                 started_ms,
-                std::slice::from_ref(&row),
+                slice::from_ref(&row),
                 &steps,
             );
             write_trajectory_conversation(
                 &marked.join("conversations").join("child.db"),
                 &subagent_trajectory(started_ms, "parent", "parent", "research"),
-                std::slice::from_ref(&row),
+                slice::from_ref(&row),
                 &[],
             );
 
@@ -972,8 +969,8 @@ pub(super) mod tests {
     fn reads_a_live_wal_conversation_and_skips_an_empty_one() {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let dir = temp.path().join("conversations");
-        std::fs::create_dir_all(&dir).expect("conversations dir should be created");
-        std::fs::write(dir.join("empty.db"), b"").expect("empty db should be written");
+        fs::create_dir_all(&dir).expect("conversations dir should be created");
+        fs::write(dir.join("empty.db"), b"").expect("empty db should be written");
 
         // Kept open for the whole scan, like a conversation agy is still writing.
         let writer = Connection::open(dir.join("live.db")).expect("fixture db should open");

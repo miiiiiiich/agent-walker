@@ -8,7 +8,10 @@ use crate::collector::ident::{ident, ident_string};
 use crate::collector::json::parse_bounded;
 use crate::collector::project_from_cwd;
 use crate::collector::store::Store;
-use crate::model::{Collection, DurationEvent, SessionTouch, SourceKind, ToolEvent, UsageEvent};
+use crate::model::{
+    Billing, Collection, DurationEvent, SessionTouch, SourceKind, ToolEvent, UsageEvent,
+    UsageGranularity,
+};
 
 use super::{Generation, ms_to_offset, token_usage};
 
@@ -104,8 +107,8 @@ pub(super) fn parse_messages(
                 // OpenCode records a per-message cost, but like every provider we
                 // price from LiteLLM for consistency (see docs/opencode).
                 usage,
-                granularity: crate::model::UsageGranularity::Call,
-                billing: crate::model::Billing::default(),
+                granularity: UsageGranularity::Call,
+                billing: Billing::default(),
             });
         }
 
@@ -216,6 +219,8 @@ pub(super) fn parse_tool_parts(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
     use rusqlite::Connection;
     use tempfile::TempDir;
 
@@ -225,7 +230,7 @@ mod tests {
     use crate::collector::opencode::fixtures::{ASSISTANT_DONE_MS, ASSISTANT_MS, write_db};
     use crate::model::Provider;
 
-    fn insert_message(dir: &std::path::Path, id: &str, created_ms: i64, data: &str) {
+    fn insert_message(dir: &Path, id: &str, created_ms: i64, data: &str) {
         Connection::open(dir.join("opencode.db"))
             .expect("open temp db")
             .execute(

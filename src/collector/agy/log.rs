@@ -1,5 +1,6 @@
 use std::io::BufReader;
 use std::path::Path;
+use std::str;
 
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 
@@ -33,7 +34,7 @@ pub(in crate::collector::agy) fn parse_log_file(
     let mut pending_inputs = Vec::new();
 
     while let Some((_, line)) = lines.next(&mut events) {
-        let Ok(line) = std::str::from_utf8(line) else {
+        let Ok(line) = str::from_utf8(line) else {
             events.parse_errors += 1;
             continue;
         };
@@ -170,12 +171,14 @@ fn fallback_session_id(path: &Path) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn sessions_of(log: &str) -> Vec<String> {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let path = temp.path().join("cli-20260101_120000.log");
-        std::fs::write(&path, log).expect("log fixture should be written");
+        fs::write(&path, log).expect("log fixture should be written");
         let events = parse_log_file(&path, UtcOffset::UTC).expect("log should parse");
         let mut sessions: Vec<_> = events
             .session_touches
@@ -229,7 +232,7 @@ mod tests {
     fn auto_approvals_count_as_tools_in_the_current_conversation() {
         let temp = tempfile::TempDir::new().expect("test tempdir should be created");
         let path = temp.path().join("cli-20260101_120000.log");
-        std::fs::write(
+        fs::write(
             &path,
             "I0101 12:00:09.000000 1 server.go:10] Sending user message to conversation c1 (items=1, media=0)\n\
              I0101 12:00:10.000000 1 confirm.go:60] auto mode: auto-approving file write \"Edit\" at step 3\n\

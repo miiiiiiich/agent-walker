@@ -1,14 +1,17 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use tempfile::TempDir;
 use time::macros::datetime;
 use time::{Date, OffsetDateTime, UtcOffset};
 
 use super::spread::apportion;
+use crate::analyzer::summarize;
+use crate::collector::FileEvents;
 use crate::collector::claude::collect;
-use crate::model::{Collection, SourceKind, TokenUsage, UsageEvent, UsageGranularity};
+use crate::model::{Collection, SourceKind, Summary, TokenUsage, UsageEvent, UsageGranularity};
 
 const NOW: OffsetDateTime = datetime!(2026-06-08 12:00 UTC);
 
@@ -172,13 +175,13 @@ fn excess_is_spread_over_the_sessions_days_by_volume() {
             .all(|event| row_stamps.contains(&event.timestamp.expect("dated")))
     );
 
-    let before = crate::analyzer::summarize(&plain, NOW, 7, UtcOffset::UTC);
-    let after = crate::analyzer::summarize(&totalled, NOW, 7, UtcOffset::UTC);
+    let before = summarize(&plain, NOW, 7, UtcOffset::UTC);
+    let after = summarize(&totalled, NOW, 7, UtcOffset::UTC);
     assert_eq!(
         after.total_usage.token_volume(),
         before.total_usage.token_volume() + 400
     );
-    let calls = |summary: &crate::model::Summary| {
+    let calls = |summary: &Summary| {
         summary
             .models
             .iter()
@@ -192,7 +195,7 @@ fn excess_is_spread_over_the_sessions_days_by_volume() {
         after.recent_window_active_days,
         before.recent_window_active_days
     );
-    let span = |summary: &crate::model::Summary| {
+    let span = |summary: &Summary| {
         summary
             .longest_session
             .as_ref()
@@ -831,7 +834,7 @@ fn a_long_sessions_old_subagent_file_is_compared_too() {
         )],
     );
     age(&subagents.join("agent-a1.jsonl"), 48);
-    let floor = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
+    let floor = SystemTime::now() - Duration::from_hours(24);
 
     let collection = collect(temp.path(), Some(floor), false, UtcOffset::UTC);
 
@@ -839,7 +842,7 @@ fn a_long_sessions_old_subagent_file_is_compared_too() {
 }
 
 fn age(path: &Path, hours: u64) {
-    let at = std::time::SystemTime::now() - std::time::Duration::from_hours(hours);
+    let at = SystemTime::now() - Duration::from_hours(hours);
     fs::File::options()
         .write(true)
         .open(path)
@@ -854,7 +857,7 @@ fn a_parent_older_than_the_floor_still_discounts_its_fork() {
     let temp = TempDir::new().expect("tempdir");
     parent_and_fork(temp.path());
     age(&temp.path().join("parent.jsonl"), 48);
-    let floor = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
+    let floor = SystemTime::now() - Duration::from_hours(24);
 
     let short = collect(temp.path(), Some(floor), false, UtcOffset::UTC);
     let long = collect(temp.path(), None, false, UtcOffset::UTC);
@@ -909,7 +912,7 @@ fn files_written_before_the_process_started_are_not_read_for_it() {
     );
     age(&temp.path().join("older.jsonl"), 48);
     age(&temp.path().join("since.jsonl"), 30);
-    let floor = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
+    let floor = SystemTime::now() - Duration::from_hours(24);
 
     let collection = collect(temp.path(), Some(floor), false, UtcOffset::UTC);
 
@@ -1050,7 +1053,7 @@ fn totals_survive_the_parse_cache() {
     let path = temp.path().join("s1.jsonl");
     let parsed = super::super::parse_file(&path, temp.path(), UtcOffset::UTC).expect("parsed");
     let bytes = postcard::to_stdvec(&parsed).expect("encoded");
-    let decoded: crate::collector::FileEvents = postcard::from_bytes(&bytes).expect("decoded");
+    let decoded: FileEvents = postcard::from_bytes(&bytes).expect("decoded");
 
     let added = |events| {
         super::uncounted_calls(&[(path.clone(), Some(events))], UtcOffset::UTC)

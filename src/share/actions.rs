@@ -6,9 +6,10 @@ use anyhow::{Context, Result};
 use super::card::ShareCard;
 use super::raster::{render_pixmap, render_png};
 use crate::owned_file;
+use crate::paths;
 
 pub fn default_save_path() -> PathBuf {
-    crate::paths::downloads_dir()
+    paths::downloads_dir()
         .unwrap_or_default()
         .join("agent-walker.png")
 }

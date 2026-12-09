@@ -6,6 +6,7 @@ use time::{Date, OffsetDateTime, UtcOffset};
 
 use crate::analyzer::SessionReport;
 use crate::model::{AppSummary, Collection, Provider, TokenUsage};
+use crate::timestamp::to_local;
 
 mod brief;
 mod escape;
@@ -227,7 +228,7 @@ struct EventWindow {
 
 impl EventWindow {
     fn at(self, timestamp: Option<OffsetDateTime>) -> Option<OffsetDateTime> {
-        let at = crate::timestamp::to_local(timestamp?, self.offset)?;
+        let at = to_local(timestamp?, self.offset)?;
         (self.start..=self.end).contains(&at.date()).then_some(at)
     }
 

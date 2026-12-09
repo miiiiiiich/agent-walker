@@ -63,6 +63,7 @@ missing_panics_doc = "allow"
 # Internal constructors and formatters are clearer without noisy attributes.
 must_use_candidate = "allow"
 
+absolute_paths = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 as_pointer_underscore = "warn"

@@ -9,7 +9,7 @@ use rusqlite::types::Type;
 use crate::collector::ident::ident_string;
 use crate::collector::store::{open_store, read_deadline};
 use crate::collector::{FileEvents, KeyedUsageEvent, project_from_cwd};
-use crate::model::{Collection, SessionTouch, SourceKind, UsageEvent, UsageGranularity};
+use crate::model::{Billing, Collection, SessionTouch, SourceKind, UsageEvent, UsageGranularity};
 use crate::timestamp::{parse_rfc3339, plausible};
 
 use super::forks::Forks;
@@ -377,7 +377,7 @@ pub(super) fn read_call_ledger(
                 project: row.cwd.as_deref().and_then(project_from_cwd),
                 usage,
                 granularity: UsageGranularity::Call,
-                billing: crate::model::Billing::default(),
+                billing: Billing::default(),
             },
         });
         ledger.rows.push(Row {
@@ -450,6 +450,7 @@ pub(super) mod tests {
     use crate::collector::copilot::collect;
     use crate::collector::copilot::receipts::tests::{marked, receipt};
     use crate::collector::copilot::tests::{shutdown, total_volume, write_session};
+    use crate::collector::ident::tests::overlong_ident;
 
     pub(in crate::collector::copilot) struct Call<'a> {
         session: &'a str,
@@ -1914,7 +1915,7 @@ pub(super) mod tests {
     #[test]
     fn call_with_an_overlong_model_is_a_parse_error() {
         let temp = TempDir::new().expect("test tempdir should be created");
-        let long = crate::collector::ident::tests::overlong_ident();
+        let long = overlong_ident();
         write_store(
             temp.path(),
             &[

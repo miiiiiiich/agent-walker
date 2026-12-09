@@ -95,6 +95,8 @@ pub(super) fn split_parts(conn: &Store, floor_ms: i64, collection: &mut Collecti
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use rusqlite::Connection;
     use tempfile::TempDir;
     use time::UtcOffset;
@@ -115,7 +117,7 @@ mod tests {
         .expect("insert session_part");
     }
 
-    fn split_store(dir: &std::path::Path) -> Connection {
+    fn split_store(dir: &Path) -> Connection {
         let conn = v2_store(&dir.join("opencode.db"));
         conn.execute_batch(PART_SCHEMA).expect("create part schema");
         conn

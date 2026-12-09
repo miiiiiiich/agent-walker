@@ -3,13 +3,16 @@ use std::path::PathBuf;
 use time::{Duration, OffsetDateTime, Time, Weekday};
 
 use crate::analyzer::summarize;
-use crate::app::Config;
+#[cfg(test)]
+use crate::app::ANALYSIS_WINDOW_DAYS;
+use crate::app::{Config, finish_combined};
 #[cfg(test)]
 use crate::model::CreditSample;
 use crate::model::{
-    AppSummary, Collection, DurationEvent, EffortEvent, ModeEvent, PaceEvent, Provider,
-    RateLimitSample, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent,
+    AppSummary, Billing, Collection, DurationEvent, EffortEvent, ModeEvent, PaceEvent, Provider,
+    RateLimitSample, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
 };
+use crate::timestamp::now_local;
 
 struct Rng(u64);
 
@@ -233,8 +236,8 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                     attribution_skill: pick_skill(rng, progress),
                     project: Some(pick_project(rng)),
                     usage: usage_block(rng, session_volume / chunks),
-                    granularity: crate::model::UsageGranularity::Aggregate,
-                    billing: crate::model::Billing::default(),
+                    granularity: UsageGranularity::Aggregate,
+                    billing: Billing::default(),
                 });
                 collection.mode_events.push(ModeEvent {
                     timestamp: Some(timestamp),
@@ -340,8 +343,8 @@ fn codex_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection
             attribution_skill: None,
             project: Some(pick_project(rng)),
             usage: usage_block(rng, volume),
-            granularity: crate::model::UsageGranularity::Aggregate,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Aggregate,
+            billing: Billing::default(),
         });
         collection.effort_events.push(EffortEvent {
             timestamp: Some(timestamp),
@@ -440,8 +443,8 @@ fn copilot_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collecti
             attribution_skill: None,
             project: Some(pick_project(rng)),
             usage: usage_block(rng, volume),
-            granularity: crate::model::UsageGranularity::Aggregate,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Aggregate,
+            billing: Billing::default(),
         });
         let credits = if day_index == total_days * 2 / 3 {
             rng.range(4_000, 6_000)
@@ -490,14 +493,14 @@ pub(crate) fn copilot_collection_for_tests(now: OffsetDateTime, days: u16) -> Co
 
 #[cfg(test)]
 pub fn demo_report(config: &Config) -> AppSummary {
-    demo_report_with_collections(config, crate::app::ANALYSIS_WINDOW_DAYS).0
+    demo_report_with_collections(config, ANALYSIS_WINDOW_DAYS).0
 }
 
 pub(crate) fn demo_report_with_collections(
     config: &Config,
     days: u16,
 ) -> (AppSummary, Vec<Collection>) {
-    let now = crate::timestamp::now_local(config.local_offset);
+    let now = now_local(config.local_offset);
     let mut rng = Rng(0x5EED_CAFE_F00D_0001);
 
     let collections = vec![
@@ -509,7 +512,7 @@ pub(crate) fn demo_report_with_collections(
         .iter()
         .map(|collection| summarize(collection, now, days, config.local_offset))
         .collect::<Vec<_>>();
-    let combined = crate::app::finish_combined(
+    let combined = finish_combined(
         summarize(
             &Collection::combined(PathBuf::from("demo data"), &collections),
             now,

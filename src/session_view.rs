@@ -7,6 +7,7 @@ use anyhow::{Result, anyhow};
 use time::{OffsetDateTime, UtcOffset};
 
 use crate::analyzer::session_report;
+use crate::format::write_json_session;
 use crate::model::Collection;
 use crate::printed;
 
@@ -35,7 +36,7 @@ pub(crate) fn run(
     if args.json {
         let stdout = io::stdout();
         let mut out = io::BufWriter::new(stdout.lock());
-        return crate::format::write_json_session(&mut out, &report, offset);
+        return write_json_session(&mut out, &report, offset);
     }
     let output = printed::output();
     printed::print(

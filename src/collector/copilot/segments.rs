@@ -93,6 +93,7 @@ fn segment_number(name: &str) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::path::Path;
 
     use tempfile::TempDir;
     use time::UtcOffset;
@@ -102,7 +103,7 @@ mod tests {
     use crate::collector::copilot::receipts::tests::receipt;
     use crate::collector::copilot::tests::{shutdown, total_volume, write_session};
 
-    fn write_segment(root: &std::path::Path, session: &str, number: u64, lines: &str) {
+    fn write_segment(root: &Path, session: &str, number: u64, lines: &str) {
         let path = root
             .join("session-state")
             .join(session)

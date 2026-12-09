@@ -15,7 +15,9 @@
 //! `token_count`s, so the copies would have nothing to collapse into.
 
 use std::collections::{HashMap, HashSet};
+use std::mem;
 use std::path::{Path, PathBuf};
+use std::str;
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -120,7 +122,7 @@ enum Parent {
 
 impl Parent {
     fn add(&mut self, read: Option<HashSet<String>>) {
-        *self = match (std::mem::take(self), read) {
+        *self = match (mem::take(self), read) {
             (Self::Unreadable, _) | (_, None) => Self::Unreadable,
             (Self::NotInScan, Some(pairs)) => Self::Read(pairs),
             (Self::Read(mut known), Some(pairs)) => {
@@ -191,7 +193,7 @@ fn token_count_pairs(path: &Path) -> Option<HashSet<String>> {
             continue;
         };
         // Most rows are not `token_count`s; skip parsing them.
-        if !std::str::from_utf8(&line).is_ok_and(|text| text.contains("\"token_count\"")) {
+        if !str::from_utf8(&line).is_ok_and(|text| text.contains("\"token_count\"")) {
             continue;
         }
         if let Some(pair) = parse_line(line.trim_ascii_end(), &mut scratch)
@@ -206,6 +208,8 @@ fn token_count_pairs(path: &Path) -> Option<HashSet<String>> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use tempfile::TempDir;
     use time::UtcOffset;
 
@@ -215,6 +219,7 @@ mod tests {
     use crate::collector::codex::tests::{
         meta_line, record_line, token_count_line, total_volume, usage_json, write_lines,
     };
+    use crate::model::{Billing, Collection, SourceKind, TokenUsage, UsageEvent, UsageGranularity};
 
     const SPAWN: &str = r#"{"subagent":{"thread_spawn":{"parent_thread_id":"p1","depth":1}}}"#;
 
@@ -316,7 +321,7 @@ mod tests {
             &temp.path().join("rollout-2026-06-01T03-00-00-c3.jsonl"),
             &with_record,
         );
-        std::fs::remove_file(temp.path().join("rollout-2026-06-01T01-00-00-c1.jsonl"))
+        fs::remove_file(temp.path().join("rollout-2026-06-01T01-00-00-c1.jsonl"))
             .expect("fixture should be removed");
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
@@ -327,11 +332,11 @@ mod tests {
     /// A parent that can't be opened, or stops decoding before its end, holds
     /// copies nobody saw: comparing against what was read would count them as
     /// the child's own, so the window stands as without the parent.
-    fn with_migrated_child_and_parent(parent: &[u8]) -> crate::model::Collection {
+    fn with_migrated_child_and_parent(parent: &[u8]) -> Collection {
         let temp = TempDir::new().expect("test tempdir should be created");
         let child = temp.path().join("rollout-2026-06-01T01-00-00-c1.jsonl");
         write_lines(&child, &migrated_child("2026-06-01T01:00:00Z"));
-        std::fs::write(
+        fs::write(
             temp.path().join("rollout-2026-06-01T00-00-00-p1.jsonl.zst"),
             parent,
         )
@@ -386,17 +391,17 @@ mod tests {
             "1:2:3:4:5:6:7:8:9:10:11:12".to_owned(),
             KeyedUsageEvent {
                 key: Some("codex-usage:v2:x:y".to_owned()),
-                event: crate::model::UsageEvent {
+                event: UsageEvent {
                     timestamp: None,
                     session_id: None,
                     model: None,
-                    source_kind: crate::model::SourceKind::Subagent,
+                    source_kind: SourceKind::Subagent,
                     attribution_agent: None,
                     attribution_skill: None,
                     project: None,
-                    usage: crate::model::TokenUsage::default(),
-                    granularity: crate::model::UsageGranularity::Call,
-                    billing: crate::model::Billing::default(),
+                    usage: TokenUsage::default(),
+                    granularity: UsageGranularity::Call,
+                    billing: Billing::default(),
                 },
             },
         ));

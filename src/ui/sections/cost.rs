@@ -1,3 +1,4 @@
+use crate::cost::pricing_as_of;
 use crate::format::{format_tokens, format_usd, short_model_name};
 use crate::model::{CostTally, Summary};
 use crate::ui::{theme, utils};
@@ -80,7 +81,7 @@ fn annotation(total: &CostTally, width: u16) -> String {
     if width < 44 {
         "api-equivalent".to_owned()
     } else {
-        crate::cost::pricing_as_of().map_or_else(
+        pricing_as_of().map_or_else(
             || "api-equivalent · cache-aware".to_owned(),
             |date| format!("api-equivalent · rates {date}"),
         )
@@ -121,6 +122,7 @@ fn window_cost(summary: &Summary, days: u16) -> CostTally {
 mod tests {
     use super::*;
     use crate::model::{ModelDailyStat, TokenUsage};
+    use crate::share::fixtures::sample_summary;
 
     fn rendered(line: &Line<'_>) -> String {
         line.spans
@@ -131,7 +133,7 @@ mod tests {
 
     #[test]
     fn a_partly_unpriced_window_totals_what_is_priced() {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         let priced: f64 = summary
             .models
             .iter()
@@ -158,7 +160,7 @@ mod tests {
 
     #[test]
     fn unpriced_usage_shows_dash_and_fits_narrow_rails() {
-        let mut summary = crate::share::fixtures::sample_summary();
+        let mut summary = sample_summary();
         let usage = TokenUsage {
             input_tokens: 1_000_000,
             ..TokenUsage::default()

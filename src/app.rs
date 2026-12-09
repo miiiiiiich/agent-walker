@@ -1,4 +1,7 @@
+use std::fs;
+use std::io::{self, BufWriter};
 use std::path::PathBuf;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration as StdDuration, Instant, SystemTime};
 
 use anyhow::{Context, Result, anyhow};
@@ -6,8 +9,18 @@ use rayon::prelude::*;
 use time::UtcOffset;
 
 use crate::analyzer::summarize;
-use crate::collector::{agy, claude, codex, copilot, grok, opencode};
-use crate::model::{AppSummary, Collection};
+use crate::codename::for_summary;
+use crate::collector::{agy, claude, codex, copilot, grok, opencode, sweep_cache_dir};
+use crate::cost::spawn_pricing_refresh;
+use crate::demo::demo_report_with_collections;
+use crate::format::write_json;
+use crate::model::{ActiveTimeSummary, AppSummary, Collection, ContextSummary, Summary};
+use crate::paths;
+use crate::printed;
+use crate::session_view;
+use crate::share::{ShareCard, profile_badge_markdown, render_png};
+use crate::summary_view;
+use crate::timestamp::now_local;
 use crate::ui;
 
 mod config;
@@ -26,8 +39,8 @@ pub fn run(args: &Args) -> Result<()> {
         claude_dir: default_claude_dir()?,
         codex_dir: default_codex_dir()?,
         agy_dir: default_agy_dir().ok(),
-        copilot_dir: crate::paths::copilot_home().ok(),
-        grok_dir: crate::paths::grok_home().ok(),
+        copilot_dir: paths::copilot_home().ok(),
+        grok_dir: paths::grok_home().ok(),
         opencode_dir: default_opencode_dir().ok(),
         use_cache: !args.no_cache,
         local_offset,
@@ -35,31 +48,30 @@ pub fn run(args: &Args) -> Result<()> {
 
     if let Some(path) = &args.share {
         let report = load_report(&config)?;
-        let card = crate::share::ShareCard::from_summary(&report.combined);
-        let png = crate::share::render_png(&card)?;
-        std::fs::write(path, png)
-            .with_context(|| format!("write share card to {}", path.display()))?;
-        crate::printed::print_text(&format!("{}\n", card.caption()))?;
-        return crate::printed::eprint_text(&format!("\nwrote {}\n", path.display()));
+        let card = ShareCard::from_summary(&report.combined);
+        let png = render_png(&card)?;
+        fs::write(path, png).with_context(|| format!("write share card to {}", path.display()))?;
+        printed::print_text(&format!("{}\n", card.caption()))?;
+        return printed::eprint_text(&format!("\nwrote {}\n", path.display()));
     }
 
     if let Some(Command::Summary(summary)) = &args.command {
         let report = load_report(&config)?;
-        return crate::summary_view::run(summary, &report, config.local_offset);
+        return summary_view::run(summary, &report, config.local_offset);
     }
 
     if let Some(Command::Badge) = &args.command {
         // The codename reads token volume and hours, never prices, so the
         // badge skips the price refresh (a network fetch) the others wait for.
         let (report, _) = load_report_inner(&config, ANALYSIS_WINDOW_DAYS, None)?;
-        let codename = crate::codename::for_summary(&report.combined);
-        let line = crate::share::profile_badge_markdown(&codename)?;
-        return crate::printed::print_text(&format!("{line}\n"));
+        let codename = for_summary(&report.combined);
+        let line = profile_badge_markdown(&codename)?;
+        return printed::print_text(&format!("{line}\n"));
     }
 
     if let Some(Command::Session(session)) = &args.command {
         let (report, collections) = load_report_with_collections(&config, ANALYSIS_WINDOW_DAYS)?;
-        return crate::session_view::run(
+        return session_view::run(
             session,
             &collections,
             report.generated_at,
@@ -71,9 +83,9 @@ pub fn run(args: &Args) -> Result<()> {
     if args.json {
         let (mut report, collections) = load_report_with_collections(&config, args.days)?;
         finish_providers(&mut report);
-        let stdout = std::io::stdout();
-        return crate::format::write_json(
-            &mut std::io::BufWriter::new(stdout.lock()),
+        let stdout = io::stdout();
+        return write_json(
+            &mut BufWriter::new(stdout.lock()),
             &report,
             &collections,
             config.local_offset,
@@ -84,7 +96,7 @@ pub fn run(args: &Args) -> Result<()> {
         let report = load_report(&config)?;
         for tab_index in 0..=report.providers.len() {
             let tab = ui::render_report_tab(&config, &report, width.max(40), 44, tab_index)?;
-            crate::printed::print_text(&format!("{tab}\n"))?;
+            printed::print_text(&format!("{tab}\n"))?;
         }
         return Ok(());
     }
@@ -111,13 +123,13 @@ fn load_report_with_collections(
 ) -> Result<(AppSummary, Vec<Collection>)> {
     // CONTEXT uses prices during aggregation, so collection overlaps refresh
     // but every summary waits for the same completed pricing refresh.
-    let pricing_refresh = crate::cost::spawn_pricing_refresh();
+    let pricing_refresh = spawn_pricing_refresh();
     load_report_inner(config, days, Some(pricing_refresh))
 }
 
 fn collect_all(config: &Config, mtime_floor: Option<SystemTime>) -> Result<Vec<Collection>> {
     let (codex_result, agy_result, opencode_result, copilot_result, grok_result, claude_collection) =
-        std::thread::scope(|scope| {
+        thread::scope(|scope| {
             let codex_handle = scope.spawn(|| {
                 codex::collect(
                     &config.codex_dir,
@@ -182,7 +194,7 @@ fn collect_all(config: &Config, mtime_floor: Option<SystemTime>) -> Result<Vec<C
     clippy::map_err_ignore,
     reason = "The panic hook already printed the payload; the error names the worker that died."
 )]
-fn joined<T>(result: std::thread::Result<T>, worker: &str) -> Result<T> {
+fn joined<T>(result: thread::Result<T>, worker: &str) -> Result<T> {
     result.map_err(|_| anyhow!("{worker} collector thread panicked"))
 }
 
@@ -191,11 +203,8 @@ fn joined<T>(result: std::thread::Result<T>, worker: &str) -> Result<T> {
 /// one: the expiry threshold differs per provider, so the combined
 /// collection cannot classify calls itself. Working time is another: only
 /// providers with turn durations may contribute tokens to the rate.
-pub(crate) fn finish_combined(
-    mut combined: crate::model::Summary,
-    providers: &[crate::model::Summary],
-) -> crate::model::Summary {
-    combined.context = crate::model::ContextSummary::merged(
+pub(crate) fn finish_combined(mut combined: Summary, providers: &[Summary]) -> Summary {
+    combined.context = ContextSummary::merged(
         providers
             .iter()
             .filter_map(|summary| summary.context.as_ref()),
@@ -203,7 +212,7 @@ pub(crate) fn finish_combined(
     // Working time is likewise a provider sum: the combined collection
     // would divide every provider's tokens by only the providers that
     // record turn durations.
-    combined.active_time = crate::model::ActiveTimeSummary::merged(
+    combined.active_time = ActiveTimeSummary::merged(
         providers
             .iter()
             .filter_map(|summary| summary.active_time.as_ref()),
@@ -211,7 +220,7 @@ pub(crate) fn finish_combined(
     combined
 }
 
-fn provider_has_data(summary: &crate::model::Summary) -> bool {
+fn provider_has_data(summary: &Summary) -> bool {
     summary.total_usage.token_volume() > 0
         || summary.sessions > 0
         || !summary.tools.is_empty()
@@ -224,7 +233,7 @@ fn provider_has_data(summary: &crate::model::Summary) -> bool {
         || summary.credits.is_some()
 }
 
-fn sort_providers_by_usage(providers: &mut [crate::model::Summary]) {
+fn sort_providers_by_usage(providers: &mut [Summary]) {
     providers.sort_by(|left, right| {
         right
             .total_usage
@@ -241,7 +250,7 @@ fn history_days(days: u16) -> u64 {
 fn load_report_inner(
     config: &Config,
     days: u16,
-    pricing_refresh: Option<std::thread::JoinHandle<()>>,
+    pricing_refresh: Option<JoinHandle<()>>,
 ) -> Result<(AppSummary, Vec<Collection>)> {
     let join_pricing = || {
         if let Some(refresh) = pricing_refresh {
@@ -251,17 +260,17 @@ fn load_report_inner(
     };
     if config.demo {
         join_pricing();
-        return Ok(crate::demo::demo_report_with_collections(config, days));
+        return Ok(demo_report_with_collections(config, days));
     }
 
     let started = Instant::now();
-    let now = crate::timestamp::now_local(config.local_offset);
+    let now = now_local(config.local_offset);
 
     let mtime_floor =
         SystemTime::now().checked_sub(StdDuration::from_secs(history_days(days) * 86_400));
 
     if config.use_cache {
-        crate::collector::sweep_cache_dir();
+        sweep_cache_dir();
     }
     let collections = collect_all(config, mtime_floor)?;
     // Join the pricing refresh so every summary below prices the same way.
@@ -304,7 +313,10 @@ mod tests {
     use time::macros::date;
 
     use super::*;
-    use crate::model::{Orchestration, Provider, ScanStats, Summary, TokenUsage};
+    use crate::model::{
+        CostTally, ModelDailyStat, ModesSummary, Orchestration, Provider, ScanStats, Summary,
+        TokenUsage,
+    };
 
     fn provider_summary(provider: Provider, model: &str, volume: u64) -> Summary {
         let usage = TokenUsage {
@@ -323,18 +335,18 @@ mod tests {
             recent_window_active_days: 1,
             daily: Vec::new(),
             daily_sessions: Vec::new(),
-            model_daily: vec![crate::model::ModelDailyStat {
+            model_daily: vec![ModelDailyStat {
                 date: date!(2026 - 06 - 12),
                 model: model.to_owned(),
                 usage,
-                estimated: crate::model::CostTally::default(),
+                estimated: CostTally::default(),
             }],
             models: Vec::new(),
             agents: Vec::new(),
             skills: Vec::new(),
             limits: None,
             credits: None,
-            modes: crate::model::ModesSummary::default(),
+            modes: ModesSummary::default(),
             tools: Vec::new(),
             projects: Vec::new(),
             sessions: 0,
@@ -393,10 +405,10 @@ mod tests {
         assert!(provider_has_data(&interrupted_only));
 
         let mut context_only = provider_summary(Provider::Codex, "gpt-5.5", 0);
-        context_only.context = Some(crate::model::ContextSummary {
+        context_only.context = Some(ContextSummary {
             calls: 0,
             context_tokens: 3,
-            ..crate::model::ContextSummary::default()
+            ..ContextSummary::default()
         });
         assert!(provider_has_data(&context_only));
     }

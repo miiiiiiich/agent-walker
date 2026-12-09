@@ -2,6 +2,7 @@ use serde::Serialize;
 use time::{OffsetDateTime, UtcOffset};
 
 use crate::analyzer::{LONG_TURN_MS, SessionReport};
+use crate::model::DurationSummary;
 use crate::timestamp::to_local;
 
 use super::SCHEMA_VERSION;
@@ -146,7 +147,7 @@ impl SessionDocDto {
                     p90_ms: duration.map(|d| d.p90_ms),
                     max_ms: duration.map(|d| d.max_ms),
                     long_from_ms: LONG_TURN_MS,
-                    long_turns: duration.map_or(0, crate::model::DurationSummary::long_turns),
+                    long_turns: duration.map_or(0, DurationSummary::long_turns),
                     lengths_ms: turn_lengths_ms.clone(),
                 },
                 context: full.context.map(|context| ContextDto {

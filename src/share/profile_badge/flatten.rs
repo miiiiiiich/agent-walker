@@ -2,6 +2,8 @@
 //! one `translate(..) scale(..)` applied and every cubic sampled into
 //! straight segments.
 
+use std::mem;
+
 use anyhow::{Context, Result, bail, ensure};
 
 pub(in crate::share::profile_badge) type Point = [f64; 2];
@@ -212,7 +214,7 @@ fn parse(data: &str, transform: &Transform) -> Result<Vec<Vec<Point>>> {
 }
 
 fn close(rings: &mut Vec<Vec<Point>>, ring: &mut Vec<Point>) {
-    let points = std::mem::take(ring);
+    let points = mem::take(ring);
     if points.len() >= 3 {
         rings.push(points);
     }

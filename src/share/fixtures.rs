@@ -1,10 +1,13 @@
+use std::path::PathBuf;
+
 use crate::model::{
-    ContextBand, ContextReason, ContextSummary, DurationBucket, DurationSummary, ModelStat,
-    Orchestration, Provider, ScanStats, Summary, TokenUsage,
+    ActiveTimeSummary, ContextBand, ContextReason, ContextSummary, CostTally, DurationBucket,
+    DurationSummary, ModelStat, ModesSummary, Orchestration, ProjectStat, Provider, ScanStats,
+    Summary, TokenUsage,
 };
 
 /// The sample usage priced at the test rates for `claude-opus-4-8`.
-const SAMPLE_ESTIMATE: crate::model::CostTally = crate::model::CostTally {
+const SAMPLE_ESTIMATE: CostTally = CostTally {
     priced_usd: 27.5,
     unpriced_volume: 0,
 };
@@ -26,7 +29,7 @@ pub(crate) fn sample_summary() -> Summary {
         period_days: 30,
         period_start: date!(2026 - 05 - 14),
         period_end: date!(2026 - 06 - 12),
-        root: std::path::PathBuf::new(),
+        root: PathBuf::new(),
         scan_stats: ScanStats::default(),
         total_usage: usage.clone(),
         recent_window_volume: usage.token_volume(),
@@ -44,15 +47,15 @@ pub(crate) fn sample_summary() -> Summary {
         skills: Vec::new(),
         limits: None,
         credits: None,
-        modes: crate::model::ModesSummary::default(),
+        modes: ModesSummary::default(),
         tools: Vec::new(),
         projects: vec![
-            crate::model::ProjectStat {
+            ProjectStat {
                 path: "agent-walker".to_owned(),
                 name: "agent-walker".to_owned(),
                 usage: usage.clone(),
             },
-            crate::model::ProjectStat {
+            ProjectStat {
                 path: "orchestra".to_owned(),
                 name: "orchestra".to_owned(),
                 usage: usage.clone(),
@@ -112,8 +115,8 @@ pub(crate) fn sample_summary() -> Summary {
     }
 }
 
-fn sample_active_time() -> crate::model::ActiveTimeSummary {
-    crate::model::ActiveTimeSummary {
+fn sample_active_time() -> ActiveTimeSummary {
+    ActiveTimeSummary {
         turns: 100,
         active_ms: 313_200_000,
         human_wait_ms: 24_000_000,

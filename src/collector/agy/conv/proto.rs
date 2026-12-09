@@ -1,3 +1,5 @@
+use std::str;
+
 use crate::collector::ident::ident;
 
 pub(in crate::collector::agy) fn proto_timestamp_ms(ts: &[u8]) -> Option<i64> {
@@ -88,6 +90,6 @@ pub(in crate::collector::agy) fn varint_field(buf: &[u8], field: u64) -> Option<
 
 pub(in crate::collector::agy) fn string_field(buf: &[u8], field: u64) -> Option<&str> {
     message_field(buf, field)
-        .and_then(|bytes| std::str::from_utf8(bytes).ok())
+        .and_then(|bytes| str::from_utf8(bytes).ok())
         .and_then(ident)
 }

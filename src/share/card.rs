@@ -1,13 +1,15 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::mem;
 
 use time::{Date, Duration};
 
+use crate::codename::{Rank, for_summary};
 use crate::format::{
     format_date, format_duration_ms, format_hours, format_percent, format_tokens, format_usd,
     short_model_name,
 };
-use crate::model::{CostTally, Summary};
+use crate::model::{ActiveTimeSummary, CostTally, Summary};
 
 use super::REPO_URL;
 
@@ -17,7 +19,7 @@ pub struct ShareCard {
     pub(crate) codename: String,
     pub(crate) ops: String,
     pub(crate) animal: String,
-    pub(crate) rank: crate::codename::Rank,
+    pub(crate) rank: Rank,
     pub(crate) period_days: u16,
     pub(crate) active_days: usize,
     pub(crate) tokens: String,
@@ -132,7 +134,7 @@ impl ShareCard {
         let days = u64::from(summary.period_days.max(1));
         let usd = tally.usd();
 
-        let codename = crate::codename::for_summary(summary);
+        let codename = for_summary(summary);
         Self {
             codename: codename.title(),
             ops: codename.ops.to_owned(),
@@ -160,7 +162,7 @@ impl ShareCard {
             tokens_per_min: summary
                 .active_time
                 .as_ref()
-                .and_then(crate::model::ActiveTimeSummary::tokens_per_minute)
+                .and_then(ActiveTimeSummary::tokens_per_minute)
                 .map(format_tokens),
             sessions: summary.sessions,
             model_count,
@@ -267,7 +269,7 @@ impl Grass {
                 *cell = Some(heat_level(value, &thresholds));
             }
             if weekday == 6 {
-                columns.push(std::mem::replace(&mut column, vec![None; 7]));
+                columns.push(mem::replace(&mut column, vec![None; 7]));
             }
             cursor = cursor.saturating_add(Duration::days(1));
         }

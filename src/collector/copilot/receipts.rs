@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::collector::ident::ident;
 use crate::collector::{FileEvents, KeyedUsageEvent};
-use crate::model::{SourceKind, UsageEvent, UsageGranularity};
+use crate::model::{Billing, SourceKind, UsageEvent, UsageGranularity};
 
 use super::{Line, RawCounters, u64_field};
 
@@ -127,7 +127,7 @@ impl Receipts {
                 project: project.map(ToOwned::to_owned),
                 usage: usage_event,
                 granularity: UsageGranularity::Call,
-                billing: crate::model::Billing::default(),
+                billing: Billing::default(),
             },
         });
     }
@@ -180,6 +180,8 @@ impl Receipts {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use std::slice;
+
     use tempfile::TempDir;
     use time::UtcOffset;
 
@@ -363,7 +365,7 @@ pub(super) mod tests {
     fn a_forks_copy_of_a_receipt_collapses_into_the_original() {
         let temp = TempDir::new().expect("test tempdir should be created");
         let original = receipt("2026-07-27T10:00:00.000Z", "parent", 1, 100, 10);
-        write(&temp, "parent", std::slice::from_ref(&original));
+        write(&temp, "parent", slice::from_ref(&original));
         write(
             &temp,
             "fork",

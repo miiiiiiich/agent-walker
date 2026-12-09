@@ -10,6 +10,7 @@ use std::fs::{self, File};
 use std::hash::BuildHasher;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::process;
 
 /// Ordinary user file; the umask still applies.
 pub const SHARED_MODE: u32 = 0o666;
@@ -144,7 +145,7 @@ fn create_temp(path: &Path, mode: u32) -> io::Result<(PathBuf, File)> {
 /// `.<name>.tmp<digits>`: hidden in Downloads, and the cache sweep recognizes
 /// the all-digit suffix as an orphaned temp.
 fn temp_name(name: &OsStr) -> OsString {
-    let nonce = RandomState::new().hash_one(std::process::id());
+    let nonce = RandomState::new().hash_one(process::id());
     let mut temp = OsString::from(".");
     temp.push(name);
     temp.push(format!(".tmp{nonce}"));
@@ -169,6 +170,10 @@ fn open_new(path: &Path, _mode: u32) -> io::Result<File> {
 #[cfg(all(test, unix))]
 mod tests {
     use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::process::Command;
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
 
     use super::*;
 
@@ -290,18 +295,15 @@ mod tests {
     fn open_returns_at_once_on_a_fifo() {
         let dir = tempfile::tempdir().unwrap();
         let fifo = dir.path().join("claude.bin");
-        let made = std::process::Command::new("mkfifo")
-            .arg(&fifo)
-            .status()
-            .unwrap();
+        let made = Command::new("mkfifo").arg(&fifo).status().unwrap();
         assert!(made.success());
 
-        let (sender, receiver) = std::sync::mpsc::channel();
+        let (sender, receiver) = mpsc::channel();
         let path = fifo.clone();
-        std::thread::spawn(move || {
+        thread::spawn(move || {
             _ = sender.send(open_no_follow(&path).is_ok());
         });
-        let opened = receiver.recv_timeout(std::time::Duration::from_secs(5));
+        let opened = receiver.recv_timeout(Duration::from_secs(5));
         if opened.is_err() {
             // Give the blocked open a writer so the thread can finish.
             _ = File::options().write(true).open(&fifo);

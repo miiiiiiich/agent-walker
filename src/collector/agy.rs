@@ -102,6 +102,7 @@ fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::slice;
 
     use tempfile::TempDir;
     use time::macros::{date, datetime};
@@ -111,7 +112,9 @@ mod tests {
         write_trajectory_conversation,
     };
     use super::*;
+    use crate::analyzer::summarize;
     use crate::collector::ident::tests::overlong_ident;
+    use crate::collector::read::MAX_LINE_BYTES;
     use crate::collector::read::tests::oversized_json;
 
     const INPUT_LOG_LINE: &str = r#"I0609 11:27:22.646388  8577 input_loop.go:34] HandleUserInput called with text: "redacted""#;
@@ -192,7 +195,7 @@ mod tests {
         );
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
-        let summary = crate::analyzer::summarize(
+        let summary = summarize(
             &collection,
             datetime!(2026-06-09 23:00 UTC),
             7,
@@ -244,7 +247,7 @@ mod tests {
         .expect("log fixture should be written");
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
-        let summary = crate::analyzer::summarize(
+        let summary = summarize(
             &collection,
             datetime!(2026-06-09 23:00 UTC),
             7,
@@ -285,7 +288,7 @@ mod tests {
         write_dated_conversation(
             &cli.join("child.db"),
             started_ms,
-            std::slice::from_ref(&child_row),
+            slice::from_ref(&child_row),
             &[step_metadata(started_ms + 120_000, "r2")],
         );
         write_trajectory_conversation(
@@ -296,7 +299,7 @@ mod tests {
         );
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
-        let summary = crate::analyzer::summarize(
+        let summary = summarize(
             &collection,
             datetime!(2026-06-09 23:00 UTC),
             7,
@@ -357,7 +360,7 @@ mod tests {
         .expect("history fixture should be written");
         let padded_log_line = format!(
             "{INPUT_LOG_LINE}{}",
-            " ".repeat(usize::try_from(crate::collector::read::MAX_LINE_BYTES).expect("fits"))
+            " ".repeat(usize::try_from(MAX_LINE_BYTES).expect("fits"))
         );
         fs::write(
             log_dir.join("cli-20260609_112719.log"),

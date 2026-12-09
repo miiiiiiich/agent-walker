@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::ffi::OsString;
+use std::iter;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -64,7 +65,7 @@ pub fn collect(
     // directories, so a relative path never matched the `sessions/` copy of
     // the same rollout; the name carries its start time and thread id.
     let mut chosen: HashMap<OsString, PathBuf> = HashMap::new();
-    for dir in std::iter::once(root).chain(archived.as_deref()) {
+    for dir in iter::once(root).chain(archived.as_deref()) {
         if !dir.exists() {
             continue;
         }

@@ -1,6 +1,6 @@
 use resvg::{tiny_skia, usvg};
 
-use crate::codename::{Codename, Rank, for_summary};
+use crate::codename::{Codename, Rank, all_animals, for_summary};
 use crate::share::badge_art::badge_inner;
 use crate::share::fixtures::sample_summary;
 use crate::share::ops_color;
@@ -20,7 +20,7 @@ const MAX_LOCAL_ERROR: f64 = 0.20;
 const MAX_URL_LEN: usize = 2_500;
 
 fn animals() -> Vec<&'static str> {
-    crate::codename::all_animals().collect()
+    all_animals().collect()
 }
 
 fn codename(ops: &'static str, animal: &'static str) -> Codename {

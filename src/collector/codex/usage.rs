@@ -4,7 +4,7 @@ use serde_json::Value;
 use time::OffsetDateTime;
 
 use crate::collector::{FileEvents, KeyedRateLimitSample, KeyedUsageEvent};
-use crate::model::{Billing, RateLimitSample, TokenUsage, UsageEvent};
+use crate::model::{Billing, RateLimitSample, TokenUsage, UsageEvent, UsageGranularity};
 
 use super::fork::Origin;
 use super::{string_path, u64_field};
@@ -34,7 +34,7 @@ impl UsageContext<'_> {
             attribution_skill: None,
             project: self.project.map(ToOwned::to_owned),
             usage,
-            granularity: crate::model::UsageGranularity::Call,
+            granularity: UsageGranularity::Call,
             billing: self.billing,
         }
     }

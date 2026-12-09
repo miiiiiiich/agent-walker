@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::io::{BufReader, Read};
+use std::fs::{self, DirEntry};
+use std::io::{BufReader, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -14,8 +15,8 @@ use crate::collector::{
     parse_files_cached, project_from_cwd,
 };
 use crate::model::{
-    Collection, DurationEvent, Provider, SessionTouch, SourceKind, TokenUsage, ToolEvent,
-    UsageEvent,
+    Billing, Collection, DurationEvent, Provider, SessionTouch, SourceKind, TokenUsage, ToolEvent,
+    UsageEvent, UsageGranularity,
 };
 use crate::timestamp::from_unix_seconds;
 
@@ -48,7 +49,7 @@ pub fn collect(
     let mut primary: Vec<PathBuf> = Vec::new();
     let mut fork_copies: Vec<PathBuf> = Vec::new();
     let mut dir_meta: HashMap<PathBuf, DirMeta> = HashMap::new();
-    let Ok(cwd_dirs) = std::fs::read_dir(&sessions) else {
+    let Ok(cwd_dirs) = fs::read_dir(&sessions) else {
         collection.stats.unreadable_dirs += 1;
         return collection;
     };
@@ -62,7 +63,7 @@ pub fn collect(
         if !is_dir(&cwd_dir) {
             continue;
         }
-        let Ok(session_dirs) = std::fs::read_dir(cwd_dir.path()) else {
+        let Ok(session_dirs) = fs::read_dir(cwd_dir.path()) else {
             collection.stats.unreadable_dirs += 1;
             continue;
         };
@@ -80,9 +81,9 @@ pub fn collect(
                 continue;
             };
             let path = dir.join("updates.jsonl");
-            match std::fs::metadata(&path) {
+            match fs::metadata(&path) {
                 Ok(_) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) if error.kind() == ErrorKind::NotFound => continue,
                 Err(_) => {
                     collection.stats.unreadable_files += 1;
                     continue;
@@ -144,8 +145,8 @@ pub fn collect(
 }
 
 /// Follows symlinks, like the `read_dir` that opens the entry next.
-fn is_dir(entry: &std::fs::DirEntry) -> bool {
-    std::fs::metadata(entry.path()).is_ok_and(|meta| meta.is_dir())
+fn is_dir(entry: &DirEntry) -> bool {
+    fs::metadata(entry.path()).is_ok_and(|meta| meta.is_dir())
 }
 
 /// Order fork copies by ancestry depth (parents before their children),
@@ -200,7 +201,7 @@ struct DirMeta {
 fn read_summary(session_dir: &Path) -> Result<DirMeta, ()> {
     let file = match open_regular(&session_dir.join("summary.json")) {
         Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+        Err(error) if error.kind() == ErrorKind::NotFound => {
             return Ok(DirMeta {
                 kind: None,
                 project: None,
@@ -344,8 +345,8 @@ fn collect_turn_usage(
                 attribution_skill: None,
                 project: None,
                 usage,
-                granularity: crate::model::UsageGranularity::Aggregate,
-                billing: crate::model::Billing::default(),
+                granularity: UsageGranularity::Aggregate,
+                billing: Billing::default(),
             },
         });
     }
@@ -417,6 +418,7 @@ fn u64_field(value: &Value, key: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::time::Duration;
 
     use tempfile::TempDir;
 
@@ -531,7 +533,7 @@ mod tests {
         let temp = TempDir::new().expect("test tempdir should be created");
         write_session(temp.path(), "cwd", "s1", &format!("{TURN}\n"), None);
 
-        let future = std::time::SystemTime::now() + std::time::Duration::from_hours(24);
+        let future = SystemTime::now() + Duration::from_hours(24);
         let collection = collect(temp.path(), Some(future), false, UtcOffset::UTC);
 
         assert_eq!(collection.usage_events.len(), 1);

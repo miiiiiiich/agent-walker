@@ -11,12 +11,13 @@ mod credits;
 mod limits;
 mod modes;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
 use crate::model::{
-    Collection, DailySessions, DailyStat, ModelDailyStat, SkillStat, Summary, TokenUsage, ToolStat,
+    Collection, DailySessions, DailyStat, ModelDailyStat, SkillStat, SourceKind, Summary,
+    TokenUsage, ToolStat,
 };
 use crate::timestamp::{local_date, to_local};
 
@@ -164,7 +165,7 @@ pub fn summarize(
 
     // Use the requested window for codename volume so its rate stays comparable across spans.
     let mut recent_window_volume = 0_u64;
-    let mut recent_active_days = std::collections::HashSet::new();
+    let mut recent_active_days = HashSet::new();
     let mut skill_map: BTreeMap<String, TokenUsage> = BTreeMap::new();
     for event in &collection.usage_events {
         let Some(date) = event.timestamp.and_then(|ts| local_date(ts, local_offset)) else {
@@ -178,7 +179,7 @@ pub fn summarize(
             continue;
         }
         recent_window_volume = recent_window_volume.saturating_add(volume);
-        if event.source_kind != crate::model::SourceKind::Background {
+        if event.source_kind != SourceKind::Background {
             recent_active_days.insert(date);
         }
         if let Some(skill) = &event.attribution_skill {
@@ -309,8 +310,12 @@ mod tests {
     use time::macros::datetime;
 
     use super::*;
+    use crate::codename::{Rank, for_summary};
+    use crate::cost::tests::install_test_pricing;
     use crate::model::{
-        Collection, InterruptEvent, Provider, SessionTouch, SourceKind, TokenUsage, UsageEvent,
+        Billing, Collection, CreditSample, DurationEvent, InterruptEvent, ModeEvent, PaceEvent,
+        Provider, RateLimitSample, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent,
+        UsageGranularity,
     };
 
     /// Collectors keep only plausible timestamps, but a parse cache written by
@@ -333,10 +338,10 @@ mod tests {
                     input_tokens: 10,
                     ..TokenUsage::default()
                 },
-                granularity: crate::model::UsageGranularity::Call,
-                billing: crate::model::Billing::default(),
+                granularity: UsageGranularity::Call,
+                billing: Billing::default(),
             }],
-            tool_events: vec![crate::model::ToolEvent {
+            tool_events: vec![ToolEvent {
                 timestamp: Some(edge),
                 session_id: Some("s1".to_owned()),
                 tool_name: "Read".to_owned(),
@@ -347,7 +352,7 @@ mod tests {
                 timestamp: edge,
                 session_id: "s1".to_owned(),
             }],
-            duration_events: vec![crate::model::DurationEvent {
+            duration_events: vec![DurationEvent {
                 timestamp: Some(edge),
                 session_id: Some("s1".to_owned()),
                 duration_ms: 1_000,
@@ -355,22 +360,22 @@ mod tests {
                 model_ms: None,
                 status: None,
             }],
-            rate_limit_samples: vec![crate::model::RateLimitSample {
+            rate_limit_samples: vec![RateLimitSample {
                 timestamp: edge,
                 used_percent: 50.0,
             }],
-            credit_samples: vec![crate::model::CreditSample {
+            credit_samples: vec![CreditSample {
                 timestamp: edge,
                 nano_aiu: 1,
             }],
             interrupt_events: vec![InterruptEvent {
                 timestamp: Some(edge),
             }],
-            pace_events: vec![crate::model::PaceEvent {
+            pace_events: vec![PaceEvent {
                 timestamp: Some(edge),
                 gap_ms: 1,
             }],
-            mode_events: vec![crate::model::ModeEvent {
+            mode_events: vec![ModeEvent {
                 timestamp: Some(edge),
                 has_thinking: true,
                 fast: false,
@@ -428,8 +433,8 @@ mod tests {
                         cache_read_input_tokens: 80,
                         ..TokenUsage::default()
                     },
-                    granularity: crate::model::UsageGranularity::Call,
-                    billing: crate::model::Billing::default(),
+                    granularity: UsageGranularity::Call,
+                    billing: Billing::default(),
                 },
                 UsageEvent {
                     timestamp: Some(datetime!(2026-06-08 10:00 UTC)),
@@ -446,11 +451,11 @@ mod tests {
                         cache_read_input_tokens: 40,
                         ..TokenUsage::default()
                     },
-                    granularity: crate::model::UsageGranularity::Call,
-                    billing: crate::model::Billing::default(),
+                    granularity: UsageGranularity::Call,
+                    billing: Billing::default(),
                 },
             ],
-            tool_events: vec![crate::model::ToolEvent {
+            tool_events: vec![ToolEvent {
                 timestamp: Some(datetime!(2026-06-08 10:00 UTC)),
                 session_id: Some("s1".to_owned()),
                 tool_name: "Agent".to_owned(),
@@ -514,8 +519,8 @@ mod tests {
                 input_tokens: tokens,
                 ..TokenUsage::default()
             },
-            granularity: crate::model::UsageGranularity::Call,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Call,
+            billing: Billing::default(),
         };
         let events = vec![
             event(datetime!(2026-06-30 10:00 UTC), 1_000_000_000), // every window
@@ -539,14 +544,8 @@ mod tests {
         assert_eq!(quarter.period_days, 90);
         assert_eq!(week.recent_window_active_days, 3);
         assert_eq!(quarter.recent_window_active_days, 4);
-        assert_eq!(
-            crate::codename::for_summary(&week).rank,
-            crate::codename::Rank::S
-        );
-        assert_eq!(
-            crate::codename::for_summary(&quarter).rank,
-            crate::codename::Rank::B
-        );
+        assert_eq!(for_summary(&week).rank, Rank::S);
+        assert_eq!(for_summary(&quarter).rank, Rank::B);
     }
 
     fn haiku_call(cache_read: u64) -> UsageEvent {
@@ -563,8 +562,8 @@ mod tests {
                 cache_read_input_tokens: cache_read,
                 ..TokenUsage::default()
             },
-            granularity: crate::model::UsageGranularity::Call,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Call,
+            billing: Billing::default(),
         }
     }
 
@@ -573,12 +572,12 @@ mod tests {
     /// row still counts as one.
     #[test]
     fn a_remainder_adds_tokens_and_cost_but_no_call() {
-        crate::cost::tests::install_test_pricing();
+        install_test_pricing();
         let now = datetime!(2026-06-08 12:00 UTC);
         let mut remainder = haiku_call(119_000);
-        remainder.granularity = crate::model::UsageGranularity::Remainder;
+        remainder.granularity = UsageGranularity::Remainder;
         let mut aggregate = haiku_call(119_000);
-        aggregate.granularity = crate::model::UsageGranularity::Aggregate;
+        aggregate.granularity = UsageGranularity::Aggregate;
         let claude = Collection {
             usage_events: vec![haiku_call(59_000), remainder, aggregate],
             ..Collection::new(Provider::Claude, "/tmp".into())
@@ -600,7 +599,7 @@ mod tests {
     /// whichever provider it comes from — the Total tab included.
     #[test]
     fn long_context_rates_are_judged_per_call() {
-        crate::cost::tests::install_test_pricing();
+        install_test_pricing();
         let now = datetime!(2026-06-08 12:00 UTC);
         let claude = Collection {
             usage_events: vec![haiku_call(59_000), haiku_call(59_000), haiku_call(119_000)],
@@ -617,7 +616,7 @@ mod tests {
         assert!((day.estimated.priced_usd - expected).abs() < 1e-12);
 
         let mut snapshot = haiku_call(119_000);
-        snapshot.granularity = crate::model::UsageGranularity::Aggregate;
+        snapshot.granularity = UsageGranularity::Aggregate;
         let base = (1_000.0 * 0.1 + 119_000.0 * 0.01) / 1e6;
         let copilot = Collection {
             usage_events: vec![haiku_call(119_000), snapshot.clone()],
@@ -645,8 +644,8 @@ mod v09_tests {
     use super::*;
     use crate::model::LimitDay;
     use crate::model::{
-        Collection, CreditSample, DurationEvent, EffortEvent, ModeEvent, PermissionEvent, Provider,
-        RateLimitSample, SourceKind, UsageEvent,
+        Billing, Collection, CreditSample, DurationEvent, EffortEvent, ModeEvent, PermissionEvent,
+        Provider, RateLimitSample, SourceKind, UsageEvent, UsageGranularity,
     };
 
     fn skill_event(at: OffsetDateTime, skill: Option<&str>, tokens: u64) -> UsageEvent {
@@ -662,8 +661,8 @@ mod v09_tests {
                 input_tokens: tokens,
                 ..TokenUsage::default()
             },
-            granularity: crate::model::UsageGranularity::Call,
-            billing: crate::model::Billing::default(),
+            granularity: UsageGranularity::Call,
+            billing: Billing::default(),
         }
     }
 
