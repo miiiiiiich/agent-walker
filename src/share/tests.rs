@@ -224,17 +224,20 @@ fn rank_badge_variants_cover_width_and_ink_lift() {
         ShareCard::from_summary(&summary)
     };
 
-    let ss = svg(&card_at(800_000_000));
-    assert!(ss.contains(">RANK SS</text>"));
-    assert!(ss.contains("width=\"114\""), "SS pill width");
-    assert!(ss.contains("#a678f0"), "SS 濃紫 missing");
+    let rank_ss = svg(&card_at(800_000_000));
+    assert!(rank_ss.contains(">RANK SS</text>"));
+    assert!(rank_ss.contains("width=\"114\""), "SS pill width");
+    assert!(rank_ss.contains("#a678f0"), "SS 濃紫 missing");
 
-    let e = svg(&card_at(5_000_000));
-    assert!(e.contains(">RANK E</text>"));
-    assert!(e.contains("#7a8088"), "E ink lift missing");
-    let (r, g, b) = Rank::E.color_rgb().expect("E has a canonical colour");
-    let raw_ink = format!("#{r:02x}{g:02x}{b:02x}");
-    assert!(!e.contains(&raw_ink), "raw ink must not reach the card");
+    let rank_e = svg(&card_at(5_000_000));
+    assert!(rank_e.contains(">RANK E</text>"));
+    assert!(rank_e.contains("#7a8088"), "E ink lift missing");
+    let (red, green, blue) = Rank::E.color_rgb().expect("E has a canonical colour");
+    let raw_ink = format!("#{red:02x}{green:02x}{blue:02x}");
+    assert!(
+        !rank_e.contains(&raw_ink),
+        "raw ink must not reach the card"
+    );
 }
 
 #[test]
@@ -276,11 +279,11 @@ fn texts_at(svg_text: &str, y: u32) -> Vec<(String, f64)> {
             let (body, _) = tail.split_once("</text>")?;
             let mut text = String::new();
             let mut in_tag = false;
-            for c in body.chars() {
-                match c {
+            for ch in body.chars() {
+                match ch {
                     '<' => in_tag = true,
                     '>' => in_tag = false,
-                    _ if !in_tag => text.push(c),
+                    _ if !in_tag => text.push(ch),
                     _ => {}
                 }
             }

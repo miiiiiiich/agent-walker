@@ -34,8 +34,8 @@ const C_MODEL: [&str; 6] = [
 
 const FONT: &str = "'SF Mono','Menlo','DejaVu Sans Mono','Consolas',monospace";
 
-const W: u32 = 1200;
-const H: u32 = 675;
+const CARD_W: u32 = 1200;
+const CARD_H: u32 = 675;
 const LX: u32 = 58; // content left edge
 const RX: u32 = 1142; // content right edge
 
@@ -72,47 +72,50 @@ pub(super) const CONTEXT_W: [u32; 2] = [120, 112];
 pub(super) const CELL_GUTTER: u32 = 8;
 
 pub fn svg(card: &ShareCard) -> String {
-    let mut s = String::new();
+    let mut out = String::new();
     _ = write!(
-        s,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="{FONT}">"#
+        out,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{CARD_W}" height="{CARD_H}" viewBox="0 0 {CARD_W} {CARD_H}" font-family="{FONT}">"#
     );
     _ = write!(
-        s,
+        out,
         r#"<defs><linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{C_PANEL_TOP}"/><stop offset="1" stop-color="{C_PANEL_BOTTOM}"/></linearGradient></defs>"#
     );
 
-    _ = write!(s, r#"<rect width="{W}" height="{H}" fill="{C_CARD_BG}"/>"#);
     _ = write!(
-        s,
+        out,
+        r#"<rect width="{CARD_W}" height="{CARD_H}" fill="{C_CARD_BG}"/>"#
+    );
+    _ = write!(
+        out,
         r#"<rect x="24" y="24" width="{}" height="{}" rx="20" fill="url(#panel)" stroke="{C_BORDER}" stroke-width="1.5"/>"#,
-        W - 48,
-        H - 48
+        CARD_W - 48,
+        CARD_H - 48
     );
 
-    draw_watermark(&mut s, card);
+    draw_watermark(&mut out, card);
 
-    draw_header(&mut s, card);
-    draw_activity(&mut s, card);
-    draw_hourly(&mut s, card);
-    draw_models(&mut s, card);
-    draw_bottom(&mut s, card);
+    draw_header(&mut out, card);
+    draw_activity(&mut out, card);
+    draw_hourly(&mut out, card);
+    draw_models(&mut out, card);
+    draw_bottom(&mut out, card);
 
     _ = write!(
-        s,
+        out,
         r#"<text x="{LX}" y="{}" fill="{C_DIM}" font-size="17">bunx <tspan fill="{C_MUTED}" font-weight="700">agent-walker</tspan></text>"#,
-        H - 38
+        CARD_H - 38
     );
     _ = write!(
-        s,
+        out,
         r#"<text x="{RX}" y="{}" fill="{C_DIM}" font-size="15" text-anchor="end">{} – {}</text>"#,
-        H - 38,
+        CARD_H - 38,
         xml_escape(&card.period.0),
         xml_escape(&card.period.1)
     );
 
-    s.push_str("</svg>");
-    s
+    out.push_str("</svg>");
+    out
 }
 
 /// Mirror the TUI tint mapping so the card and dashboard agree.

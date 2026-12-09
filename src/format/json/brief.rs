@@ -11,11 +11,11 @@ use super::{SCHEMA_VERSION, WindowDto};
 /// and tool names the export also carries, and should not have to hold them.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(in crate::format::json) struct BriefDto<'a> {
+pub(in crate::format::json) struct BriefDto<'svg> {
     schema_version: u32,
     window: WindowDto,
     total: TotalDto,
-    card_svg: &'a str,
+    card_svg: &'svg str,
 }
 
 #[derive(Serialize)]
@@ -73,11 +73,11 @@ struct TurnLengthDto {
     p90_ms: Option<u64>,
 }
 
-impl<'a> BriefDto<'a> {
+impl<'svg> BriefDto<'svg> {
     pub(in crate::format::json) fn new(
         report: &AppSummary,
         offset: UtcOffset,
-        card_svg: &'a str,
+        card_svg: &'svg str,
     ) -> Self {
         let total = SummaryDto::new(&report.combined, offset);
         Self {

@@ -11,9 +11,9 @@ use crate::model::{SourceKind, TokenUsage};
 use super::transcript_model;
 
 /// A transcript call of a session that has a cost-state.
-pub(super) struct Call<'a> {
+pub(super) struct Call<'log> {
     /// The `message.id` key, shared by every copy of the call.
-    pub(super) key: Option<&'a str>,
+    pub(super) key: Option<&'log str>,
     pub(super) timestamp: Option<OffsetDateTime>,
     pub(super) model: Option<String>,
     pub(super) usage: TokenUsage,
@@ -39,10 +39,10 @@ impl Call<'_> {
 /// within its session, as the totals count them. The collection-wide dedupe
 /// keeps a copy shared by two sessions in only one of them, which would read
 /// as uncounted in the other.
-pub(super) fn transcripts<'a>(
-    per_file: &'a [(PathBuf, Option<FileEvents>)],
-    sessions: &HashSet<&'a str>,
-) -> HashMap<&'a str, Vec<Call<'a>>> {
+pub(super) fn transcripts<'log>(
+    per_file: &'log [(PathBuf, Option<FileEvents>)],
+    sessions: &HashSet<&'log str>,
+) -> HashMap<&'log str, Vec<Call<'log>>> {
     let mut calls: HashMap<&str, Vec<Call>> = HashMap::new();
     let mut seen: HashMap<(&str, &str), usize> = HashMap::new();
     for (_, events) in per_file {

@@ -111,7 +111,7 @@ pub(in crate::collector) mod tests {
         assert!(parse_line(b"not json", &mut events).is_none());
         assert!(parse_line(over_structured_line().as_bytes(), &mut events).is_none());
         assert_eq!(
-            parse_line(b"{\"a\":1}", &mut events).map(|v| v["a"].clone()),
+            parse_line(b"{\"a\":1}", &mut events).map(|value| value["a"].clone()),
             Some(1.into())
         );
         assert_eq!(events.parse_errors, 3);

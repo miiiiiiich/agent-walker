@@ -142,16 +142,24 @@ pub(super) mod tests {
         let compressed = parse_file(&compressed, UtcOffset::UTC).expect("zst parses");
 
         let usage_keys = |events: &FileEvents| -> Vec<Option<String>> {
-            events.usage_events.iter().map(|e| e.key.clone()).collect()
+            events
+                .usage_events
+                .iter()
+                .map(|event| event.key.clone())
+                .collect()
         };
         let tool_keys = |events: &FileEvents| -> Vec<Option<String>> {
-            events.tool_events.iter().map(|e| e.key.clone()).collect()
+            events
+                .tool_events
+                .iter()
+                .map(|event| event.key.clone())
+                .collect()
         };
         let limit_keys = |events: &FileEvents| -> Vec<Option<String>> {
             events
                 .rate_limit_samples
                 .iter()
-                .map(|e| e.key.clone())
+                .map(|sample| sample.key.clone())
                 .collect()
         };
         assert_eq!(usage_keys(&plain), usage_keys(&compressed));

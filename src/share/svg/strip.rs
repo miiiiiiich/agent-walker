@@ -12,7 +12,7 @@ use super::{
 /// Bottom strip — three groups told apart by space alone. Columns are sized to
 /// what they hold rather than split evenly: even slots either starve the wide
 /// duration cells or force the captions below legible size on a shrunk card.
-pub(in crate::share::svg) fn draw_bottom(s: &mut String, card: &ShareCard) {
+pub(in crate::share::svg) fn draw_bottom(out: &mut String, card: &ShareCard) {
     let par_avg = if card.avg_concurrency > 0.0 || card.parallel.is_some() {
         format!("{:.1}", card.avg_concurrency)
     } else {
@@ -35,12 +35,12 @@ pub(in crate::share::svg) fn draw_bottom(s: &mut String, card: &ShareCard) {
     let accent = ops_color(&card.ops);
 
     _ = write!(
-        s,
+        out,
         r#"<line x1="{LX}" y1="520" x2="{RX}" y2="520" stroke="{C_HAIRLINE}" stroke-width="1"/>"#
     );
     let mut x = LX;
     x = group(
-        s,
+        out,
         x,
         "Sessions",
         &SESSIONS_W,
@@ -52,7 +52,7 @@ pub(in crate::share::svg) fn draw_bottom(s: &mut String, card: &ShareCard) {
         ],
     ) + GROUP_GAP;
     x = group(
-        s,
+        out,
         x,
         "Turns",
         &TURNS_W,
@@ -65,7 +65,7 @@ pub(in crate::share::svg) fn draw_bottom(s: &mut String, card: &ShareCard) {
         ],
     ) + GROUP_GAP;
     group(
-        s,
+        out,
         x,
         "Context",
         &CONTEXT_W,
@@ -81,27 +81,27 @@ pub(in crate::share::svg) fn draw_bottom(s: &mut String, card: &ShareCard) {
 }
 
 fn group(
-    s: &mut String,
+    out: &mut String,
     x0: u32,
     label: &str,
     widths: &[u32],
     cells: &[(String, &str, &str)],
 ) -> u32 {
     _ = write!(
-        s,
+        out,
         r#"<text x="{x0}" y="548" fill="{C_MUTED}" font-size="15" font-weight="500">{label}</text>"#
     );
     let mut x = x0;
     for ((number, caption, color), width) in cells.iter().zip(widths) {
-        let compact: String = number.chars().filter(|c| *c != ' ').collect();
+        let compact: String = number.chars().filter(|ch| *ch != ' ').collect();
         let size = fit_font(&compact, f64::from(width - CELL_GUTTER), 22.0);
         _ = write!(
-            s,
+            out,
             r#"<text x="{x}" y="582" fill="{color}" font-size="{size:.1}" font-weight="700">{}</text>"#,
             number_markup(number, size)
         );
         _ = write!(
-            s,
+            out,
             r#"<text x="{x}" y="602" fill="{C_MUTED}" font-size="14">{caption}</text>"#
         );
         x += width;

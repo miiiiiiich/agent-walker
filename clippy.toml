@@ -8,6 +8,8 @@ allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 allow-dbg-in-tests = true
 allow-print-in-tests = true
+# The rank letters are names, not abbreviations. `..` keeps clippy's defaults.
+allowed-idents-below-min-chars = ["..", "S", "A", "B", "C", "D", "E"]
 allow-renamed-params-for = ["..", "serde::de::Visitor"]
 # The product is 100% local and treats agent logs as attacker-controlled.
 # A new network call or an unbounded file read needs a reasoned #[expect].

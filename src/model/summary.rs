@@ -237,7 +237,7 @@ impl ActiveTimeSummary {
     /// working time. Providers with tokens but no turn durations
     /// (Antigravity) stay out — their tokens would inflate the rate without
     /// adding a minute to divide by.
-    pub fn merged<'a>(parts: impl IntoIterator<Item = &'a Self>) -> Option<Self> {
+    pub fn merged<'item>(parts: impl IntoIterator<Item = &'item Self>) -> Option<Self> {
         let mut out: Option<Self> = None;
         for part in parts.into_iter().filter(|part| part.turns > 0) {
             let acc = out.get_or_insert_with(|| Self {
@@ -253,7 +253,11 @@ impl ActiveTimeSummary {
             acc.model_ms = acc.model_ms.saturating_add(part.model_ms);
             acc.measured_ms = acc.measured_ms.saturating_add(part.measured_ms);
             for (date, active_ms) in &part.daily_active_ms {
-                match acc.daily_active_ms.iter_mut().find(|(d, _)| d == date) {
+                match acc
+                    .daily_active_ms
+                    .iter_mut()
+                    .find(|(existing, _)| existing == date)
+                {
                     Some((_, total)) => *total = total.saturating_add(*active_ms),
                     None => acc.daily_active_ms.push((*date, *active_ms)),
                 }
@@ -446,8 +450,8 @@ impl ContextSummary {
             .bands
             .iter()
             .map(|band| band.cached_effective)
-            .chain(self.expired.iter().map(|r| r.effective))
-            .chain(self.cold_start.iter().map(|r| r.effective))
+            .chain(self.expired.iter().map(|reason| reason.effective))
+            .chain(self.cold_start.iter().map(|reason| reason.effective))
             .chain([self.uncached.effective, self.unclassified_effective])
             .try_fold(0_u64, u64::checked_add);
         if let Some(total) = total {
@@ -479,7 +483,7 @@ impl ContextSummary {
 
     /// Element-wise sum — the Total tab adds provider summaries because the
     /// expiry threshold is per provider and the bands are shared.
-    pub fn merged<'a>(parts: impl IntoIterator<Item = &'a Self>) -> Option<Self> {
+    pub fn merged<'item>(parts: impl IntoIterator<Item = &'item Self>) -> Option<Self> {
         let mut out: Option<Self> = None;
         for part in parts {
             let acc = out.get_or_insert_with(|| Self {
@@ -617,9 +621,9 @@ mod tests {
 
     #[test]
     fn merged_context_adds_parts_element_wise() {
-        let a = context(10, 1_000, Some(300));
-        let b = context(5, 500, None);
-        let total = ContextSummary::merged([&a, &b]).expect("merged");
+        let first = context(10, 1_000, Some(300));
+        let second = context(5, 500, None);
+        let total = ContextSummary::merged([&first, &second]).expect("merged");
         assert_eq!(total.calls, 15);
         assert_eq!(total.effective_tokens, 1_575);
         assert_eq!(total.cached_tokens, 13_500);

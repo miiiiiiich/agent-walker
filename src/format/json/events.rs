@@ -28,99 +28,99 @@ impl EventsDto {
         Self {
             usage_events: window.rows(
                 &collection.usage_events,
-                |e| e.timestamp,
-                |e, at| UsageDto {
+                |event| event.timestamp,
+                |event, at| UsageDto {
                     at,
-                    session_id: e.session_id.clone(),
-                    model: e.model.clone(),
-                    source: source_name(e.source_kind),
-                    project: e.project.clone(),
-                    skill: e.attribution_skill.clone(),
-                    subagent: e.attribution_agent.clone(),
-                    tokens: TokensDto::from(&e.usage),
+                    session_id: event.session_id.clone(),
+                    model: event.model.clone(),
+                    source: source_name(event.source_kind),
+                    project: event.project.clone(),
+                    skill: event.attribution_skill.clone(),
+                    subagent: event.attribution_agent.clone(),
+                    tokens: TokensDto::from(&event.usage),
                 },
             ),
             turns: window.rows(
                 &collection.duration_events,
-                |e| e.timestamp,
-                |e, at| TurnDto {
+                |event| event.timestamp,
+                |event, at| TurnDto {
                     at,
                     at_marks: if collection.provider == Provider::OpenCode {
                         "start"
                     } else {
                         "end"
                     },
-                    session_id: e.session_id.clone(),
-                    duration_ms: e.duration_ms,
-                    human_wait_ms: e.human_wait_ms,
-                    model_ms: e.model_ms,
-                    status: e.status.clone(),
+                    session_id: event.session_id.clone(),
+                    duration_ms: event.duration_ms,
+                    human_wait_ms: event.human_wait_ms,
+                    model_ms: event.model_ms,
+                    status: event.status.clone(),
                 },
             ),
             sessions: sessions(collection, window),
             tools: window.rows(
                 &collection.tool_events,
-                |e| e.timestamp,
-                |e, at| ToolDto {
+                |event| event.timestamp,
+                |event, at| ToolDto {
                     at,
-                    session_id: e.session_id.clone(),
-                    name: e.tool_name.clone(),
-                    subagent_type: e.subagent_type.clone(),
-                    source: source_name(e.source_kind),
+                    session_id: event.session_id.clone(),
+                    name: event.tool_name.clone(),
+                    subagent_type: event.subagent_type.clone(),
+                    source: source_name(event.source_kind),
                 },
             ),
             rate_limits: window.rows(
                 &collection.rate_limit_samples,
-                |e| Some(e.timestamp),
-                |e, at| RateLimitDto {
+                |sample| Some(sample.timestamp),
+                |sample, at| RateLimitDto {
                     at,
-                    used_percent: e.used_percent,
+                    used_percent: sample.used_percent,
                 },
             ),
             credits: window.rows(
                 &collection.credit_samples,
-                |e| Some(e.timestamp),
-                |e, at| CreditDto {
+                |sample| Some(sample.timestamp),
+                |sample, at| CreditDto {
                     at,
-                    nano_aiu: e.nano_aiu,
+                    nano_aiu: sample.nano_aiu,
                 },
             ),
             efforts: window.rows(
                 &collection.effort_events,
-                |e| e.timestamp,
-                |e, at| EffortDto {
+                |event| event.timestamp,
+                |event, at| EffortDto {
                     at,
-                    effort: e.effort.clone(),
+                    effort: event.effort.clone(),
                 },
             ),
             modes: window.rows(
                 &collection.mode_events,
-                |e| e.timestamp,
-                |e, at| ModeDto {
+                |event| event.timestamp,
+                |event, at| ModeDto {
                     at,
-                    thinking: e.has_thinking,
-                    fast: e.fast,
+                    thinking: event.has_thinking,
+                    fast: event.fast,
                 },
             ),
             permissions: window.rows(
                 &collection.permission_events,
-                |e| e.timestamp,
-                |e, at| PermissionDto {
+                |event| event.timestamp,
+                |event, at| PermissionDto {
                     at,
-                    mode: e.mode.clone(),
+                    mode: event.mode.clone(),
                 },
             ),
             interrupts: window.rows(
                 &collection.interrupt_events,
-                |e| e.timestamp,
+                |event| event.timestamp,
                 |_, at| InterruptDto { at },
             ),
             pace: window.rows(
                 &collection.pace_events,
-                |e| e.timestamp,
-                |e, at| PaceDto {
+                |event| event.timestamp,
+                |event, at| PaceDto {
                     at,
-                    gap_ms: e.gap_ms,
+                    gap_ms: event.gap_ms,
                 },
             ),
         }

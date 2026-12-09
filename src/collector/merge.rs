@@ -47,13 +47,13 @@ fn fill_usage_metadata(target: &mut UsageEvent, source: &UsageEvent) {
 /// keyed duplicates so the original observation's time wins over a replayed
 /// copy stamped at the fork instant, whatever the file scan order.
 pub(in crate::collector) fn older_timestamp(
-    a: Option<OffsetDateTime>,
-    b: Option<OffsetDateTime>,
+    left: Option<OffsetDateTime>,
+    right: Option<OffsetDateTime>,
 ) -> Option<OffsetDateTime> {
-    match (a, b) {
-        (Some(a), Some(b)) => Some(a.min(b)),
-        (a, None) => a,
-        (None, b) => b,
+    match (left, right) {
+        (Some(left), Some(right)) => Some(left.min(right)),
+        (left, None) => left,
+        (None, right) => right,
     }
 }
 
@@ -287,15 +287,20 @@ mod tests {
     fn keyed_durations_keep_longer_then_earlier() {
         let later_first = || {
             let mut collection = Collection::new(Provider::Grok, PathBuf::from("/tmp"));
-            let mut a = FileEvents::default();
-            a.duration_events
+            let mut later = FileEvents::default();
+            later
+                .duration_events
                 .push(keyed_turn("2026-07-21T00:00:00Z", 5_000));
-            let mut b = FileEvents::default();
-            b.duration_events
+            let mut earlier = FileEvents::default();
+            earlier
+                .duration_events
                 .push(keyed_turn("2026-07-20T00:00:00Z", 5_000));
             merge_into(
                 &mut collection,
-                vec![(PathBuf::from("b"), Some(a)), (PathBuf::from("a"), Some(b))],
+                vec![
+                    (PathBuf::from("b"), Some(later)),
+                    (PathBuf::from("a"), Some(earlier)),
+                ],
             );
             collection
         };

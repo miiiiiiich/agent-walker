@@ -228,17 +228,20 @@ fn is_var_assignment(token: &str) -> bool {
     };
     let mut chars = name.chars();
     matches!(chars.next(), Some(first) if first == '_' || first.is_ascii_alphabetic())
-        && chars.all(|c| c == '_' || c.is_ascii_alphanumeric())
+        && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
 }
 
-fn effective_command<'a>(tokens: &[&'a str]) -> Option<&'a str> {
+fn effective_command<'src>(tokens: &[&'src str]) -> Option<&'src str> {
     let first = tokens.first()?;
     let is_shell = matches!(
         basename(first).as_deref(),
         Some("bash" | "sh" | "zsh" | "dash")
     );
     if is_shell
-        && let Some(flag_index) = tokens.iter().skip(1).position(|t| is_shell_command_flag(t))
+        && let Some(flag_index) = tokens
+            .iter()
+            .skip(1)
+            .position(|token| is_shell_command_flag(token))
     {
         // `position` is relative to the skipped slice; +1 realigns to `tokens`,
         // and the script string is the token right after the flag.
@@ -257,7 +260,7 @@ fn trim_quotes(token: &str) -> &str {
     for quote in ['"', '\''] {
         if let Some(inner) = token
             .strip_prefix(quote)
-            .and_then(|t| t.strip_suffix(quote))
+            .and_then(|rest| rest.strip_suffix(quote))
         {
             return inner;
         }

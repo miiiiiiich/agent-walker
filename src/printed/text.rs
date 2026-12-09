@@ -33,8 +33,8 @@ fn write_span(out: &mut Vec<u8>, text: &str, style: Style, color: bool) -> io::R
     }
     // `TEXT` assumes the TUI's black background and all but vanishes on a light
     // terminal, so body text keeps the terminal's own color.
-    if let Some(Color::Rgb(r, g, b)) = style.fg.filter(|&fg| fg != TEXT) {
-        queue!(out, SetForegroundColor(TermColor::Rgb { r, g, b }))?;
+    if let Some(Color::Rgb(red, green, blue)) = style.fg.filter(|&fg| fg != TEXT) {
+        queue!(out, SetForegroundColor(TermColor::from((red, green, blue))))?;
     }
     if style.add_modifier.contains(Modifier::BOLD) {
         queue!(out, SetAttribute(Attribute::Bold))?;

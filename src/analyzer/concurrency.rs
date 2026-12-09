@@ -135,14 +135,14 @@ mod tests {
 
     #[test]
     fn two_fully_overlapping_sessions_score_full_parallel() {
-        let c = collection(vec![
+        let collection = collection(vec![
             touch("a", datetime!(2026-06-08 10:00 UTC)),
             touch("a", datetime!(2026-06-08 12:00 UTC)),
             touch("b", datetime!(2026-06-08 10:30 UTC)),
             touch("b", datetime!(2026-06-08 11:30 UTC)),
         ]);
         let result = super::orchestration(
-            &c,
+            &collection,
             datetime!(2026-06-01 0:00 UTC).date(),
             datetime!(2026-06-30 0:00 UTC).date(),
             time::UtcOffset::UTC,
@@ -154,14 +154,14 @@ mod tests {
 
     #[test]
     fn back_to_back_sessions_are_not_parallel() {
-        let c = collection(vec![
+        let collection = collection(vec![
             touch("a", datetime!(2026-06-08 10:00 UTC)),
             touch("a", datetime!(2026-06-08 11:00 UTC)),
             touch("b", datetime!(2026-06-08 11:00 UTC)),
             touch("b", datetime!(2026-06-08 12:00 UTC)),
         ]);
         let result = super::orchestration(
-            &c,
+            &collection,
             datetime!(2026-06-01 0:00 UTC).date(),
             datetime!(2026-06-30 0:00 UTC).date(),
             time::UtcOffset::UTC,

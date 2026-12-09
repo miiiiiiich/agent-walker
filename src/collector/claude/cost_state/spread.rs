@@ -113,7 +113,7 @@ fn restarts(rows: &[CostStateRow]) -> Vec<bool> {
 }
 
 /// The rows that close each run.
-fn runs<'a>(rows: &'a [CostStateRow], restarts: &[bool]) -> Vec<&'a CostStateRow> {
+fn runs<'log>(rows: &'log [CostStateRow], restarts: &[bool]) -> Vec<&'log CostStateRow> {
     let mut runs: Vec<&CostStateRow> = Vec::new();
     for (row, &restarted) in rows.iter().zip(restarts) {
         match runs.last_mut() {
@@ -328,7 +328,7 @@ pub(super) fn apportion(total: u64, weights: &[u64]) -> Vec<u64> {
         shares.push(share);
         remainders.push((exact % weight_sum, index));
     }
-    remainders.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    remainders.sort_by(|left, right| right.0.cmp(&left.0).then(left.1.cmp(&right.1)));
     for (_, index) in remainders
         .into_iter()
         .take(usize::try_from(total - given).unwrap_or(0))

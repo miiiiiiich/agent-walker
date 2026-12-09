@@ -145,7 +145,7 @@ fn parse_heads(
         let events = parse_file(&head, local_offset);
         (head, events)
     }));
-    parsed.sort_by(|(a, _), (b, _)| a.cmp(b));
+    parsed.sort_by(|(left, _), (right, _)| left.cmp(right));
     parsed
 }
 
@@ -573,10 +573,10 @@ impl SessionState {
 
 /// Keys built from the event `id` collapse a fork's copy of a shutdown,
 /// checkpoint, tool call or turn into the parent's original.
-struct Line<'a> {
+struct Line<'log> {
     timestamp: Option<OffsetDateTime>,
-    session_id: Option<&'a String>,
-    event_id: Option<&'a str>,
+    session_id: Option<&'log String>,
+    event_id: Option<&'log str>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -90,11 +90,11 @@ fn bare_id(key: &str) -> Option<(&str, bool)> {
     (!variant).then_some((id, stripped.is_some()))
 }
 
-enum Slot<'k> {
+enum Slot<'src> {
     Base(usize),
     Tier {
         slot: usize,
-        label: &'k str,
+        label: &'src str,
         above_prompt_tokens: u64,
     },
 }

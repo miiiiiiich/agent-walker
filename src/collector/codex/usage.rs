@@ -10,15 +10,15 @@ use super::fork::Origin;
 use super::{string_path, u64_field};
 
 /// Per-line attribution shared by the two usage sources.
-pub(super) struct UsageContext<'a> {
+pub(super) struct UsageContext<'log> {
     pub(super) timestamp: Option<OffsetDateTime>,
     /// The session the event is attributed to.
-    pub(super) session_id: Option<&'a String>,
+    pub(super) session_id: Option<&'log String>,
     /// The id the event's dedupe key is built from (see `parse_file`).
-    pub(super) key_session_id: Option<&'a String>,
-    pub(super) model: Option<&'a String>,
-    pub(super) project: Option<&'a str>,
-    pub(super) origin: &'a Origin,
+    pub(super) key_session_id: Option<&'log String>,
+    pub(super) model: Option<&'log String>,
+    pub(super) project: Option<&'log str>,
+    pub(super) origin: &'log Origin,
     pub(super) line_index: usize,
     pub(super) billing: Billing,
 }

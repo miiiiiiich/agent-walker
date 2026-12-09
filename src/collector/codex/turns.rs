@@ -293,7 +293,8 @@ pub(super) fn collect_duration_event(
     }
     // The turn is over either way: a completion without a duration must
     // still close its items, or the next turn inherits them.
-    let model_ms = u64_path(value, &["payload", "duration_ms"]).map(|d| turn_items.model_ms(d));
+    let model_ms = u64_path(value, &["payload", "duration_ms"])
+        .map(|duration_ms| turn_items.model_ms(duration_ms));
     turn_items.end_turn();
     let Some(duration_ms) = u64_path(value, &["payload", "duration_ms"]) else {
         return;
@@ -387,7 +388,11 @@ mod tests {
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
 
-        let gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+        let gaps: Vec<u64> = collection
+            .pace_events
+            .iter()
+            .map(|event| event.gap_ms)
+            .collect();
         assert_eq!(gaps, vec![26_000]);
     }
 
@@ -424,7 +429,11 @@ mod tests {
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
 
-        let gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+        let gaps: Vec<u64> = collection
+            .pace_events
+            .iter()
+            .map(|event| event.gap_ms)
+            .collect();
         assert_eq!(gaps, vec![26_000, 10_000]);
     }
 
@@ -461,7 +470,11 @@ mod tests {
 
         let collection = collect(temp.path(), None, false, UtcOffset::UTC);
 
-        let gaps: Vec<u64> = collection.pace_events.iter().map(|e| e.gap_ms).collect();
+        let gaps: Vec<u64> = collection
+            .pace_events
+            .iter()
+            .map(|event| event.gap_ms)
+            .collect();
         assert_eq!(gaps, vec![60_000, 60_000]);
     }
 

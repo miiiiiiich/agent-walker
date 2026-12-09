@@ -31,10 +31,10 @@ pub(in crate::collector::agy) fn display_name_label(display: &str) -> Option<Str
 /// rejected: they are relabelled server-side and a list goes stale on the next
 /// one. An id that lines up with no selection stays as served rather than being
 /// guessed into another model.
-pub(in crate::collector::agy) fn served_model_label<'a>(
-    served: &'a str,
+pub(in crate::collector::agy) fn served_model_label<'src>(
+    served: &'src str,
     selected: &[String],
-) -> &'a str {
+) -> &'src str {
     let selection_base = |base: &str| selected.iter().any(|id| parent_id(id) == Some(base));
     if selection_base(served) {
         return served;

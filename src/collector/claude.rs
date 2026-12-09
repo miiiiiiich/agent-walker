@@ -67,7 +67,7 @@ pub fn collect(
             ));
             // Ties between copies keep the first one read: in path order,
             // as a window wide enough to read them all would.
-            per_file.sort_by(|(a, _), (b, _)| a.cmp(b));
+            per_file.sort_by(|(left, _), (right, _)| left.cmp(right));
         }
     }
     // Totals are per session across its files, so they are compared with
@@ -521,7 +521,7 @@ mod tests {
         let undated = collection
             .usage_events
             .iter()
-            .filter(|e| e.timestamp.is_none());
+            .filter(|event| event.timestamp.is_none());
         assert_eq!(undated.count(), 2);
         assert_eq!(collection.session_touches.len(), 1);
     }
@@ -607,7 +607,7 @@ mod tests {
             collection
                 .tool_events
                 .iter()
-                .all(|e| e.session_id.is_none())
+                .all(|event| event.session_id.is_none())
         );
         assert_eq!(collection.usage_events[0].session_id, None);
         let project = collection.usage_events[0].project.as_deref();

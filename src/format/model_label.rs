@@ -111,7 +111,7 @@ fn short_model_name_raw(name: &str) -> String {
 }
 
 fn claude_version(lower: &str, family: &str) -> Option<String> {
-    let is_ver = |seg: &&str| seg.len() <= 2 && seg.chars().all(|c| c.is_ascii_digit());
+    let is_ver = |seg: &&str| seg.len() <= 2 && seg.chars().all(|ch| ch.is_ascii_digit());
     let (before, after) = lower.split_once(&family.to_ascii_lowercase())?;
     let after: Vec<&str> = after
         .split('-')
@@ -142,7 +142,7 @@ fn gpt_label(name: &str) -> String {
     let mut out = String::from("GPT");
     for seg in rest.split('-').filter(|seg| !seg.is_empty()) {
         out.push(' ');
-        if seg.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        if seg.chars().all(|ch| ch.is_ascii_digit() || ch == '.') {
             out.push_str(seg);
         } else {
             // ASCII-only: a Unicode uppercase could turn a disallowed character into

@@ -75,7 +75,7 @@ pub fn sweep_cache_dir() {
 }
 
 fn all_digits(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 fn sweep(dir: &Path, now: SystemTime) {
