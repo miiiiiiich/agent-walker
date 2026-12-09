@@ -58,9 +58,9 @@ impl Aggregates {
             if event.usage.token_volume() > 0 {
                 self.active_dates.insert(date);
             }
-            let hour = usize::from(timestamp.hour());
-            self.hourly_usage[hour] =
-                self.hourly_usage[hour].saturating_add(event.usage.token_volume());
+            if let Some(hourly) = self.hourly_usage.get_mut(usize::from(timestamp.hour())) {
+                *hourly = hourly.saturating_add(event.usage.token_volume());
+            }
             if let Some(session_id) = &event.session_id {
                 self.period_sessions.insert(session_id.clone());
             }

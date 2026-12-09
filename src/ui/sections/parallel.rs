@@ -56,7 +56,7 @@ pub(in crate::ui) fn parallel_lines(summary: &Summary, width: u16) -> Vec<Line<'
             Span::styled(" concurrent", Style::default().fg(theme::MUTED)),
         ]),
     ];
-    for (index, secs) in orchestration.time_by_level.iter().enumerate() {
+    for ((secs, label), color) in orchestration.time_by_level.iter().zip(labels).zip(colors) {
         let filled = utils::bar_fill(*secs, max, bar_width);
         let pct = (*secs as f64 / total as f64 * 100.0).round() as u64;
         let value = if *secs == 0 {
@@ -65,10 +65,10 @@ pub(in crate::ui) fn parallel_lines(summary: &Summary, width: u16) -> Vec<Line<'
             compact_duration(*secs)
         };
         let mut spans = vec![Span::styled(
-            format!("{:<14}", labels[index]),
+            format!("{label:<14}"),
             Style::default().fg(theme::TEXT),
         )];
-        spans.extend(utils::bar_track(filled, bar_width, colors[index]));
+        spans.extend(utils::bar_track(filled, bar_width, color));
         spans.push(Span::styled(
             format!(" {value:>6} {pct:>3}%"),
             Style::default().fg(theme::MUTED),

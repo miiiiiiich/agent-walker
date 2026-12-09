@@ -39,9 +39,8 @@ pub fn run(args: &Args) -> Result<()> {
         let png = crate::share::render_png(&card)?;
         std::fs::write(path, png)
             .with_context(|| format!("write share card to {}", path.display()))?;
-        println!("{}", card.caption());
-        eprintln!("\nwrote {}", path.display());
-        return Ok(());
+        crate::printed::print_text(&format!("{}\n", card.caption()))?;
+        return crate::printed::eprint_text(&format!("\nwrote {}\n", path.display()));
     }
 
     if let Some(Command::Summary(summary)) = &args.command {
@@ -84,10 +83,8 @@ pub fn run(args: &Args) -> Result<()> {
     if let Some(width) = args.render {
         let report = load_report(&config)?;
         for tab_index in 0..=report.providers.len() {
-            println!(
-                "{}",
-                ui::render_report_tab(&config, &report, width.max(40), 44, tab_index)?
-            );
+            let tab = ui::render_report_tab(&config, &report, width.max(40), 44, tab_index)?;
+            crate::printed::print_text(&format!("{tab}\n"))?;
         }
         return Ok(());
     }

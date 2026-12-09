@@ -74,10 +74,13 @@ fn number(text: &str) -> Result<f64> {
 
 fn path_data(art: &str) -> impl Iterator<Item = Result<&str>> {
     art.match_indices("d=\"")
-        .filter(|(index, _)| art[..*index].ends_with(|c: char| c.is_ascii_whitespace()))
+        .filter(|(index, _)| {
+            art.get(..*index)
+                .is_some_and(|before| before.ends_with(|c: char| c.is_ascii_whitespace()))
+        })
         .map(|(index, attribute)| {
-            art[index + attribute.len()..]
-                .split_once('"')
+            art.get(index + attribute.len()..)
+                .and_then(|rest| rest.split_once('"'))
                 .map(|(data, _)| data)
                 .context("unterminated path data")
         })
@@ -114,12 +117,13 @@ fn tokens(data: &str) -> Result<Vec<Token>> {
             if bytes.get(index) == Some(&b'.') {
                 index = digits(index + 1);
             }
-            ensure!(
-                bytes[start..index].iter().any(u8::is_ascii_digit),
-                "unexpected {:?} in path data",
-                char::from(byte)
-            );
-            tokens.push(Token::Number(number(&data[start..index])?));
+            let Some(text) = data
+                .get(start..index)
+                .filter(|text| text.bytes().any(|digit| digit.is_ascii_digit()))
+            else {
+                bail!("unexpected {:?} in path data", char::from(byte));
+            };
+            tokens.push(Token::Number(number(text)?));
         }
     }
     Ok(tokens)
@@ -186,12 +190,16 @@ fn parse(data: &str, transform: &Transform) -> Result<Vec<Vec<Point>>> {
                 for step in 1..=CUBIC_SAMPLES {
                     let s = f64::from(step) / f64::from(CUBIC_SAMPLES);
                     let u = 1.0 - s;
-                    let point = [0, 1].map(|axis| {
-                        u * u * u * p0[axis]
-                            + 3.0 * u * u * s * c1[axis]
-                            + 3.0 * u * s * s * c2[axis]
-                            + s * s * s * p3[axis]
-                    });
+                    let bezier = |from: f64, first: f64, second: f64, to: f64| {
+                        u * u * u * from
+                            + 3.0 * u * u * s * first
+                            + 3.0 * u * s * s * second
+                            + s * s * s * to
+                    };
+                    let point = [
+                        bezier(p0[0], c1[0], c2[0], p3[0]),
+                        bezier(p0[1], c1[1], c2[1], p3[1]),
+                    ];
                     ring.push(transform.apply(point));
                 }
                 current = p3;

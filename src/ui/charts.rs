@@ -28,8 +28,8 @@ fn axis_label_row(width: u16, points: &[(usize, String)]) -> Line<'static> {
             continue;
         }
         let start = center.saturating_sub(length / 2).min(total - length);
-        for (index, character) in text.chars().enumerate() {
-            buffer[start + index] = character;
+        for (cell, character) in buffer.iter_mut().skip(start).zip(text.chars()) {
+            *cell = character;
         }
     }
     Line::from(Span::styled(

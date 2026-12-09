@@ -54,7 +54,9 @@ pub(in crate::ui) fn model_chart_lines(
     let bucket_mean = |values: &[u64]| -> Vec<f64> {
         (0..columns)
             .map(|column| {
-                let slice = &values[column * chunk..((column + 1) * chunk).min(values.len())];
+                let slice = values
+                    .get(column * chunk..((column + 1) * chunk).min(values.len()))
+                    .unwrap_or_default();
                 if slice.is_empty() {
                     0.0
                 } else {
@@ -80,7 +82,12 @@ pub(in crate::ui) fn model_chart_lines(
         })
         .collect();
     let known: Vec<f64> = (0..columns)
-        .map(|column| segments.iter().map(|(_, values)| values[column]).sum())
+        .map(|column| {
+            segments
+                .iter()
+                .filter_map(|(_, values)| values.get(column))
+                .sum()
+        })
         .collect();
     if totals
         .iter()
@@ -114,17 +121,19 @@ pub(in crate::ui) fn model_chart_lines(
             segments
                 .iter()
                 .map(|(_, values)| {
-                    running += values[column];
+                    running += values.get(column).copied().unwrap_or_default();
                     to_level(running)
                 })
                 .collect()
         })
         .collect();
     let color_at = |column: usize, half_index: usize| -> Option<Color> {
-        boundaries[column]
+        boundaries
+            .get(column)?
             .iter()
-            .position(|boundary| half_index < *boundary)
-            .map(|segment| segments[segment].0)
+            .zip(&segments)
+            .find(|(boundary, _)| half_index < **boundary)
+            .map(|(_, (color, _))| *color)
     };
 
     let mut lines: Vec<Line<'static>> = Vec::with_capacity(height);

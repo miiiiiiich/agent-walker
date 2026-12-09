@@ -23,18 +23,18 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &UiState) {
 
     let summary = state.current_summary();
     let width = padded.width;
-    let rows = Layout::vertical([
+    let [header, body, footer] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(4),
         Constraint::Length(1),
     ])
-    .split(padded);
+    .areas(padded);
 
-    frame.render_widget(Paragraph::new(hero::header_line(state, width)), rows[0]);
+    frame.render_widget(Paragraph::new(hero::header_line(state, width)), header);
     let lines = page::page_lines(summary, width);
-    let scroll = clamp_scroll(state, lines.len(), rows[1].height);
-    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), rows[1]);
-    draw_footer(frame, rows[2], state, summary);
+    let scroll = clamp_scroll(state, lines.len(), body.height);
+    frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), body);
+    draw_footer(frame, footer, state, summary);
 
     if state.share.is_some() {
         modal::draw_share_modal(frame, padded, state);

@@ -143,7 +143,7 @@ fn heat_thresholds(value_by_date: &BTreeMap<Date, u64>) -> Vec<u64> {
     values.sort_unstable();
     [25, 50, 75]
         .iter()
-        .map(|quantile| values[(values.len() - 1) * quantile / 100])
+        .filter_map(|quantile| values.get((values.len() - 1) * quantile / 100).copied())
         .collect()
 }
 
@@ -155,5 +155,6 @@ fn heat_color(value: u64, thresholds: &[u64]) -> Color {
         .iter()
         .filter(|threshold| value > **threshold)
         .count();
-    theme::HEAT_RAMP[bucket.min(theme::HEAT_RAMP.len() - 1)]
+    let [.., hottest] = theme::HEAT_RAMP;
+    theme::HEAT_RAMP.get(bucket).copied().unwrap_or(hottest)
 }

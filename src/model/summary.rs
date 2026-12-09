@@ -202,19 +202,12 @@ impl ActiveTimeSummary {
     }
 
     pub fn pace_percentiles(&self) -> Option<(u64, u64)> {
-        if self.pace_gaps_ms.is_empty() {
-            return None;
-        }
+        let gaps = &self.pace_gaps_ms;
         let at = |percentile: usize| {
-            let rank = self
-                .pace_gaps_ms
-                .len()
-                .saturating_mul(percentile)
-                .div_ceil(100);
-            let index = rank.saturating_sub(1).min(self.pace_gaps_ms.len() - 1);
-            self.pace_gaps_ms[index]
+            let rank = gaps.len().saturating_mul(percentile).div_ceil(100);
+            gaps.get(rank.saturating_sub(1)).or(gaps.last()).copied()
         };
-        Some((at(50), at(90)))
+        Some((at(50)?, at(90)?))
     }
 
     /// Divides in milliseconds — a 90-second window is 1.5 minutes, not 1.

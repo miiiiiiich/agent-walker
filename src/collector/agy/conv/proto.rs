@@ -47,8 +47,8 @@ impl<'a> ProtoReader<'a> {
             }
             2 => {
                 let len = usize::try_from(self.read_varint()?).ok()?;
-                let end = self.pos.checked_add(len).filter(|&p| p <= self.buf.len())?;
-                let bytes = &self.buf[self.pos..end];
+                let end = self.pos.checked_add(len)?;
+                let bytes = self.buf.get(self.pos..end)?;
                 self.pos = end;
                 Wire::Len(bytes)
             }

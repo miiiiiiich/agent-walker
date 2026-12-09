@@ -67,7 +67,12 @@ pub(in crate::collector) fn dedupe_into<K: Eq + Hash, E>(
     match key {
         Some(key) => {
             if let Some(index) = seen.get(&key).copied() {
-                merge(&mut sink[index], event);
+                #[expect(
+                    clippy::indexing_slicing,
+                    reason = "`seen` holds only indices of events pushed to `sink`, which only grows."
+                )]
+                let existing = &mut sink[index];
+                merge(existing, event);
             } else {
                 seen.insert(key, sink.len());
                 sink.push(event);

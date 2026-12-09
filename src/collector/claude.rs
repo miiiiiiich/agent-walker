@@ -628,7 +628,7 @@ mod tests {
 
         assert_eq!(
             collection.usage_events[0].project.as_deref(),
-            Some(&cwd[1..])
+            cwd.strip_prefix('/')
         );
     }
 }

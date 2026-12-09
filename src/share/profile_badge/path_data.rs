@@ -16,8 +16,9 @@ pub(in crate::share::profile_badge) fn write(rings: &[Vec<GridPoint>]) -> String
         let moves = [first[0] - start[0], first[1] - start[1]]
             .into_iter()
             .chain(
-                ring.windows(2)
-                    .flat_map(|pair| [pair[1][0] - pair[0][0], pair[1][1] - pair[0][1]]),
+                ring.iter()
+                    .zip(ring.iter().skip(1))
+                    .flat_map(|(from, to)| [to[0] - from[0], to[1] - from[1]]),
             );
         let relative = format!("m{}z", numbers(moves));
         out.push_str(if relative.len() < absolute.len() {

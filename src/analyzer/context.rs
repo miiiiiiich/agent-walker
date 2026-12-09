@@ -172,7 +172,7 @@ pub(super) fn context_summary(
     };
 
     let mut summary = empty_summary();
-    let mut by_session: HashMap<Option<&str>, Vec<&UsageEvent>> = HashMap::new();
+    let mut by_session: HashMap<Option<&str>, Vec<(OffsetDateTime, &UsageEvent)>> = HashMap::new();
     for event in &collection.usage_events {
         let Some(timestamp) = event.timestamp else {
             continue;
@@ -187,7 +187,7 @@ pub(super) fn context_summary(
             by_session
                 .entry(event.session_id.as_deref())
                 .or_default()
-                .push(event);
+                .push((timestamp, event));
         } else if in_window(timestamp) {
             add_totals(&mut summary, &call);
             summary.unclassified_effective = summary
@@ -206,15 +206,14 @@ pub(super) fn context_summary(
     let mut expiry_classifiable = false;
 
     for (session, mut events) in by_session {
-        events.sort_by_key(|event| event.timestamp);
+        events.sort_by_key(|&(timestamp, _)| timestamp);
         let sessionful = session.is_some();
         // Cold start is per session; the expiry gap is per serving model —
         // a session that alternates models keeps one prefix per model, and a
         // call in between on another model neither refreshes nor expires it.
         let mut first_seen = false;
         let mut previous_by_model: HashMap<Option<&str>, OffsetDateTime> = HashMap::new();
-        for event in events {
-            let timestamp = event.timestamp.expect("filtered to dated events");
+        for (timestamp, event) in events {
             let first = !first_seen;
             first_seen = true;
             let gap = previous_by_model
@@ -226,9 +225,10 @@ pub(super) fn context_summary(
             let call = account_call(event);
             summary.calls += 1;
             add_totals(&mut summary, &call);
-            let band = &mut summary.bands[band_index(call.context)];
-            band.calls += 1;
-            band.cached_effective = band.cached_effective.saturating_add(call.cached_effective);
+            if let Some(band) = summary.bands.get_mut(band_index(call.context)) {
+                band.calls += 1;
+                band.cached_effective = band.cached_effective.saturating_add(call.cached_effective);
+            }
 
             let low_reuse = call.uncached.saturating_mul(2) >= call.context;
             let retention = retention(collection.provider, event.model.as_deref());

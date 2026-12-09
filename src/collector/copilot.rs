@@ -281,10 +281,10 @@ impl SessionState {
         let block = self.block.min(events.usage_events.len());
         let exits = &mut self.summary.exits;
         if let Some(parent) = &marker.parent {
-            for keyed in &mut events.usage_events[block..] {
+            for keyed in events.usage_events.iter_mut().skip(block) {
                 keyed.event.session_id = Some(parent.clone());
             }
-            for exit in &mut exits[self.exit_block..] {
+            for exit in exits.iter_mut().skip(self.exit_block) {
                 exit.session = Some(parent.clone());
             }
             self.receipts.disown_pending();

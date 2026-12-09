@@ -71,8 +71,9 @@ pub(super) fn orchestration(
             if active >= 1 {
                 active_secs += dur;
             }
-            if let Some(bucket) = level_bucket(active) {
-                level_secs[bucket] += dur;
+            if let Some(level) = level_bucket(active).and_then(|bucket| level_secs.get_mut(bucket))
+            {
+                *level += dur;
             }
         }
         active += delta;

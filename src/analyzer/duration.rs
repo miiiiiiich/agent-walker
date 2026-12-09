@@ -92,9 +92,9 @@ pub(super) fn completion_duration_summary(
     values.sort_unstable();
     Some(DurationSummary {
         count: values.len(),
-        p50_ms: percentile_ms(&values, 50),
-        p90_ms: percentile_ms(&values, 90),
-        p95_ms: percentile_ms(&values, 95),
+        p50_ms: percentile_ms(&values, 50)?,
+        p90_ms: percentile_ms(&values, 90)?,
+        p95_ms: percentile_ms(&values, 95)?,
         max_ms: *values.last().unwrap_or(&0),
         buckets: duration_buckets(&values),
     })
@@ -121,10 +121,12 @@ pub(super) fn interrupted_count(
         .count()
 }
 
-fn percentile_ms(sorted_values: &[u64], percentile: usize) -> u64 {
+fn percentile_ms(sorted_values: &[u64], percentile: usize) -> Option<u64> {
     let rank = sorted_values.len().saturating_mul(percentile).div_ceil(100);
-    let index = rank.saturating_sub(1).min(sorted_values.len() - 1);
-    sorted_values[index]
+    sorted_values
+        .get(rank.saturating_sub(1))
+        .or(sorted_values.last())
+        .copied()
 }
 
 fn duration_buckets(sorted_values: &[u64]) -> Vec<DurationBucket> {
