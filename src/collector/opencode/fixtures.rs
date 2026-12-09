@@ -7,6 +7,9 @@ use crate::model::Collection;
 pub(super) const ASSISTANT_MS: i64 = 1_781_542_363_256;
 pub(super) const ASSISTANT_DONE_MS: i64 = 1_781_542_436_778;
 
+pub(super) const V2_SCHEMA: &str = "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT NOT NULL, fork_session_id TEXT, fork_boundary TEXT, time_created INTEGER NOT NULL);
+         CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL, seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL);";
+
 pub(super) fn write_db(dir: &Path) {
     write_db_at(&dir.join("opencode.db"));
 }
@@ -37,9 +40,6 @@ pub(super) fn write_db_at(db: &Path) {
     )
     .expect("insert tool part");
 }
-
-pub(super) const V2_SCHEMA: &str = "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT NOT NULL, fork_session_id TEXT, fork_boundary TEXT, time_created INTEGER NOT NULL);
-         CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, type TEXT NOT NULL, seq INTEGER NOT NULL, time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, data TEXT NOT NULL);";
 
 /// An OpenCode 2 store holding session `s1` in `/somewhere/proj`.
 pub(super) fn v2_store(db: &Path) -> Connection {

@@ -1,6 +1,3 @@
-/// Fix the TUI window because day charts allocate one column per day.
-pub const ANALYSIS_WINDOW_DAYS: u16 = 30;
-
 use std::env;
 use std::path::PathBuf;
 
@@ -11,6 +8,9 @@ use time::UtcOffset;
 use crate::paths;
 use crate::session_view::SessionArgs;
 use crate::summary_view::SummaryArgs;
+
+/// Fix the TUI window because day charts allocate one column per day.
+pub const ANALYSIS_WINDOW_DAYS: u16 = 30;
 
 #[derive(Debug, Parser)]
 #[command(

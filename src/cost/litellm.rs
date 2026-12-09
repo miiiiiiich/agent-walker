@@ -1,10 +1,10 @@
 //! Map `LiteLLM`'s pricing table onto the rates `cost` prices with.
+mod table;
+
 use std::collections::HashMap;
 
 use super::validate::{in_bounds, multiplier_in_bounds};
 use super::{LongContext, ModelPricing, Pricing, RateCard};
-
-mod table;
 
 use table::{CACHE_READ, Entry, INPUT, OUTPUT, RateKeys, Rates, Table, WRITE_1H, WRITE_5M};
 

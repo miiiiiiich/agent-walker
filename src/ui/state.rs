@@ -7,6 +7,8 @@ use crate::model::{AppSummary, Provider, Summary};
 
 use super::theme;
 
+pub(super) const SHARE_ACTIONS: [&str; 2] = ["Copy image", "Save image to Downloads"];
+
 pub(super) struct UiState {
     pub(super) config: Config,
     pub(super) report: AppSummary,
@@ -22,8 +24,6 @@ pub(super) struct UiState {
 pub(super) struct ShareModal {
     pub(super) selected: usize,
 }
-
-pub(super) const SHARE_ACTIONS: [&str; 2] = ["Copy image", "Save image to Downloads"];
 
 impl ShareModal {
     pub(super) const fn new() -> Self {

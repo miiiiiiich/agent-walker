@@ -1,6 +1,12 @@
+mod events;
+mod summary;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+
+pub(crate) use events::*;
+pub(crate) use summary::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
@@ -93,12 +99,6 @@ impl TokenUsage {
         }
     }
 }
-
-mod events;
-mod summary;
-
-pub(crate) use events::*;
-pub(crate) use summary::*;
 
 #[cfg(test)]
 mod tests {

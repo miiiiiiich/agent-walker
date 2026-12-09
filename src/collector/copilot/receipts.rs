@@ -10,19 +10,6 @@ use super::{Line, RawCounters, u64_field};
 
 const KEY_PREFIX: &str = "copilot-receipt:";
 
-/// The accounting source a receipt's key names: the session that made the
-/// call, which a fork's copy keeps.
-pub(super) fn source_of(key: &str) -> Option<&str> {
-    let (source, sequence) = key.strip_prefix(KEY_PREFIX)?.rsplit_once(':')?;
-    (!sequence.is_empty() && sequence.bytes().all(|byte| byte.is_ascii_digit())).then_some(source)
-}
-
-pub(super) fn identity_of(key: &str) -> Option<(&str, u64)> {
-    let source = source_of(key)?;
-    let sequence = key.rsplit_once(':')?.1.parse().ok()?;
-    Some((source, sequence))
-}
-
 /// `session.usage_record` receipts read so far in one session's stream, and
 /// those no snapshot has covered yet, by model: an exit takes each model's
 /// in turn, and one list of every model was scanned once per model.
@@ -176,6 +163,19 @@ impl Receipts {
         });
         covered
     }
+}
+
+/// The accounting source a receipt's key names: the session that made the
+/// call, which a fork's copy keeps.
+pub(super) fn source_of(key: &str) -> Option<&str> {
+    let (source, sequence) = key.strip_prefix(KEY_PREFIX)?.rsplit_once(':')?;
+    (!sequence.is_empty() && sequence.bytes().all(|byte| byte.is_ascii_digit())).then_some(source)
+}
+
+pub(super) fn identity_of(key: &str) -> Option<(&str, u64)> {
+    let source = source_of(key)?;
+    let sequence = key.rsplit_once(':')?.1.parse().ok()?;
+    Some((source, sequence))
 }
 
 #[cfg(test)]

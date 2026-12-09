@@ -1,6 +1,10 @@
 //! `agent-walker session <id>`: how one session went, printed for a person, or
 //! with `--json` handed to a program as data.
 
+mod lines;
+#[cfg(test)]
+mod tests;
+
 use std::io;
 
 use anyhow::{Result, anyhow};
@@ -10,10 +14,6 @@ use crate::analyzer::session_report;
 use crate::format::write_json_session;
 use crate::model::Collection;
 use crate::printed;
-
-mod lines;
-#[cfg(test)]
-mod tests;
 
 #[derive(Debug, clap::Args)]
 pub struct SessionArgs {

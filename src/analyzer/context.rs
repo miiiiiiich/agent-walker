@@ -25,6 +25,20 @@ const DEFAULT_WRITE_1H_MULTIPLIER: f64 = 2.0;
 /// weight every cached token into the panel's ceiling.
 const MAX_MULTIPLIER: f64 = 10.0;
 
+struct Multipliers {
+    read: f64,
+    write_5m: f64,
+    write_1h: f64,
+}
+
+struct CallAccount {
+    context: u64,
+    cached: u64,
+    uncached: u64,
+    uncached_effective: u64,
+    cached_effective: u64,
+}
+
 /// Infer retention from the serving model; leave unknown families unclassified
 /// rather than fabricating expiry rows.
 fn retention(provider: Provider, model: Option<&str>) -> Option<Duration> {
@@ -54,12 +68,6 @@ fn retention(provider: Provider, model: Option<&str>) -> Option<Duration> {
             }
         }
     }
-}
-
-struct Multipliers {
-    read: f64,
-    write_5m: f64,
-    write_1h: f64,
 }
 
 fn multipliers_for(model: Option<&str>) -> Multipliers {
@@ -104,14 +112,6 @@ fn band_index(context: u64) -> usize {
         .iter()
         .position(|(_, upper)| context < *upper)
         .unwrap_or(BANDS.len() - 1)
-}
-
-struct CallAccount {
-    context: u64,
-    cached: u64,
-    uncached: u64,
-    uncached_effective: u64,
-    cached_effective: u64,
 }
 
 fn account_call(event: &UsageEvent) -> CallAccount {

@@ -12,82 +12,6 @@ use crate::model::{DurationEvent, EffortEvent, InterruptEvent, PaceEvent, Permis
 use super::usage::positional_key;
 use super::{string_path, u64_path};
 
-/// Key by `turn_id`, which fork replays copy verbatim — the replayed
-/// `turn_context` collapses with its original despite the rewritten timestamp
-/// (GH-36). Logs predating `turn_id` fall back to the positional key.
-pub(super) fn collect_effort_event(
-    value: &Value,
-    timestamp: Option<OffsetDateTime>,
-    session_id: Option<&String>,
-    line_index: usize,
-    events: &mut FileEvents,
-) {
-    let Some(effort) = string_path(value, &["payload", "effort"]) else {
-        return;
-    };
-    let key = match (session_id, string_path(value, &["payload", "turn_id"])) {
-        (Some(sid), Some(turn_id)) => Some(format!("codex-effort:v2:{sid}:{turn_id}")),
-        (Some(sid), None) => {
-            timestamp.map(|ts| positional_key("codex-effort", sid, ts, line_index))
-        }
-        _ => None,
-    };
-    events.effort_events.push(KeyedEffortEvent {
-        key,
-        event: EffortEvent { timestamp, effort },
-    });
-}
-
-/// Count `turn_aborted` only with reason `interrupted`, a session id, and a
-/// turn id. A positional fallback is not fork-stable and would count copies.
-pub(super) fn collect_interrupt_event(
-    value: &Value,
-    timestamp: Option<OffsetDateTime>,
-    session_id: Option<&String>,
-    events: &mut FileEvents,
-) {
-    if value.get("type").and_then(Value::as_str) != Some("event_msg") {
-        return;
-    }
-    if string_path(value, &["payload", "type"]).as_deref() != Some("turn_aborted") {
-        return;
-    }
-    if string_path(value, &["payload", "reason"]).as_deref() != Some("interrupted") {
-        return;
-    }
-    let (Some(sid), Some(turn_id)) = (session_id, string_path(value, &["payload", "turn_id"]))
-    else {
-        return;
-    };
-    events.interrupt_events.push(KeyedInterruptEvent {
-        key: Some(format!("codex-interrupt:v2:{sid}:{turn_id}")),
-        event: InterruptEvent { timestamp },
-    });
-}
-
-pub(super) fn collect_permission_event(
-    value: &Value,
-    timestamp: Option<OffsetDateTime>,
-    session_id: Option<&String>,
-    line_index: usize,
-    events: &mut FileEvents,
-) {
-    let Some(mode) = string_path(value, &["payload", "approval_policy"]) else {
-        return;
-    };
-    let key = match (session_id, string_path(value, &["payload", "turn_id"])) {
-        (Some(sid), Some(turn_id)) => Some(format!("codex-permission:v2:{sid}:{turn_id}")),
-        (Some(sid), None) => {
-            timestamp.map(|ts| positional_key("codex-permission", sid, ts, line_index))
-        }
-        _ => None,
-    };
-    events.permission_events.push(KeyedPermissionEvent {
-        key,
-        event: PermissionEvent { timestamp, mode },
-    });
-}
-
 /// Pace bookkeeping per file: the completion the next prompt will pair
 /// with, and the newest completion time ever seen — replayed rows (fork
 /// bursts that leak, resumes) are older than that high-water mark and
@@ -96,70 +20,6 @@ pub(super) fn collect_permission_event(
 pub(super) struct PaceState {
     pending_completion: Option<OffsetDateTime>,
     newest_completion: Option<OffsetDateTime>,
-}
-
-/// The human's pace: `task_complete` → the next prompt, when under the
-/// 30-minute cutoff (longer is the human being away). Keyed by session and
-/// prompt time so a replayed prompt row doesn't count twice.
-pub(super) fn collect_pace_event(
-    value: &Value,
-    timestamp: Option<OffsetDateTime>,
-    session_id: Option<&String>,
-    state: &mut PaceState,
-    events: &mut FileEvents,
-) {
-    if value.get("type").and_then(Value::as_str) != Some("event_msg") {
-        return;
-    }
-    match string_path(value, &["payload", "type"]).as_deref() {
-        Some("task_complete") => {
-            if let Some(at) = timestamp
-                && state.newest_completion.is_none_or(|newest| at > newest)
-            {
-                state.newest_completion = Some(at);
-                state.pending_completion = Some(at);
-            }
-        }
-        Some("user_message") => record_prompt(timestamp, session_id, state, events),
-        // Paginated rollouts write no `user_message`; the prompt is a
-        // completed `UserMessage` item.
-        Some("item_completed")
-            if string_path(value, &["payload", "item", "type"]).as_deref()
-                == Some("UserMessage") =>
-        {
-            record_prompt(timestamp, session_id, state, events);
-        }
-        _ => {}
-    }
-}
-
-fn record_prompt(
-    timestamp: Option<OffsetDateTime>,
-    session_id: Option<&String>,
-    state: &mut PaceState,
-    events: &mut FileEvents,
-) {
-    let Some(prompt_at) = timestamp else {
-        return;
-    };
-    // A replayed (older) prompt row neither records a gap nor consumes the
-    // completion the genuine next prompt will pair with.
-    if let Some(end) = state.pending_completion
-        && prompt_at > end
-        && prompt_at - end <= Duration::minutes(30)
-    {
-        state.pending_completion = None;
-        let gap_ms = u64::try_from((prompt_at - end).whole_milliseconds()).unwrap_or(0);
-        events.pace_events.push(KeyedPaceEvent {
-            key: session_id.map(|session| {
-                format!("codex-pace:{session}:{}", prompt_at.unix_timestamp_nanos())
-            }),
-            event: PaceEvent {
-                timestamp: Some(prompt_at),
-                gap_ms,
-            },
-        });
-    }
 }
 
 /// Items dedupe by id — file-
@@ -270,6 +130,146 @@ impl TurnItems {
     fn model_ms(&self, duration_ms: u64) -> Option<u64> {
         self.timed
             .then(|| duration_ms.saturating_sub(self.tool_ms()))
+    }
+}
+
+/// Key by `turn_id`, which fork replays copy verbatim — the replayed
+/// `turn_context` collapses with its original despite the rewritten timestamp
+/// (GH-36). Logs predating `turn_id` fall back to the positional key.
+pub(super) fn collect_effort_event(
+    value: &Value,
+    timestamp: Option<OffsetDateTime>,
+    session_id: Option<&String>,
+    line_index: usize,
+    events: &mut FileEvents,
+) {
+    let Some(effort) = string_path(value, &["payload", "effort"]) else {
+        return;
+    };
+    let key = match (session_id, string_path(value, &["payload", "turn_id"])) {
+        (Some(sid), Some(turn_id)) => Some(format!("codex-effort:v2:{sid}:{turn_id}")),
+        (Some(sid), None) => {
+            timestamp.map(|ts| positional_key("codex-effort", sid, ts, line_index))
+        }
+        _ => None,
+    };
+    events.effort_events.push(KeyedEffortEvent {
+        key,
+        event: EffortEvent { timestamp, effort },
+    });
+}
+
+/// Count `turn_aborted` only with reason `interrupted`, a session id, and a
+/// turn id. A positional fallback is not fork-stable and would count copies.
+pub(super) fn collect_interrupt_event(
+    value: &Value,
+    timestamp: Option<OffsetDateTime>,
+    session_id: Option<&String>,
+    events: &mut FileEvents,
+) {
+    if value.get("type").and_then(Value::as_str) != Some("event_msg") {
+        return;
+    }
+    if string_path(value, &["payload", "type"]).as_deref() != Some("turn_aborted") {
+        return;
+    }
+    if string_path(value, &["payload", "reason"]).as_deref() != Some("interrupted") {
+        return;
+    }
+    let (Some(sid), Some(turn_id)) = (session_id, string_path(value, &["payload", "turn_id"]))
+    else {
+        return;
+    };
+    events.interrupt_events.push(KeyedInterruptEvent {
+        key: Some(format!("codex-interrupt:v2:{sid}:{turn_id}")),
+        event: InterruptEvent { timestamp },
+    });
+}
+
+pub(super) fn collect_permission_event(
+    value: &Value,
+    timestamp: Option<OffsetDateTime>,
+    session_id: Option<&String>,
+    line_index: usize,
+    events: &mut FileEvents,
+) {
+    let Some(mode) = string_path(value, &["payload", "approval_policy"]) else {
+        return;
+    };
+    let key = match (session_id, string_path(value, &["payload", "turn_id"])) {
+        (Some(sid), Some(turn_id)) => Some(format!("codex-permission:v2:{sid}:{turn_id}")),
+        (Some(sid), None) => {
+            timestamp.map(|ts| positional_key("codex-permission", sid, ts, line_index))
+        }
+        _ => None,
+    };
+    events.permission_events.push(KeyedPermissionEvent {
+        key,
+        event: PermissionEvent { timestamp, mode },
+    });
+}
+
+/// The human's pace: `task_complete` → the next prompt, when under the
+/// 30-minute cutoff (longer is the human being away). Keyed by session and
+/// prompt time so a replayed prompt row doesn't count twice.
+pub(super) fn collect_pace_event(
+    value: &Value,
+    timestamp: Option<OffsetDateTime>,
+    session_id: Option<&String>,
+    state: &mut PaceState,
+    events: &mut FileEvents,
+) {
+    if value.get("type").and_then(Value::as_str) != Some("event_msg") {
+        return;
+    }
+    match string_path(value, &["payload", "type"]).as_deref() {
+        Some("task_complete") => {
+            if let Some(at) = timestamp
+                && state.newest_completion.is_none_or(|newest| at > newest)
+            {
+                state.newest_completion = Some(at);
+                state.pending_completion = Some(at);
+            }
+        }
+        Some("user_message") => record_prompt(timestamp, session_id, state, events),
+        // Paginated rollouts write no `user_message`; the prompt is a
+        // completed `UserMessage` item.
+        Some("item_completed")
+            if string_path(value, &["payload", "item", "type"]).as_deref()
+                == Some("UserMessage") =>
+        {
+            record_prompt(timestamp, session_id, state, events);
+        }
+        _ => {}
+    }
+}
+
+fn record_prompt(
+    timestamp: Option<OffsetDateTime>,
+    session_id: Option<&String>,
+    state: &mut PaceState,
+    events: &mut FileEvents,
+) {
+    let Some(prompt_at) = timestamp else {
+        return;
+    };
+    // A replayed (older) prompt row neither records a gap nor consumes the
+    // completion the genuine next prompt will pair with.
+    if let Some(end) = state.pending_completion
+        && prompt_at > end
+        && prompt_at - end <= Duration::minutes(30)
+    {
+        state.pending_completion = None;
+        let gap_ms = u64::try_from((prompt_at - end).whole_milliseconds()).unwrap_or(0);
+        events.pace_events.push(KeyedPaceEvent {
+            key: session_id.map(|session| {
+                format!("codex-pace:{session}:{}", prompt_at.unix_timestamp_nanos())
+            }),
+            event: PaceEvent {
+                timestamp: Some(prompt_at),
+                gap_ms,
+            },
+        });
     }
 }
 

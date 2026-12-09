@@ -183,18 +183,6 @@ impl SummaryDto {
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "Ratios are approximate; integer counters stay exact."
-)]
-pub(in crate::format::json) fn ratio(numerator: u64, denominator: u64) -> f64 {
-    if denominator == 0 {
-        0.0
-    } else {
-        (numerator as f64 / denominator as f64).clamp(0.0, 1.0)
-    }
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct CodenameDto {
@@ -340,4 +328,16 @@ struct SessionSpanDto {
     #[serde(with = "time::serde::rfc3339")]
     ended_at: OffsetDateTime,
     duration_ms: u64,
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Ratios are approximate; integer counters stay exact."
+)]
+pub(in crate::format::json) fn ratio(numerator: u64, denominator: u64) -> f64 {
+    if denominator == 0 {
+        0.0
+    } else {
+        (numerator as f64 / denominator as f64).clamp(0.0, 1.0)
+    }
 }

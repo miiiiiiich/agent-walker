@@ -1,17 +1,17 @@
 //! Pricing comes from `LiteLLM`'s community pricing database, so rate changes
 //! are tracked upstream without a release.
 
+mod billing;
+mod litellm;
+mod remote;
+mod validate;
+
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Billing, CostTally, TokenUsage, UsageGranularity};
-
-mod billing;
-mod litellm;
-mod remote;
-mod validate;
 
 pub(crate) use remote::spawn_pricing_refresh;
 
@@ -131,16 +131,6 @@ impl RateCard {
     }
 }
 
-/// The threshold measures the whole prompt. `input_tokens` is fresh input
-/// only, and counting just that would leave a mostly-cached long call at
-/// base rates.
-const fn prompt_tokens(usage: &TokenUsage) -> u64 {
-    usage
-        .input_tokens
-        .saturating_add(usage.cache_read_input_tokens)
-        .saturating_add(usage.cache_creation_input_tokens)
-}
-
 #[derive(Deserialize)]
 struct Snapshot {
     #[serde(rename = "_fetched", default)]
@@ -152,6 +142,59 @@ struct Snapshot {
     /// Model name as logged -> its pricing, or `None` when nothing matches.
     #[serde(skip)]
     resolved: RwLock<HashMap<String, Option<ModelPricing>>>,
+}
+
+impl Snapshot {
+    /// Every usage event looks its model up, and a name with no exact key
+    /// scans the whole table; each distinct name is resolved once per
+    /// snapshot instead.
+    fn resolve(&self, model_name: &str) -> Option<ModelPricing> {
+        if let Some(resolved) = self
+            .resolved
+            .read()
+            .ok()
+            .and_then(|memo| memo.get(model_name).copied())
+        {
+            return resolved;
+        }
+        let resolved = self.match_name(model_name);
+        if let Ok(mut memo) = self.resolved.write() {
+            memo.insert(model_name.to_owned(), resolved);
+        }
+        resolved
+    }
+
+    /// Exact snapshot match first, then the longest snapshot key the name
+    /// extends with a date suffix (`claude-sonnet-4-5-20250929` ->
+    /// `claude-sonnet-4-5`) or the `-latest` alias (`claude-sonnet-4-5-latest`).
+    /// A plain word suffix (`gemini-pro-default`) must not match a shorter
+    /// base key. Retry dotted version segments as dashed only as a fallback,
+    /// so ids whose pricing keys genuinely contain dots (`gpt-3.5-turbo`)
+    /// resolve exactly first.
+    fn match_name(&self, model_name: &str) -> Option<ModelPricing> {
+        let mut name = normalize(model_name);
+        if name == "codex" || name == "openai" || name == "codex-auto-review" {
+            CODEX_DEFAULT_MODEL.clone_into(&mut name);
+        }
+        if let Some(pricing) = lookup(self, &name) {
+            return Some(pricing);
+        }
+        let dashed = name.replace('.', "-");
+        if dashed != name {
+            return lookup(self, &dashed);
+        }
+        None
+    }
+}
+
+/// The threshold measures the whole prompt. `input_tokens` is fresh input
+/// only, and counting just that would leave a mostly-cached long call at
+/// base rates.
+const fn prompt_tokens(usage: &TokenUsage) -> u64 {
+    usage
+        .input_tokens
+        .saturating_add(usage.cache_read_input_tokens)
+        .saturating_add(usage.cache_creation_input_tokens)
 }
 
 fn loaded() -> &'static RwLock<Option<Snapshot>> {
@@ -220,49 +263,6 @@ pub fn pricing_for(model_name: &str) -> Option<Pricing> {
 
 fn model_pricing(model_name: &str) -> Option<ModelPricing> {
     loaded().read().ok()?.as_ref()?.resolve(model_name)
-}
-
-impl Snapshot {
-    /// Every usage event looks its model up, and a name with no exact key
-    /// scans the whole table; each distinct name is resolved once per
-    /// snapshot instead.
-    fn resolve(&self, model_name: &str) -> Option<ModelPricing> {
-        if let Some(resolved) = self
-            .resolved
-            .read()
-            .ok()
-            .and_then(|memo| memo.get(model_name).copied())
-        {
-            return resolved;
-        }
-        let resolved = self.match_name(model_name);
-        if let Ok(mut memo) = self.resolved.write() {
-            memo.insert(model_name.to_owned(), resolved);
-        }
-        resolved
-    }
-
-    /// Exact snapshot match first, then the longest snapshot key the name
-    /// extends with a date suffix (`claude-sonnet-4-5-20250929` ->
-    /// `claude-sonnet-4-5`) or the `-latest` alias (`claude-sonnet-4-5-latest`).
-    /// A plain word suffix (`gemini-pro-default`) must not match a shorter
-    /// base key. Retry dotted version segments as dashed only as a fallback,
-    /// so ids whose pricing keys genuinely contain dots (`gpt-3.5-turbo`)
-    /// resolve exactly first.
-    fn match_name(&self, model_name: &str) -> Option<ModelPricing> {
-        let mut name = normalize(model_name);
-        if name == "codex" || name == "openai" || name == "codex-auto-review" {
-            CODEX_DEFAULT_MODEL.clone_into(&mut name);
-        }
-        if let Some(pricing) = lookup(self, &name) {
-            return Some(pricing);
-        }
-        let dashed = name.replace('.', "-");
-        if dashed != name {
-            return lookup(self, &dashed);
-        }
-        None
-    }
 }
 
 fn lookup(snapshot: &Snapshot, name: &str) -> Option<ModelPricing> {

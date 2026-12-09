@@ -45,10 +45,6 @@ const MAX_RETURNED_BYTES: u64 = 1 << 30;
 /// VM instructions between deadline checks.
 const BUDGET_CHECK_OPS: i32 = 10_000;
 
-pub(in crate::collector) fn read_deadline() -> Instant {
-    Instant::now() + READ_BUDGET
-}
-
 /// A read-only connection plus what its queries may still return.
 pub(in crate::collector) struct Store {
     conn: Connection,
@@ -61,61 +57,6 @@ impl Deref for Store {
     fn deref(&self) -> &Connection {
         &self.conn
     }
-}
-
-/// Opens `path` read-only. SQLite resolves symlinks and works on the files
-/// beside the target, so those are checked right before the open: the store
-/// and any `-wal`, `-shm` or `-journal` must be regular files, and on unix
-/// have one link. Opening a FIFO blocks forever, and SQLite opens `-shm`
-/// read-write and truncates it even on a read-only connection, so a `-shm`
-/// hard-linked to another file would destroy that file. The schema is not
-/// trusted (`trusted_schema = OFF`), nothing can be written (`query_only`),
-/// and every query is interrupted once `deadline` passes.
-pub(in crate::collector) fn open_store(path: &Path, deadline: Instant) -> Option<Store> {
-    open_with_return_cap(path, deadline, MAX_RETURNED_BYTES)
-}
-
-fn open_with_return_cap(path: &Path, deadline: Instant, max_returned: u64) -> Option<Store> {
-    if Instant::now() >= deadline {
-        return None;
-    }
-    let path = fs::canonicalize(path).ok()?;
-    if !sole_regular_file(&fs::symlink_metadata(&path).ok()?) {
-        return None;
-    }
-    for suffix in ["-wal", "-shm", "-journal"] {
-        match fs::symlink_metadata(sidecar(&path, suffix)) {
-            Ok(meta) if sole_regular_file(&meta) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            _ => return None,
-        }
-    }
-    let mut conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
-    // Rides out the agent's brief write locks instead of failing at once.
-    _ = conn.busy_timeout(Duration::from_millis(500));
-    conn.pragma_update(None, "trusted_schema", false).ok()?;
-    conn.pragma_update(None, "query_only", true).ok()?;
-    conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
-        .ok()?;
-    conn.progress_handler(BUDGET_CHECK_OPS, Some(move || Instant::now() >= deadline))
-        .ok()?;
-    Some(Store {
-        conn,
-        return_budget: Cell::new(max_returned),
-    })
-}
-
-#[cfg(unix)]
-fn sole_regular_file(meta: &Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-
-    meta.is_file() && meta.nlink() == 1
-}
-
-/// Windows exposes no stable link count, so only the file type is checked.
-#[cfg(not(unix))]
-fn sole_regular_file(meta: &Metadata) -> bool {
-    meta.is_file()
 }
 
 impl Store {
@@ -172,6 +113,65 @@ impl Store {
     pub(in crate::collector) const fn spent(&self) -> bool {
         self.return_budget.get() == 0
     }
+}
+
+pub(in crate::collector) fn read_deadline() -> Instant {
+    Instant::now() + READ_BUDGET
+}
+
+/// Opens `path` read-only. SQLite resolves symlinks and works on the files
+/// beside the target, so those are checked right before the open: the store
+/// and any `-wal`, `-shm` or `-journal` must be regular files, and on unix
+/// have one link. Opening a FIFO blocks forever, and SQLite opens `-shm`
+/// read-write and truncates it even on a read-only connection, so a `-shm`
+/// hard-linked to another file would destroy that file. The schema is not
+/// trusted (`trusted_schema = OFF`), nothing can be written (`query_only`),
+/// and every query is interrupted once `deadline` passes.
+pub(in crate::collector) fn open_store(path: &Path, deadline: Instant) -> Option<Store> {
+    open_with_return_cap(path, deadline, MAX_RETURNED_BYTES)
+}
+
+fn open_with_return_cap(path: &Path, deadline: Instant, max_returned: u64) -> Option<Store> {
+    if Instant::now() >= deadline {
+        return None;
+    }
+    let path = fs::canonicalize(path).ok()?;
+    if !sole_regular_file(&fs::symlink_metadata(&path).ok()?) {
+        return None;
+    }
+    for suffix in ["-wal", "-shm", "-journal"] {
+        match fs::symlink_metadata(sidecar(&path, suffix)) {
+            Ok(meta) if sole_regular_file(&meta) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            _ => return None,
+        }
+    }
+    let mut conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    // Rides out the agent's brief write locks instead of failing at once.
+    _ = conn.busy_timeout(Duration::from_millis(500));
+    conn.pragma_update(None, "trusted_schema", false).ok()?;
+    conn.pragma_update(None, "query_only", true).ok()?;
+    conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
+        .ok()?;
+    conn.progress_handler(BUDGET_CHECK_OPS, Some(move || Instant::now() >= deadline))
+        .ok()?;
+    Some(Store {
+        conn,
+        return_budget: Cell::new(max_returned),
+    })
+}
+
+#[cfg(unix)]
+fn sole_regular_file(meta: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+
+    meta.is_file() && meta.nlink() == 1
+}
+
+/// Windows exposes no stable link count, so only the file type is checked.
+#[cfg(not(unix))]
+fn sole_regular_file(meta: &Metadata) -> bool {
+    meta.is_file()
 }
 
 fn sidecar(path: &Path, suffix: &str) -> PathBuf {

@@ -12,6 +12,13 @@ use crate::model::ToolEvent;
 use super::fork::Origin;
 use super::string_path;
 
+/// Leading tokens a command is resolved from. The command sits among the
+/// first few (after `env`, assignments or a shell's `-c`), so the rest is
+/// never split: a 48 MiB `cmd` of `a a a …` became ~25M owned strings.
+const MAX_COMMAND_TOKENS: usize = 64;
+
+const RUN_PREFIXES: [&str; 4] = ["env", "sudo", "time", "nice"];
+
 /// Code Mode's `exec` runs a script, and each shell command the script
 /// starts is an `item_completed` `CommandExecution` that names no call. The
 /// first command names the latest `exec` and each later one counts as its
@@ -198,11 +205,6 @@ fn command_name(command: &Value) -> Option<String> {
     basename(effective_command(&tokens)?)
 }
 
-/// Leading tokens a command is resolved from. The command sits among the
-/// first few (after `env`, assignments or a shell's `-c`), so the rest is
-/// never split: a 48 MiB `cmd` of `a a a …` became ~25M owned strings.
-const MAX_COMMAND_TOKENS: usize = 64;
-
 fn command_tokens(command: &Value) -> Option<Vec<&str>> {
     let tokens: Vec<&str> = match command {
         Value::Array(items) => items
@@ -219,8 +221,6 @@ fn command_tokens(command: &Value) -> Option<Vec<&str>> {
 fn is_shell_command_flag(token: &str) -> bool {
     token.starts_with('-') && !token.starts_with("--") && token.contains('c')
 }
-
-const RUN_PREFIXES: [&str; 4] = ["env", "sudo", "time", "nice"];
 
 fn is_var_assignment(token: &str) -> bool {
     let Some((name, _)) = token.split_once('=') else {

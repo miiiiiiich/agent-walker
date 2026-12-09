@@ -3,40 +3,6 @@ use std::io::{self, Write};
 use serde::Serialize;
 use serde_json::ser::{CharEscape, Formatter, PrettyFormatter, Serializer};
 
-/// `serde_json::to_writer_pretty`, except that `must_escape` code points
-/// inside strings are written as `\uXXXX`.
-pub(in crate::format::json) fn to_writer_pretty<W: Write, T: ?Sized + Serialize>(
-    writer: W,
-    value: &T,
-) -> serde_json::Result<()> {
-    let mut serializer =
-        Serializer::with_formatter(writer, EscapeInvisible(PrettyFormatter::new()));
-    value.serialize(&mut serializer)
-}
-
-// Skill, subagent, project and model names come from files a cloned repo
-// controls, and `--json` is often printed straight to a terminal. serde_json
-// escapes only C0 controls, so DEL, C1 (raw U+009B is CSI on xterm/VTE), bidi
-// overrides and zero-width characters would reach the terminal raw. The
-// export is also fed to LLMs, where tag characters (U+E0000 block) carry text
-// a human reviewer cannot see, and U+2028/U+2029 break JavaScript consumers.
-// Escaping rather than stripping keeps every parsed value identical.
-pub(crate) const fn must_escape(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{7f}'..='\u{9f}'
-            | '\u{61c}'
-            | '\u{200b}'..='\u{200f}'
-            | '\u{2028}'..='\u{202e}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{2069}'
-            | '\u{feff}'
-            | '\u{e0000}'..='\u{e007f}'
-    )
-}
-
-struct EscapeInvisible<F>(F);
-
 macro_rules! delegate {
     ($($method:ident($($arg:ident: $ty:ty),*);)*) => {$(
         fn $method<W: ?Sized + Write>(&mut self, writer: &mut W $(, $arg: $ty)*) -> io::Result<()> {
@@ -44,6 +10,8 @@ macro_rules! delegate {
         }
     )*};
 }
+
+struct EscapeInvisible<F>(F);
 
 // Every other method forwards, so the output stays byte-identical to the
 // wrapped formatter wherever no escape is needed.
@@ -100,4 +68,36 @@ impl<F: Formatter> Formatter for EscapeInvisible<F> {
         }
         Ok(())
     }
+}
+
+/// `serde_json::to_writer_pretty`, except that `must_escape` code points
+/// inside strings are written as `\uXXXX`.
+pub(in crate::format::json) fn to_writer_pretty<W: Write, T: ?Sized + Serialize>(
+    writer: W,
+    value: &T,
+) -> serde_json::Result<()> {
+    let mut serializer =
+        Serializer::with_formatter(writer, EscapeInvisible(PrettyFormatter::new()));
+    value.serialize(&mut serializer)
+}
+
+// Skill, subagent, project and model names come from files a cloned repo
+// controls, and `--json` is often printed straight to a terminal. serde_json
+// escapes only C0 controls, so DEL, C1 (raw U+009B is CSI on xterm/VTE), bidi
+// overrides and zero-width characters would reach the terminal raw. The
+// export is also fed to LLMs, where tag characters (U+E0000 block) carry text
+// a human reviewer cannot see, and U+2028/U+2029 break JavaScript consumers.
+// Escaping rather than stripping keeps every parsed value identical.
+pub(crate) const fn must_escape(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{7f}'..='\u{9f}'
+            | '\u{61c}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{feff}'
+            | '\u{e0000}'..='\u{e007f}'
+    )
 }

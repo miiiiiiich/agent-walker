@@ -2,6 +2,8 @@
 //! table is fetched from a repository this tool does not control, so
 //! nothing else in it is built in memory: a field, an entry or a whole value
 //! that pricing does not read is skipped while it is parsed.
+mod multipliers;
+
 use std::collections::HashSet;
 use std::fmt;
 use std::marker::PhantomData;
@@ -10,8 +12,6 @@ use serde::de::{Deserialize, Deserializer, Error, IgnoredAny, MapAccess, SeqAcce
 
 use crate::cost::validate::{MAX_TABLE_ENTRIES, MIN_TIER_PROMPT_TOKENS};
 use crate::model::ServiceTier;
-
-mod multipliers;
 
 pub(in crate::cost) use multipliers::Multipliers;
 
@@ -33,6 +33,12 @@ const RATE_FIELDS: [(&str, usize); 5] = [
 /// Well over the thresholds any model lists; past it the entry's tiers are
 /// dropped rather than kept growing.
 const MAX_TIERS_PER_ENTRY: usize = 4;
+
+/// Provider prefixes stripped to a bare id. `LiteLLM` lists some models only
+/// under them (`xai/grok-4.5`, `gemini/gemini-4-argon`, no bare key); dropped
+/// like other variants, those models showed as unpriced, which blanks the
+/// total.
+const STRIPPED_PREFIXES: [&str; 2] = ["xai/", "gemini/"];
 
 /// Each slot holds the listed number, in bounds or not; a value that is not
 /// a number counts as unlisted.
@@ -70,26 +76,6 @@ pub(in crate::cost) struct Entry {
 /// then the models listed only under a stripped prefix.
 pub(in crate::cost) struct Table(pub(in crate::cost) Vec<(String, Entry)>);
 
-/// Provider prefixes stripped to a bare id. `LiteLLM` lists some models only
-/// under them (`xai/grok-4.5`, `gemini/gemini-4-argon`, no bare key); dropped
-/// like other variants, those models showed as unpriced, which blanks the
-/// total.
-const STRIPPED_PREFIXES: [&str; 2] = ["xai/", "gemini/"];
-
-/// The bare id, and whether a prefix was stripped to get it. Other
-/// provider/region variants are dropped in favor of bare model ids.
-fn bare_id(key: &str) -> Option<(&str, bool)> {
-    let stripped = STRIPPED_PREFIXES
-        .iter()
-        .find_map(|prefix| key.strip_prefix(prefix));
-    let id = stripped.unwrap_or(key);
-    let variant = id.contains('/')
-        || ["anthropic.", "global.", "us.", "eu.", "au.", "apac."]
-            .iter()
-            .any(|prefix| id.starts_with(prefix));
-    (!variant).then_some((id, stripped.is_some()))
-}
-
 enum Slot<'src> {
     Base(usize),
     Tier {
@@ -97,49 +83,6 @@ enum Slot<'src> {
         label: &'src str,
         above_prompt_tokens: u64,
     },
-}
-
-/// The service tier a key prices, and the key without its suffix. The
-/// suffix ends the key, after any long-context label:
-/// `input_cost_per_token_above_272k_tokens_priority`.
-fn service_tier(key: &str) -> (ServiceTier, &str) {
-    if let Some(field) = key.strip_suffix("_priority") {
-        return (ServiceTier::Priority, field);
-    }
-    if let Some(field) = key.strip_suffix("_ultrafast") {
-        return (ServiceTier::Ultrafast, field);
-    }
-    (ServiceTier::Standard, key)
-}
-
-fn slot(key: &str) -> Option<Slot<'_>> {
-    for (field, slot) in RATE_FIELDS {
-        if key == field {
-            return Some(Slot::Base(slot));
-        }
-        let Some(label) = key
-            .strip_prefix(field)
-            .and_then(|rest| rest.strip_prefix("_above_"))
-            .and_then(|rest| rest.strip_suffix("_tokens"))
-        else {
-            continue;
-        };
-        let above_prompt_tokens = match label.strip_suffix('k') {
-            Some(thousands) => thousands
-                .parse::<u64>()
-                .ok()
-                .and_then(|tokens| tokens.checked_mul(1_000)),
-            None => label.parse::<u64>().ok(),
-        };
-        if let Some(above_prompt_tokens) = above_prompt_tokens {
-            return (above_prompt_tokens >= MIN_TIER_PROMPT_TOKENS).then_some(Slot::Tier {
-                slot,
-                label,
-                above_prompt_tokens,
-            });
-        }
-    }
-    None
 }
 
 impl Entry {
@@ -251,12 +194,6 @@ impl<'de> Visitor<'de> for ScalarVisitor {
 /// skipped unbuilt and reads as the default.
 trait FromObject: Default {
     fn read<'de, A: MapAccess<'de>>(map: A) -> Result<Self, A::Error>;
-}
-
-fn object_or_default<'de, D: Deserializer<'de>, T: FromObject>(
-    deserializer: D,
-) -> Result<T, D::Error> {
-    deserializer.deserialize_any(ObjectVisitor(PhantomData))
 }
 
 struct ObjectVisitor<T>(PhantomData<T>);
@@ -400,6 +337,69 @@ impl<'de> Visitor<'de> for TableVisitor {
         entries.extend(prefixed.into_iter().filter(|(id, _)| !bare.contains(id)));
         Ok(Table(entries))
     }
+}
+
+/// The bare id, and whether a prefix was stripped to get it. Other
+/// provider/region variants are dropped in favor of bare model ids.
+fn bare_id(key: &str) -> Option<(&str, bool)> {
+    let stripped = STRIPPED_PREFIXES
+        .iter()
+        .find_map(|prefix| key.strip_prefix(prefix));
+    let id = stripped.unwrap_or(key);
+    let variant = id.contains('/')
+        || ["anthropic.", "global.", "us.", "eu.", "au.", "apac."]
+            .iter()
+            .any(|prefix| id.starts_with(prefix));
+    (!variant).then_some((id, stripped.is_some()))
+}
+
+/// The service tier a key prices, and the key without its suffix. The
+/// suffix ends the key, after any long-context label:
+/// `input_cost_per_token_above_272k_tokens_priority`.
+fn service_tier(key: &str) -> (ServiceTier, &str) {
+    if let Some(field) = key.strip_suffix("_priority") {
+        return (ServiceTier::Priority, field);
+    }
+    if let Some(field) = key.strip_suffix("_ultrafast") {
+        return (ServiceTier::Ultrafast, field);
+    }
+    (ServiceTier::Standard, key)
+}
+
+fn slot(key: &str) -> Option<Slot<'_>> {
+    for (field, slot) in RATE_FIELDS {
+        if key == field {
+            return Some(Slot::Base(slot));
+        }
+        let Some(label) = key
+            .strip_prefix(field)
+            .and_then(|rest| rest.strip_prefix("_above_"))
+            .and_then(|rest| rest.strip_suffix("_tokens"))
+        else {
+            continue;
+        };
+        let above_prompt_tokens = match label.strip_suffix('k') {
+            Some(thousands) => thousands
+                .parse::<u64>()
+                .ok()
+                .and_then(|tokens| tokens.checked_mul(1_000)),
+            None => label.parse::<u64>().ok(),
+        };
+        if let Some(above_prompt_tokens) = above_prompt_tokens {
+            return (above_prompt_tokens >= MIN_TIER_PROMPT_TOKENS).then_some(Slot::Tier {
+                slot,
+                label,
+                above_prompt_tokens,
+            });
+        }
+    }
+    None
+}
+
+fn object_or_default<'de, D: Deserializer<'de>, T: FromObject>(
+    deserializer: D,
+) -> Result<T, D::Error> {
+    deserializer.deserialize_any(ObjectVisitor(PhantomData))
 }
 
 #[cfg(test)]

@@ -5,6 +5,9 @@ use time::{Date, OffsetDateTime, UtcOffset};
 use crate::model::{Collection, DurationBucket, DurationEvent, DurationSummary, SessionSpan};
 use crate::timestamp::local_date;
 
+/// A turn this long ran with nobody at the keyboard: the card's "20m+ runs".
+pub(crate) const LONG_TURN_MS: u64 = 20 * 60 * 1_000;
+
 pub(super) fn longest_session_span(
     collection: &Collection,
     period_start: Date,
@@ -42,9 +45,6 @@ pub(super) fn longest_session_span(
         // then go to the latest start, which fixes the end as well.
         .max_by_key(|span| (span.ended_at - span.started_at, span.started_at))
 }
-
-/// A turn this long ran with nobody at the keyboard: the card's "20m+ runs".
-pub(crate) const LONG_TURN_MS: u64 = 20 * 60 * 1_000;
 
 fn turns_in_period(
     collection: &Collection,

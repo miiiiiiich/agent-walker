@@ -2,12 +2,6 @@ use std::str;
 
 use crate::collector::ident::ident;
 
-pub(in crate::collector::agy) fn proto_timestamp_ms(ts: &[u8]) -> Option<i64> {
-    let seconds = i64::try_from(varint_field(ts, 1)?).ok()?;
-    let nanos = i64::try_from(varint_field(ts, 2).unwrap_or(0)).ok()?;
-    seconds.checked_mul(1000)?.checked_add(nanos / 1_000_000)
-}
-
 enum Wire<'buf> {
     Varint(u64),
     Len(&'buf [u8]),
@@ -68,6 +62,12 @@ impl<'buf> ProtoReader<'buf> {
         };
         Some((tag >> 3, wire))
     }
+}
+
+pub(in crate::collector::agy) fn proto_timestamp_ms(ts: &[u8]) -> Option<i64> {
+    let seconds = i64::try_from(varint_field(ts, 1)?).ok()?;
+    let nanos = i64::try_from(varint_field(ts, 2).unwrap_or(0)).ok()?;
+    seconds.checked_mul(1000)?.checked_add(nanos / 1_000_000)
 }
 
 pub(in crate::collector::agy) fn message_field(buf: &[u8], field: u64) -> Option<&[u8]> {

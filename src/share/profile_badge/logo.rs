@@ -17,6 +17,32 @@ const EPSILON: f64 = 0.6;
 const MARGIN: f64 = 0.04;
 const MIN_RING_AREA: f64 = 0.5;
 
+/// The square, in the art's 1024 space, that the logo's viewBox shows.
+pub(in crate::share::profile_badge) struct Frame {
+    pub(in crate::share::profile_badge) x0: f64,
+    pub(in crate::share::profile_badge) y0: f64,
+    pub(in crate::share::profile_badge) side: f64,
+}
+
+impl Frame {
+    pub(in crate::share::profile_badge) fn around(rings: &[Vec<Point>]) -> Self {
+        let mut low = [f64::INFINITY; 2];
+        let mut high = [f64::NEG_INFINITY; 2];
+        for point in rings.iter().flatten() {
+            for ((lowest, highest), &value) in low.iter_mut().zip(&mut high).zip(point) {
+                *lowest = lowest.min(value);
+                *highest = highest.max(value);
+            }
+        }
+        let side = (high[0] - low[0]).max(high[1] - low[1]) * (1.0 + 2.0 * MARGIN);
+        Self {
+            x0: low[0].midpoint(high[0]) - side / 2.0,
+            y0: low[1].midpoint(high[1]) - side / 2.0,
+            side,
+        }
+    }
+}
+
 pub(in crate::share::profile_badge) fn svg(animal: &str, color: &str) -> Result<String> {
     let art = badge_art::badge_inner(animal).with_context(|| format!("no art for {animal}"))?;
     let rings = flatten::rings(art).with_context(|| format!("read the {animal} art"))?;
@@ -45,32 +71,6 @@ fn simplify(ring: &[Point], frame: &Frame) -> Option<Vec<GridPoint>> {
     // Point order is kept: holes are drawn by winding the other way under the
     // default nonzero fill.
     (points.len() >= 3 && signed_area(&points).abs() >= MIN_RING_AREA).then_some(points)
-}
-
-/// The square, in the art's 1024 space, that the logo's viewBox shows.
-pub(in crate::share::profile_badge) struct Frame {
-    pub(in crate::share::profile_badge) x0: f64,
-    pub(in crate::share::profile_badge) y0: f64,
-    pub(in crate::share::profile_badge) side: f64,
-}
-
-impl Frame {
-    pub(in crate::share::profile_badge) fn around(rings: &[Vec<Point>]) -> Self {
-        let mut low = [f64::INFINITY; 2];
-        let mut high = [f64::NEG_INFINITY; 2];
-        for point in rings.iter().flatten() {
-            for ((lowest, highest), &value) in low.iter_mut().zip(&mut high).zip(point) {
-                *lowest = lowest.min(value);
-                *highest = highest.max(value);
-            }
-        }
-        let side = (high[0] - low[0]).max(high[1] - low[1]) * (1.0 + 2.0 * MARGIN);
-        Self {
-            x0: low[0].midpoint(high[0]) - side / 2.0,
-            y0: low[1].midpoint(high[1]) - side / 2.0,
-            side,
-        }
-    }
 }
 
 #[expect(

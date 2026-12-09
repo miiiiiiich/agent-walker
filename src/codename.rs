@@ -18,6 +18,28 @@ use std::iter;
 
 use crate::model::Summary;
 
+const LADDER: [(Rank, f64, &[&str]); 7] = [
+    (Rank::SS, 750_000_000.0, &["Orca", "Hawk", "Puma", "Lion"]),
+    (Rank::S, 400_000_000.0, &["Whale", "Raven", "Bear", "Wolf"]),
+    (
+        Rank::A,
+        220_000_000.0,
+        &["Octopus", "Gull", "Kangaroo", "Doberman"],
+    ),
+    (Rank::B, 120_000_000.0, &["Eel", "Swallow", "Deer", "Hound"]),
+    (Rank::C, 45_000_000.0, &["Piranha", "Cat", "Fox"]),
+    (Rank::D, 12_000_000.0, &["Bee", "Scorpion"]),
+    (Rank::E, 3_000_000.0, &["Firefly", "Butterfly"]),
+];
+
+const SS_LION_MIN: f64 = 1_000_000_000.0;
+
+const FLOOR_ANIMAL: &str = "Ant";
+
+const FLOOR_MIN_DAYS: usize = 3;
+
+const OPS_DOMINANCE_PT: f64 = 15.0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rank {
     SS,
@@ -83,28 +105,6 @@ impl Codename {
         format!("{} {}", self.ops, self.animal)
     }
 }
-
-const LADDER: [(Rank, f64, &[&str]); 7] = [
-    (Rank::SS, 750_000_000.0, &["Orca", "Hawk", "Puma", "Lion"]),
-    (Rank::S, 400_000_000.0, &["Whale", "Raven", "Bear", "Wolf"]),
-    (
-        Rank::A,
-        220_000_000.0,
-        &["Octopus", "Gull", "Kangaroo", "Doberman"],
-    ),
-    (Rank::B, 120_000_000.0, &["Eel", "Swallow", "Deer", "Hound"]),
-    (Rank::C, 45_000_000.0, &["Piranha", "Cat", "Fox"]),
-    (Rank::D, 12_000_000.0, &["Bee", "Scorpion"]),
-    (Rank::E, 3_000_000.0, &["Firefly", "Butterfly"]),
-];
-
-const SS_LION_MIN: f64 = 1_000_000_000.0;
-
-const FLOOR_ANIMAL: &str = "Ant";
-
-const FLOOR_MIN_DAYS: usize = 3;
-
-const OPS_DOMINANCE_PT: f64 = 15.0;
 
 /// Public entry: derive the codename for a summary. Computed on demand at
 /// display time, never stored, so the analyzer stays free of vanity logic.

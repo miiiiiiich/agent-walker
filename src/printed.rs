@@ -1,5 +1,10 @@
 //! What the commands that print and exit write to the terminal.
 
+mod clean;
+#[cfg(test)]
+mod tests;
+mod text;
+
 use std::env;
 use std::io::{self, ErrorKind, IsTerminal as _, Write};
 
@@ -7,16 +12,11 @@ use anyhow::{Context as _, Result};
 use crossterm::terminal;
 use ratatui::text::Line;
 
-mod clean;
-#[cfg(test)]
-mod tests;
-mod text;
+pub(crate) use clean::clean;
 
 /// Narrower terminals draw at this width: below it a row cannot hold an ordinary value.
 const MIN_WIDTH: u16 = 24;
 const DEFAULT_WIDTH: u16 = 80;
-
-pub(crate) use clean::clean;
 
 pub(crate) struct Output {
     pub(crate) width: u16,

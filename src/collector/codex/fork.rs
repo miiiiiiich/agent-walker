@@ -6,35 +6,6 @@ use crate::model::SourceKind;
 
 use super::string_path;
 
-/// A `history_base` fork has no copied burst; skipping its first second would
-/// drop its own rows.
-pub(super) fn is_copied_fork(session_meta: &Value) -> bool {
-    let payload = session_meta.get("payload");
-    payload
-        .and_then(|payload| payload.get("forked_from_id"))
-        .is_some_and(|id| !id.is_null())
-        && payload
-            .and_then(|payload| payload.get("history_base"))
-            .is_none_or(Value::is_null)
-}
-
-/// Matching only the fork's own second counts a copy that spills into the
-/// next second twice. Subtracting instead of adding a second keeps a fork at
-/// the last representable instant from panicking.
-pub(super) fn in_fork_burst(fork: OffsetDateTime, at: OffsetDateTime) -> bool {
-    at.unix_timestamp() >= fork.unix_timestamp() && at - fork < Duration::SECOND
-}
-
-/// A row at or past `subagent_history_start_ordinal` is the child's own,
-/// even stamped inside the fork window. The mark only exempts rows from the
-/// window, never replaces it: Codex's rollout migration rewrote some children
-/// with the mark past their last row, which would make every row a copy.
-pub(super) fn starts_own_history(row: &Value, own_history_start: Option<u64>) -> bool {
-    own_history_start
-        .zip(row.get("ordinal").and_then(Value::as_u64))
-        .is_some_and(|(start, ordinal)| ordinal >= start)
-}
-
 /// Read from the first `session_meta` only: a fork child's second one is the
 /// parent's copy and would make the child a main session.
 #[derive(Default)]
@@ -74,6 +45,35 @@ impl Origin {
             SourceKind::Main
         }
     }
+}
+
+/// A `history_base` fork has no copied burst; skipping its first second would
+/// drop its own rows.
+pub(super) fn is_copied_fork(session_meta: &Value) -> bool {
+    let payload = session_meta.get("payload");
+    payload
+        .and_then(|payload| payload.get("forked_from_id"))
+        .is_some_and(|id| !id.is_null())
+        && payload
+            .and_then(|payload| payload.get("history_base"))
+            .is_none_or(Value::is_null)
+}
+
+/// Matching only the fork's own second counts a copy that spills into the
+/// next second twice. Subtracting instead of adding a second keeps a fork at
+/// the last representable instant from panicking.
+pub(super) fn in_fork_burst(fork: OffsetDateTime, at: OffsetDateTime) -> bool {
+    at.unix_timestamp() >= fork.unix_timestamp() && at - fork < Duration::SECOND
+}
+
+/// A row at or past `subagent_history_start_ordinal` is the child's own,
+/// even stamped inside the fork window. The mark only exempts rows from the
+/// window, never replaces it: Codex's rollout migration rewrote some children
+/// with the mark past their last row, which would make every row a copy.
+pub(super) fn starts_own_history(row: &Value, own_history_start: Option<u64>) -> bool {
+    own_history_start
+        .zip(row.get("ordinal").and_then(Value::as_u64))
+        .is_some_and(|(start, ordinal)| ordinal >= start)
 }
 
 /// `session_id` names the root thread. Older CLIs wrote the thread's own id

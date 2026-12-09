@@ -6,19 +6,9 @@ use std::mem;
 
 use anyhow::{Context as _, Result, bail, ensure};
 
-pub(in crate::share::profile_badge) type Point = [f64; 2];
-
 const CUBIC_SAMPLES: u8 = 8;
 
-pub(in crate::share::profile_badge) fn rings(art: &str) -> Result<Vec<Vec<Point>>> {
-    let transform = Transform::parse(art)?;
-    let mut rings = Vec::new();
-    for data in path_data(art) {
-        rings.extend(parse(data?, &transform)?);
-    }
-    ensure!(!rings.is_empty(), "the art has no closed shape");
-    Ok(rings)
-}
+pub(in crate::share::profile_badge) type Point = [f64; 2];
 
 struct Transform {
     translate: Point,
@@ -59,6 +49,22 @@ impl Transform {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Token {
+    Command(u8),
+    Number(f64),
+}
+
+pub(in crate::share::profile_badge) fn rings(art: &str) -> Result<Vec<Vec<Point>>> {
+    let transform = Transform::parse(art)?;
+    let mut rings = Vec::new();
+    for data in path_data(art) {
+        rings.extend(parse(data?, &transform)?);
+    }
+    ensure!(!rings.is_empty(), "the art has no closed shape");
+    Ok(rings)
+}
+
 fn pair(text: &str) -> Result<Point> {
     let (x, y) = text
         .split_once(',')
@@ -86,12 +92,6 @@ fn path_data(art: &str) -> impl Iterator<Item = Result<&str>> {
                 .map(|(data, _)| data)
                 .context("unterminated path data")
         })
-}
-
-#[derive(Clone, Copy)]
-enum Token {
-    Command(u8),
-    Number(f64),
 }
 
 fn tokens(data: &str) -> Result<Vec<Token>> {

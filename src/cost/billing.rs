@@ -35,6 +35,28 @@ mod tests {
     use crate::cost::{SNAPSHOT_FORMAT, Snapshot, litellm, parse_snapshot_json};
     use crate::model::{TokenUsage, UsageGranularity};
 
+    const FAST: Billing = Billing {
+        tier: ServiceTier::Fast,
+        us_only: false,
+    };
+    const US: Billing = Billing {
+        tier: ServiceTier::Standard,
+        us_only: true,
+    };
+    const FAST_US: Billing = Billing {
+        tier: ServiceTier::Fast,
+        us_only: true,
+    };
+
+    const PRIORITY: Billing = Billing {
+        tier: ServiceTier::Priority,
+        us_only: false,
+    };
+    const ULTRAFAST: Billing = Billing {
+        tier: ServiceTier::Ultrafast,
+        us_only: false,
+    };
+
     /// Through the stored form, as every fetch is: the table is filtered,
     /// written as the snapshot and read back before it prices anything.
     fn stored(table: &serde_json::Value) -> Snapshot {
@@ -80,19 +102,6 @@ mod tests {
             }
         })
     }
-
-    const FAST: Billing = Billing {
-        tier: ServiceTier::Fast,
-        us_only: false,
-    };
-    const US: Billing = Billing {
-        tier: ServiceTier::Standard,
-        us_only: true,
-    };
-    const FAST_US: Billing = Billing {
-        tier: ServiceTier::Fast,
-        us_only: true,
-    };
 
     /// Every rate scales, cache reads and both write rates included, and the
     /// two multipliers stack.
@@ -158,15 +167,6 @@ mod tests {
             }
         })
     }
-
-    const PRIORITY: Billing = Billing {
-        tier: ServiceTier::Priority,
-        us_only: false,
-    };
-    const ULTRAFAST: Billing = Billing {
-        tier: ServiceTier::Ultrafast,
-        us_only: false,
-    };
 
     /// A tier's calls pay its own rates, its own long-context rates past the
     /// threshold, and the standard rate for what the tier does not list.

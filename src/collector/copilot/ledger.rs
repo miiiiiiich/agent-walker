@@ -22,6 +22,20 @@ const CATCH_UP_PREFIX: &str = "usage-record:";
 /// coverage of the session's exits starts there too.
 const LIVE_SLACK: Duration = Duration::seconds(60);
 
+const CALL_COLUMNS: [&str; 11] = [
+    "id",
+    "session_id",
+    "model",
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "cache_write_tokens",
+    "reasoning_tokens",
+    "agent_id",
+    "initiator",
+    "created_at",
+];
+
 #[derive(Default)]
 pub(super) struct CallLedger {
     /// The rows' touches and read statistics; their calls join at the end.
@@ -54,23 +68,6 @@ struct Row {
 impl Row {
     fn key(&self) -> Option<&String> {
         self.call.as_ref()?.key.as_ref()
-    }
-}
-
-fn keys<'item>(rows: impl Iterator<Item = &'item Row>) -> HashSet<String> {
-    rows.filter_map(Row::key).cloned().collect()
-}
-
-/// A row goes with its call key, as calls go by key: another row holding
-/// the key loses its call too, and stays as evidence of where its
-/// session's calls are kept.
-fn drop_rows(rows: &mut Vec<Row>, gone: impl Fn(&Row) -> bool) {
-    let keys = keys(rows.iter().filter(|row| gone(row)));
-    rows.retain(|row| !gone(row));
-    for row in rows {
-        if row.key().is_some_and(|key| keys.contains(key)) {
-            row.call = None;
-        }
     }
 }
 
@@ -244,37 +241,6 @@ impl CallLedger {
     }
 }
 
-fn earliest(firsts: &mut HashMap<String, OffsetDateTime>, session: &str, time: OffsetDateTime) {
-    firsts
-        .entry(session.to_owned())
-        .and_modify(|first| *first = (*first).min(time))
-        .or_insert(time);
-}
-
-const CALL_COLUMNS: [&str; 11] = [
-    "id",
-    "session_id",
-    "model",
-    "input_tokens",
-    "output_tokens",
-    "cache_read_tokens",
-    "cache_write_tokens",
-    "reasoning_tokens",
-    "agent_id",
-    "initiator",
-    "created_at",
-];
-
-/// `event_id` is selected as NULL from a store that predates the column.
-fn calls_sql(event_id: &str) -> String {
-    format!(
-        "SELECT e.id, e.session_id, e.model, e.input_tokens, e.output_tokens, \
-         e.cache_read_tokens, e.cache_write_tokens, e.reasoning_tokens, e.agent_id, e.initiator, \
-         e.created_at, {event_id}, s.cwd \
-         FROM assistant_usage_events e LEFT JOIN sessions s ON s.id = e.session_id"
-    )
-}
-
 struct CallRow {
     id: i64,
     session_id: String,
@@ -284,6 +250,40 @@ struct CallRow {
     created_at: Option<String>,
     catch_up: bool,
     cwd: Option<String>,
+}
+
+fn keys<'item>(rows: impl Iterator<Item = &'item Row>) -> HashSet<String> {
+    rows.filter_map(Row::key).cloned().collect()
+}
+
+/// A row goes with its call key, as calls go by key: another row holding
+/// the key loses its call too, and stays as evidence of where its
+/// session's calls are kept.
+fn drop_rows(rows: &mut Vec<Row>, gone: impl Fn(&Row) -> bool) {
+    let keys = keys(rows.iter().filter(|row| gone(row)));
+    rows.retain(|row| !gone(row));
+    for row in rows {
+        if row.key().is_some_and(|key| keys.contains(key)) {
+            row.call = None;
+        }
+    }
+}
+
+fn earliest(firsts: &mut HashMap<String, OffsetDateTime>, session: &str, time: OffsetDateTime) {
+    firsts
+        .entry(session.to_owned())
+        .and_modify(|first| *first = (*first).min(time))
+        .or_insert(time);
+}
+
+/// `event_id` is selected as NULL from a store that predates the column.
+fn calls_sql(event_id: &str) -> String {
+    format!(
+        "SELECT e.id, e.session_id, e.model, e.input_tokens, e.output_tokens, \
+         e.cache_read_tokens, e.cache_write_tokens, e.reasoning_tokens, e.agent_id, e.initiator, \
+         e.created_at, {event_id}, s.cwd \
+         FROM assistant_usage_events e LEFT JOIN sessions s ON s.id = e.session_id"
+    )
 }
 
 /// Without both tables there is no ledger, as with a CLI that predates it.

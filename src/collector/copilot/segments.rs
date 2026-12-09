@@ -103,6 +103,8 @@ mod tests {
     use crate::collector::copilot::receipts::tests::receipt;
     use crate::collector::copilot::tests::{shutdown, total_volume, write_session};
 
+    const START: &str = r#"{"type":"session.start","id":"st-1","timestamp":"2026-07-27T09:00:00.000Z","data":{"context":{"cwd":"/Users/me/code/app"}}}"#;
+
     fn write_segment(root: &Path, session: &str, number: u64, lines: &str) {
         let path = root
             .join("session-state")
@@ -120,8 +122,6 @@ mod tests {
     fn replayed(line: &str) -> String {
         line.replacen(r#"{"type""#, r#"{"checkpoint":true,"type""#, 1)
     }
-
-    const START: &str = r#"{"type":"session.start","id":"st-1","timestamp":"2026-07-27T09:00:00.000Z","data":{"context":{"cwd":"/Users/me/code/app"}}}"#;
 
     fn tool(id: &str, at: &str) -> String {
         format!(

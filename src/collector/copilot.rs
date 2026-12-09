@@ -38,169 +38,6 @@ use sources::choose_sources;
 /// downstream sums of a handful of fields can never overflow u64.
 const MAX_SANE_TOKENS: u64 = 1 << 50;
 
-pub fn collect(
-    root: &Path,
-    mtime_floor: Option<SystemTime>,
-    use_cache: bool,
-    local_offset: UtcOffset,
-) -> Collection {
-    let mut collection = Collection::new(Provider::Copilot, root.to_path_buf());
-    let files = event_files(&root.join("session-state"), mtime_floor, &mut collection);
-    let mut per_file = parse_heads(files, use_cache, local_offset);
-    let forks = forks::Forks::read(&per_file);
-    forks.drop_copies(&mut per_file);
-    let db_path = root.join("session-store.db");
-    let mut ledger = read_call_ledger(&db_path, local_offset, &forks, &mut collection);
-    if per_file.is_empty() && ledger.is_none() {
-        return collection;
-    }
-    let (live, caught_up) = ledger
-        .as_ref()
-        .map(ledger::CallLedger::sessions)
-        .unwrap_or_default();
-    let from_receipts = choose_sources(&mut per_file, &live, &caught_up);
-    if let Some(ledger) = &mut ledger {
-        ledger.ignore_caught_up(&from_receipts);
-        ledger.fall_back_where_incomplete(&per_file, &forks);
-        ledger.supersede_log_usage(&mut per_file);
-    }
-    truncation::drop_covered_copies(&mut per_file);
-    if let Some(ledger) = ledger {
-        per_file.push((db_path, Some(ledger.into_events())));
-    }
-    merge_into(&mut collection, per_file);
-    collection
-}
-
-fn event_files(
-    sessions: &Path,
-    mtime_floor: Option<SystemTime>,
-    collection: &mut Collection,
-) -> Vec<PathBuf> {
-    if !sessions.exists() {
-        return Vec::new();
-    }
-    // Enumerate `<session dir>/events.jsonl` explicitly instead of globbing
-    // for the extension: the session directory also holds `files/` snapshots
-    // of workspace content, which may themselves be .jsonl.
-    let mut files: Vec<PathBuf> = Vec::new();
-    match fs::read_dir(sessions) {
-        Err(_) => {
-            // An unopenable session-state must not read as "no Copilot data".
-            collection.stats.unreadable_dirs += 1;
-        }
-        Ok(entries) => {
-            for entry in entries {
-                let Ok(entry) = entry else {
-                    collection.stats.unreadable_files += 1;
-                    continue;
-                };
-                let path = entry.path().join("events.jsonl");
-                let meta = match fs::metadata(&path) {
-                    Ok(meta) => meta,
-                    // Absent is the normal case (not every session dir has an
-                    // event stream); anything else is a real read failure
-                    // worth surfacing in the stats line.
-                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
-                    Err(_) => {
-                        collection.stats.unreadable_files += 1;
-                        continue;
-                    }
-                };
-                if let (Some(floor), Ok(mtime)) = (mtime_floor, meta.modified())
-                    && mtime < floor
-                {
-                    continue;
-                }
-                files.push(path);
-            }
-        }
-    }
-    files.sort();
-    files
-}
-
-/// The cache stamps only the file it is keyed by, so a head that links back
-/// is parsed every run: served from the cache, it kept the history it had
-/// when first parsed, and a predecessor restored later was never read.
-fn parse_heads(
-    files: Vec<PathBuf>,
-    use_cache: bool,
-    local_offset: UtcOffset,
-) -> Vec<(PathBuf, Option<FileEvents>)> {
-    let (linked, plain): (Vec<PathBuf>, Vec<PathBuf>) = files
-        .into_iter()
-        .partition(|head| segments::links_back(head));
-    let mut parsed = if plain.is_empty() {
-        Vec::new()
-    } else {
-        parse_files_cached(
-            use_cache.then_some("copilot"),
-            &plain,
-            local_offset,
-            |path| parse_file(path, local_offset),
-        )
-    };
-    parsed.par_extend(linked.into_par_iter().map(|head| {
-        let events = parse_file(&head, local_offset);
-        (head, events)
-    }));
-    parsed.sort_by(|(left, _), (right, _)| left.cmp(right));
-    parsed
-}
-
-fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
-    let session_id = path
-        .parent()
-        .and_then(Path::file_name)
-        .and_then(|name| name.to_str())
-        .and_then(ident)
-        .map(ToOwned::to_owned);
-    let mut events = FileEvents::default();
-    let journal = segments::journal(path, &mut events)?;
-    let mut session = SessionState {
-        truncated: journal.truncated,
-        ..SessionState::default()
-    };
-
-    for file in &journal.files {
-        let reader = match open_regular(file) {
-            Ok(reader) => reader,
-            Err(_) if file == path => return None,
-            Err(_) => {
-                events.parse_errors += 1;
-                continue;
-            }
-        };
-        let mut lines = Lines::new(BufReader::new(reader));
-        while let Some((_, line)) = lines.next(&mut events) {
-            let Some(value) = parse_line(line, &mut events) else {
-                continue;
-            };
-            session.record(&value, session_id.as_ref(), &mut events);
-        }
-    }
-
-    session.mark_latest_exits(session_id.as_ref());
-    session.drop_unnamed_copies(session_id.as_ref(), &mut events);
-    if session_id.is_some() {
-        session.summary.first_exits = session
-            .first_exits
-            .into_iter()
-            .filter_map(|(model, exit)| Some((model, exit?)))
-            .collect();
-    }
-    events.copilot = Some(session.summary);
-    events.compress_touches(local_offset);
-    Some(events)
-}
-
-fn summaries(per_file: &[(PathBuf, Option<FileEvents>)]) -> impl Iterator<Item = &JournalSummary> {
-    per_file
-        .iter()
-        .filter_map(|(_, events)| events.as_ref()?.copilot.as_ref())
-}
-
 /// What reconciling the journals needs of each besides its events, cached
 /// with them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -630,6 +467,169 @@ impl RawCounters {
             ..TokenUsage::default()
         }
     }
+}
+
+pub fn collect(
+    root: &Path,
+    mtime_floor: Option<SystemTime>,
+    use_cache: bool,
+    local_offset: UtcOffset,
+) -> Collection {
+    let mut collection = Collection::new(Provider::Copilot, root.to_path_buf());
+    let files = event_files(&root.join("session-state"), mtime_floor, &mut collection);
+    let mut per_file = parse_heads(files, use_cache, local_offset);
+    let forks = forks::Forks::read(&per_file);
+    forks.drop_copies(&mut per_file);
+    let db_path = root.join("session-store.db");
+    let mut ledger = read_call_ledger(&db_path, local_offset, &forks, &mut collection);
+    if per_file.is_empty() && ledger.is_none() {
+        return collection;
+    }
+    let (live, caught_up) = ledger
+        .as_ref()
+        .map(ledger::CallLedger::sessions)
+        .unwrap_or_default();
+    let from_receipts = choose_sources(&mut per_file, &live, &caught_up);
+    if let Some(ledger) = &mut ledger {
+        ledger.ignore_caught_up(&from_receipts);
+        ledger.fall_back_where_incomplete(&per_file, &forks);
+        ledger.supersede_log_usage(&mut per_file);
+    }
+    truncation::drop_covered_copies(&mut per_file);
+    if let Some(ledger) = ledger {
+        per_file.push((db_path, Some(ledger.into_events())));
+    }
+    merge_into(&mut collection, per_file);
+    collection
+}
+
+fn event_files(
+    sessions: &Path,
+    mtime_floor: Option<SystemTime>,
+    collection: &mut Collection,
+) -> Vec<PathBuf> {
+    if !sessions.exists() {
+        return Vec::new();
+    }
+    // Enumerate `<session dir>/events.jsonl` explicitly instead of globbing
+    // for the extension: the session directory also holds `files/` snapshots
+    // of workspace content, which may themselves be .jsonl.
+    let mut files: Vec<PathBuf> = Vec::new();
+    match fs::read_dir(sessions) {
+        Err(_) => {
+            // An unopenable session-state must not read as "no Copilot data".
+            collection.stats.unreadable_dirs += 1;
+        }
+        Ok(entries) => {
+            for entry in entries {
+                let Ok(entry) = entry else {
+                    collection.stats.unreadable_files += 1;
+                    continue;
+                };
+                let path = entry.path().join("events.jsonl");
+                let meta = match fs::metadata(&path) {
+                    Ok(meta) => meta,
+                    // Absent is the normal case (not every session dir has an
+                    // event stream); anything else is a real read failure
+                    // worth surfacing in the stats line.
+                    Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                    Err(_) => {
+                        collection.stats.unreadable_files += 1;
+                        continue;
+                    }
+                };
+                if let (Some(floor), Ok(mtime)) = (mtime_floor, meta.modified())
+                    && mtime < floor
+                {
+                    continue;
+                }
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+/// The cache stamps only the file it is keyed by, so a head that links back
+/// is parsed every run: served from the cache, it kept the history it had
+/// when first parsed, and a predecessor restored later was never read.
+fn parse_heads(
+    files: Vec<PathBuf>,
+    use_cache: bool,
+    local_offset: UtcOffset,
+) -> Vec<(PathBuf, Option<FileEvents>)> {
+    let (linked, plain): (Vec<PathBuf>, Vec<PathBuf>) = files
+        .into_iter()
+        .partition(|head| segments::links_back(head));
+    let mut parsed = if plain.is_empty() {
+        Vec::new()
+    } else {
+        parse_files_cached(
+            use_cache.then_some("copilot"),
+            &plain,
+            local_offset,
+            |path| parse_file(path, local_offset),
+        )
+    };
+    parsed.par_extend(linked.into_par_iter().map(|head| {
+        let events = parse_file(&head, local_offset);
+        (head, events)
+    }));
+    parsed.sort_by(|(left, _), (right, _)| left.cmp(right));
+    parsed
+}
+
+fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
+    let session_id = path
+        .parent()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .and_then(ident)
+        .map(ToOwned::to_owned);
+    let mut events = FileEvents::default();
+    let journal = segments::journal(path, &mut events)?;
+    let mut session = SessionState {
+        truncated: journal.truncated,
+        ..SessionState::default()
+    };
+
+    for file in &journal.files {
+        let reader = match open_regular(file) {
+            Ok(reader) => reader,
+            Err(_) if file == path => return None,
+            Err(_) => {
+                events.parse_errors += 1;
+                continue;
+            }
+        };
+        let mut lines = Lines::new(BufReader::new(reader));
+        while let Some((_, line)) = lines.next(&mut events) {
+            let Some(value) = parse_line(line, &mut events) else {
+                continue;
+            };
+            session.record(&value, session_id.as_ref(), &mut events);
+        }
+    }
+
+    session.mark_latest_exits(session_id.as_ref());
+    session.drop_unnamed_copies(session_id.as_ref(), &mut events);
+    if session_id.is_some() {
+        session.summary.first_exits = session
+            .first_exits
+            .into_iter()
+            .filter_map(|(model, exit)| Some((model, exit?)))
+            .collect();
+    }
+    events.copilot = Some(session.summary);
+    events.compress_touches(local_offset);
+    Some(events)
+}
+
+fn summaries(per_file: &[(PathBuf, Option<FileEvents>)]) -> impl Iterator<Item = &JournalSummary> {
+    per_file
+        .iter()
+        .filter_map(|(_, events)| events.as_ref()?.copilot.as_ref())
 }
 
 fn collect_turn_duration(

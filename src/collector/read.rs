@@ -12,81 +12,9 @@ use super::FileEvents;
 /// tool call; the lines that do stay far below it.
 pub(in crate::collector) const MAX_LINE_BYTES: u64 = 64 << 20;
 
-/// Opens `path` only when it resolves to a regular file. A FIFO blocks the
-/// open forever and a device streams without end (a `.jsonl` symlinked to
-/// `/dev/zero` grew to gigabytes), so neither is read. Symlinks are followed:
-/// dotfile managers and synced folders link real logs, and a regular target
-/// is as finite as a plain file. The type is checked on the opened handle;
-/// checking the path first left a window in which a FIFO swapped in blocked
-/// the open. The file is read to its end, so lines an agent appends while it
-/// is read still count.
-pub(in crate::collector) fn open_regular(path: &Path) -> io::Result<File> {
-    // Skips opening a device at all in the common case.
-    if !fs::metadata(path)?.is_file() {
-        return Err(not_regular());
-    }
-    open_checked(path)
-}
-
-/// The part of `open_regular` that holds whatever the path names by the time
-/// it is opened.
-fn open_checked(path: &Path) -> io::Result<File> {
-    let file = open_nonblocking(path)?;
-    if !file.metadata()?.is_file() {
-        return Err(not_regular());
-    }
-    Ok(file)
-}
-
-/// Opening a FIFO without a writer returns at once under `O_NONBLOCK`; the
-/// flag stays on the handle, which is harmless because reads of a regular
-/// file never block.
-#[cfg(unix)]
-fn open_nonblocking(path: &Path) -> io::Result<File> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-
-    fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(libc::O_NONBLOCK)
-        .open(path)
-}
-
-#[cfg(not(unix))]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "The bounded reader's own open; `open_checked` refuses anything but a regular file."
-)]
-fn open_nonblocking(path: &Path) -> io::Result<File> {
-    File::open(path)
-}
-
-fn not_regular() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, "not a regular file")
-}
-
 pub(in crate::collector) enum Line {
     Text,
     Oversized,
-}
-
-/// Reads the next line into `line`; `Ok(None)` at end of input. A line past
-/// `max_bytes` is consumed without being kept.
-pub(in crate::collector) fn next_line(
-    reader: &mut dyn BufRead,
-    line: &mut Vec<u8>,
-    max_bytes: u64,
-) -> io::Result<Option<Line>> {
-    line.clear();
-    let read = reader.take(max_bytes + 1).read_until(b'\n', line)?;
-    if read == 0 {
-        return Ok(None);
-    }
-    if line.last() != Some(&b'\n') && line.len() as u64 > max_bytes {
-        line.clear();
-        reader.skip_until(b'\n')?;
-        return Ok(Some(Line::Oversized));
-    }
-    Ok(Some(Line::Text))
 }
 
 /// Lines of a log, each counted in `lines_seen`. An oversized line counts as
@@ -142,6 +70,78 @@ impl<R: BufRead> Lines<R> {
             }
         }
     }
+}
+
+/// Opens `path` only when it resolves to a regular file. A FIFO blocks the
+/// open forever and a device streams without end (a `.jsonl` symlinked to
+/// `/dev/zero` grew to gigabytes), so neither is read. Symlinks are followed:
+/// dotfile managers and synced folders link real logs, and a regular target
+/// is as finite as a plain file. The type is checked on the opened handle;
+/// checking the path first left a window in which a FIFO swapped in blocked
+/// the open. The file is read to its end, so lines an agent appends while it
+/// is read still count.
+pub(in crate::collector) fn open_regular(path: &Path) -> io::Result<File> {
+    // Skips opening a device at all in the common case.
+    if !fs::metadata(path)?.is_file() {
+        return Err(not_regular());
+    }
+    open_checked(path)
+}
+
+/// The part of `open_regular` that holds whatever the path names by the time
+/// it is opened.
+fn open_checked(path: &Path) -> io::Result<File> {
+    let file = open_nonblocking(path)?;
+    if !file.metadata()?.is_file() {
+        return Err(not_regular());
+    }
+    Ok(file)
+}
+
+/// Opening a FIFO without a writer returns at once under `O_NONBLOCK`; the
+/// flag stays on the handle, which is harmless because reads of a regular
+/// file never block.
+#[cfg(unix)]
+fn open_nonblocking(path: &Path) -> io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+}
+
+#[cfg(not(unix))]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "The bounded reader's own open; `open_checked` refuses anything but a regular file."
+)]
+fn open_nonblocking(path: &Path) -> io::Result<File> {
+    File::open(path)
+}
+
+fn not_regular() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, "not a regular file")
+}
+
+/// Reads the next line into `line`; `Ok(None)` at end of input. A line past
+/// `max_bytes` is consumed without being kept.
+pub(in crate::collector) fn next_line(
+    reader: &mut dyn BufRead,
+    line: &mut Vec<u8>,
+    max_bytes: u64,
+) -> io::Result<Option<Line>> {
+    line.clear();
+    let read = reader.take(max_bytes + 1).read_until(b'\n', line)?;
+    if read == 0 {
+        return Ok(None);
+    }
+    if line.last() != Some(&b'\n') && line.len() as u64 > max_bytes {
+        line.clear();
+        reader.skip_until(b'\n')?;
+        return Ok(Some(Line::Oversized));
+    }
+    Ok(Some(Line::Text))
 }
 
 #[cfg(test)]

@@ -17,32 +17,6 @@ const COLUMN_GAP: usize = 4;
 /// An unknown value renders as "—", never "0" or "$0", as on the card.
 const DASH: &str = "—";
 
-pub(super) fn lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
-    arrange(
-        &for_summary(summary),
-        &ShareCard::from_summary(summary),
-        usize::from(width),
-    )
-}
-
-pub(super) fn arrange(codename: &Codename, card: &ShareCard, width: usize) -> Vec<Line<'static>> {
-    let mut badge: Vec<Line<'static>> = codename_badge_lines(codename)
-        .into_iter()
-        .skip_while(|line| line.width() == 0)
-        .collect();
-
-    // Beside the badge only while every number keeps its one row: squeezed into
-    // the second column they would take more rows than stacking does.
-    let right_start = badge.iter().map(Line::width).max().unwrap_or(0) + COLUMN_GAP;
-    let beside = width.saturating_sub(right_start);
-    if matches!(layout_of(card, beside), Layout::Inline) {
-        return join_columns(&badge, &card_lines(card, beside), right_start);
-    }
-    badge.push(Line::default());
-    badge.extend(card_lines(card, width));
-    badge
-}
-
 struct Row {
     label: &'static str,
     value: String,
@@ -57,33 +31,6 @@ impl Row {
             detail: detail.into(),
         }
     }
-}
-
-fn layout_of(card: &ShareCard, width: usize) -> Layout {
-    let totals = totals(card);
-    let activity = activity(card);
-    Layout::for_rows(totals.iter().chain(&activity), width)
-}
-
-pub(super) fn card_lines(card: &ShareCard, width: usize) -> Vec<Line<'static>> {
-    let layout = layout_of(card, width);
-    let totals = totals(card);
-    let activity = activity(card);
-
-    let mut lines = Vec::new();
-    for row in totals {
-        push_row(&mut lines, row, layout);
-    }
-    lines.push(Line::default());
-    for row in activity {
-        push_row(&mut lines, row, layout);
-    }
-    lines.push(Line::default());
-    lines.push(Line::from(Span::styled(
-        format!("{} – {}", card.period.0, card.period.1),
-        Style::default().fg(DIM),
-    )));
-    lines
 }
 
 /// One layout for the whole card: rows that each pick their own read as
@@ -117,6 +64,59 @@ impl Layout {
             },
         }
     }
+}
+
+pub(super) fn lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
+    arrange(
+        &for_summary(summary),
+        &ShareCard::from_summary(summary),
+        usize::from(width),
+    )
+}
+
+pub(super) fn arrange(codename: &Codename, card: &ShareCard, width: usize) -> Vec<Line<'static>> {
+    let mut badge: Vec<Line<'static>> = codename_badge_lines(codename)
+        .into_iter()
+        .skip_while(|line| line.width() == 0)
+        .collect();
+
+    // Beside the badge only while every number keeps its one row: squeezed into
+    // the second column they would take more rows than stacking does.
+    let right_start = badge.iter().map(Line::width).max().unwrap_or(0) + COLUMN_GAP;
+    let beside = width.saturating_sub(right_start);
+    if matches!(layout_of(card, beside), Layout::Inline) {
+        return join_columns(&badge, &card_lines(card, beside), right_start);
+    }
+    badge.push(Line::default());
+    badge.extend(card_lines(card, width));
+    badge
+}
+
+fn layout_of(card: &ShareCard, width: usize) -> Layout {
+    let totals = totals(card);
+    let activity = activity(card);
+    Layout::for_rows(totals.iter().chain(&activity), width)
+}
+
+pub(super) fn card_lines(card: &ShareCard, width: usize) -> Vec<Line<'static>> {
+    let layout = layout_of(card, width);
+    let totals = totals(card);
+    let activity = activity(card);
+
+    let mut lines = Vec::new();
+    for row in totals {
+        push_row(&mut lines, row, layout);
+    }
+    lines.push(Line::default());
+    for row in activity {
+        push_row(&mut lines, row, layout);
+    }
+    lines.push(Line::default());
+    lines.push(Line::from(Span::styled(
+        format!("{} – {}", card.period.0, card.period.1),
+        Style::default().fg(DIM),
+    )));
+    lines
 }
 
 fn totals(card: &ShareCard) -> [Row; 3] {
