@@ -91,8 +91,8 @@ pub fn run(config: Config) -> Result<()> {
 fn install_panic_hook() {
     let original = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let _ = disable_raw_mode();
-        let _ = execute!(io::stdout(), LeaveAlternateScreen, Show);
+        _ = disable_raw_mode();
+        _ = execute!(io::stdout(), LeaveAlternateScreen, Show);
         original(info);
     }));
 }
@@ -107,8 +107,8 @@ fn setup_terminal() -> Result<Terminal<CrosstermBackend<io::Stdout>>> {
             Terminal::new(backend).context("create terminal backend")
         });
     if setup_result.is_err() {
-        let _ = disable_raw_mode();
-        let _ = execute!(io::stdout(), LeaveAlternateScreen, Show);
+        _ = disable_raw_mode();
+        _ = execute!(io::stdout(), LeaveAlternateScreen, Show);
     }
     setup_result
 }

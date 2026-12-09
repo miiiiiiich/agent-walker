@@ -218,11 +218,11 @@ impl ShareCard {
                 stats.join(" · ")
             );
             if unattended_on && let Some(unattended) = unattended {
-                let _ = write!(caption, "\n{unattended} turns ran 20m+.");
+                _ = write!(caption, "\n{unattended} turns ran 20m+.");
             }
             let provenance =
                 "Tracked 100% locally with agent-walker — your logs never leave your machine.";
-            let _ = write!(caption, "\n\n{provenance}\nhttps://{REPO_URL}");
+            _ = write!(caption, "\n\n{provenance}\nhttps://{REPO_URL}");
             caption
         };
         [

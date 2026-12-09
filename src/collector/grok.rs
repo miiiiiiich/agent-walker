@@ -211,9 +211,13 @@ fn read_summary(session_dir: &Path) -> Result<DirMeta, ()> {
     };
     // One JSON document, held to the same bounds as a log line.
     let mut raw = String::new();
-    file.take(MAX_LINE_BYTES + 1)
+    if file
+        .take(MAX_LINE_BYTES + 1)
         .read_to_string(&mut raw)
-        .map_err(|_| ())?;
+        .is_err()
+    {
+        return Err(());
+    }
     if raw.len() as u64 > MAX_LINE_BYTES {
         return Err(());
     }

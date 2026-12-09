@@ -31,7 +31,7 @@ pub fn write_replacing(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     drop(file);
     let result = written.and_then(|()| fs::rename(&temp, path));
     if result.is_err() {
-        let _ = fs::remove_file(&temp);
+        _ = fs::remove_file(&temp);
     }
     result
 }
@@ -299,12 +299,12 @@ mod tests {
         let (sender, receiver) = std::sync::mpsc::channel();
         let path = fifo.clone();
         std::thread::spawn(move || {
-            let _ = sender.send(open_no_follow(&path).is_ok());
+            _ = sender.send(open_no_follow(&path).is_ok());
         });
         let opened = receiver.recv_timeout(std::time::Duration::from_secs(5));
         if opened.is_err() {
             // Give the blocked open a writer so the thread can finish.
-            let _ = File::options().write(true).open(&fifo);
+            _ = File::options().write(true).open(&fifo);
         }
         assert_eq!(
             opened,

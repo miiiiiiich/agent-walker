@@ -34,7 +34,7 @@ pub(in crate::share::svg) fn draw_bottom(s: &mut String, card: &ShareCard) {
     };
     let accent = ops_color(&card.ops);
 
-    let _ = write!(
+    _ = write!(
         s,
         r#"<line x1="{LX}" y1="520" x2="{RX}" y2="520" stroke="{C_HAIRLINE}" stroke-width="1"/>"#
     );
@@ -87,7 +87,7 @@ fn group(
     widths: &[u32],
     cells: &[(String, &str, &str)],
 ) -> u32 {
-    let _ = write!(
+    _ = write!(
         s,
         r#"<text x="{x0}" y="548" fill="{C_MUTED}" font-size="15" font-weight="500">{label}</text>"#
     );
@@ -95,12 +95,12 @@ fn group(
     for ((number, caption, color), width) in cells.iter().zip(widths) {
         let compact: String = number.chars().filter(|c| *c != ' ').collect();
         let size = fit_font(&compact, f64::from(width - CELL_GUTTER), 22.0);
-        let _ = write!(
+        _ = write!(
             s,
             r#"<text x="{x}" y="582" fill="{color}" font-size="{size:.1}" font-weight="700">{}</text>"#,
             number_markup(number, size)
         );
-        let _ = write!(
+        _ = write!(
             s,
             r#"<text x="{x}" y="602" fill="{C_MUTED}" font-size="14">{caption}</text>"#
         );

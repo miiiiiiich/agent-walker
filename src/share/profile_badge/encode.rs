@@ -27,7 +27,7 @@ pub(in crate::share::profile_badge) fn percent(text: &str) -> String {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
             out.push(char::from(byte));
         } else {
-            let _ = write!(out, "%{byte:02X}");
+            _ = write!(out, "%{byte:02X}");
         }
     }
     out

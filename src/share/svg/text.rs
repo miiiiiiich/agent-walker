@@ -57,12 +57,12 @@ pub(in crate::share::svg) fn section(
     label: &str,
     annotation: &str,
 ) {
-    let _ = write!(
+    _ = write!(
         s,
         r#"<text x="{x}" y="{SEC_Y}" fill="{C_MUTED}" font-size="17" font-weight="700">{label}</text>"#
     );
     if !annotation.is_empty() && right > 0 {
-        let _ = write!(
+        _ = write!(
             s,
             r#"<text x="{right}" y="{SEC_Y}" fill="{C_DIM}" font-size="14" text-anchor="end">{}</text>"#,
             xml_escape(annotation)

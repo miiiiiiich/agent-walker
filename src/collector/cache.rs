@@ -101,7 +101,7 @@ fn sweep(dir: &Path, now: SystemTime) {
                 .and_then(|modified| now.duration_since(modified).ok())
                 .is_some_and(|age| age > ORPHAN_TEMP_AGE);
         if legacy || orphan_temp {
-            let _ = fs::remove_file(entry.path());
+            _ = fs::remove_file(entry.path());
         }
     }
 }
@@ -469,12 +469,12 @@ mod tests {
         let (sender, receiver) = std::sync::mpsc::channel();
         let path = cache.clone();
         std::thread::spawn(move || {
-            let _ = sender.send(load_cache(&path, 0).is_none());
+            _ = sender.send(load_cache(&path, 0).is_none());
         });
         let outcome = receiver.recv_timeout(Duration::from_secs(5));
         if outcome.is_err() {
             // Give the blocked open a writer so the thread can finish.
-            let _ = fs::File::options().write(true).open(&cache);
+            _ = fs::File::options().write(true).open(&cache);
         }
         assert_eq!(outcome, Ok(true), "a FIFO must be skipped, not opened");
     }

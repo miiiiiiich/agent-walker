@@ -169,7 +169,7 @@ pub(in crate::collector) mod tests {
     ) -> T {
         let (sender, receiver) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
-            let _ = sender.send(work());
+            _ = sender.send(work());
         });
         receiver
             .recv_timeout(std::time::Duration::from_secs(10))
