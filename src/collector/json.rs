@@ -28,7 +28,7 @@ pub(in crate::collector) fn parse_bounded(text: &str) -> Option<Value> {
 /// invalid UTF-8 and for anything `parse_bounded` rejects.
 pub(in crate::collector) fn parse_line(line: &[u8], events: &mut FileEvents) -> Option<Value> {
     let Ok(text) = str::from_utf8(line) else {
-        events.parse_errors += 1;
+        events.parse_errors = events.parse_errors.saturating_add(1);
         return None;
     };
     if text.trim().is_empty() {
@@ -36,7 +36,7 @@ pub(in crate::collector) fn parse_line(line: &[u8], events: &mut FileEvents) -> 
     }
     let value = parse_bounded(text);
     if value.is_none() {
-        events.parse_errors += 1;
+        events.parse_errors = events.parse_errors.saturating_add(1);
     }
     value
 }
@@ -64,7 +64,7 @@ fn within_structure_budget(text: &[u8]) -> bool {
         match byte {
             b'"' => in_string = true,
             b'[' | b'{' | b',' => {
-                count += 1;
+                count = count.saturating_add(1);
                 if count > MAX_STRUCTURE {
                     return false;
                 }

@@ -10,8 +10,10 @@ pub(super) fn draw_share_modal(frame: &mut Frame<'_>, area: Rect, state: &UiStat
     };
     let width = 46_u16.min(area.width.saturating_sub(4));
     let height = 8_u16.min(area.height.saturating_sub(2));
-    let x = area.x + (area.width.saturating_sub(width)) / 2;
-    let y = area.y + (area.height.saturating_sub(height)) / 2;
+    let x = area.x.saturating_add(area.width.saturating_sub(width) / 2);
+    let y = area
+        .y
+        .saturating_add(area.height.saturating_sub(height) / 2);
     let modal_area = Rect {
         x,
         y,

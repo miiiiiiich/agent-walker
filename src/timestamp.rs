@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use time::format_description::well_known::Rfc3339;
 use time::macros::datetime;
-use time::{Date, OffsetDateTime, UtcOffset};
+use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
 /// Unix seconds a row may carry. The floor is the epoch, so a zeroed field
 /// still dates as it always has; the ceiling leaves every offset shift and
@@ -35,7 +35,7 @@ pub(crate) fn from_unix_seconds(seconds: i64) -> Option<OffsetDateTime> {
 }
 
 pub(crate) fn from_unix_millis(millis: i64) -> Option<OffsetDateTime> {
-    OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis) * 1_000_000)
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(millis).saturating_mul(1_000_000))
         .ok()
         .and_then(plausible)
 }
@@ -57,6 +57,15 @@ pub(crate) fn now_local(offset: UtcOffset) -> OffsetDateTime {
 
 pub(crate) fn local_date(timestamp: OffsetDateTime, offset: UtcOffset) -> Option<Date> {
     to_local(timestamp, offset).map(OffsetDateTime::date)
+}
+
+/// `to - from`, negative when the log has them out of order.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "Two instants within year ±9999 are at most ~6.3e11 s apart; Duration holds ±9.2e18 s"
+)]
+pub(crate) fn elapsed(from: OffsetDateTime, to: OffsetDateTime) -> Duration {
+    to - from
 }
 
 #[cfg(test)]

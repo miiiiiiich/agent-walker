@@ -48,8 +48,8 @@ pub(in crate::share::svg) fn draw_header(out: &mut String, card: &ShareCard) {
             card.cost_per_day.as_deref().map(per_day),
         ),
     ];
-    for (index, (label, number, sub)) in hero.iter().enumerate() {
-        let x = RX - (2 - u32::try_from(index).unwrap_or(0)) * HERO_PITCH;
+    let columns = [RX - 2 * HERO_PITCH, RX - HERO_PITCH, RX];
+    for ((label, number, sub), x) in hero.iter().zip(columns) {
         // Saturated (poisoned) token or cost values shrink to their column
         // instead of running into the neighbour or the codename.
         let size = fit_font(number, f64::from(HERO_PITCH - HERO_GUTTER), 32.0);
@@ -85,7 +85,10 @@ fn draw_rank_badge(out: &mut String, card: &ShareCard) {
     };
     let color = format!("#{red:02x}{green:02x}{blue:02x}");
     let label = format!("RANK {letters}");
-    let width = 44 + 10 * u32::try_from(label.len()).unwrap_or(7);
+    let width = u32::try_from(label.len())
+        .unwrap_or(7)
+        .saturating_mul(10)
+        .saturating_add(44);
     _ = write!(
         out,
         r#"<rect class="rank-badge" x="{LX}" y="48" width="{width}" height="28" rx="14" fill="{color}" fill-opacity="0.12" stroke="{color}" stroke-opacity="0.65" stroke-width="1.3"/>"#
@@ -93,6 +96,6 @@ fn draw_rank_badge(out: &mut String, card: &ShareCard) {
     _ = write!(
         out,
         r#"<text x="{}" y="67" text-anchor="middle" font-size="14" font-weight="800" letter-spacing="2" fill="{color}">{label}</text>"#,
-        LX + width / 2
+        LX.saturating_add(width / 2)
     );
 }

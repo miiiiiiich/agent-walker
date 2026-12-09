@@ -29,7 +29,7 @@ pub(super) fn active_time_summary(
         if event.duration_ms == 0 {
             continue;
         }
-        summary.turns += 1;
+        summary.turns = summary.turns.saturating_add(1);
         summary.active_ms = summary.active_ms.saturating_add(event.active_ms());
         summary.human_wait_ms = summary.human_wait_ms.saturating_add(event.human_wait_ms);
         if let Some(model_ms) = event.model_ms {

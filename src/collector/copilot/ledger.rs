@@ -300,7 +300,7 @@ pub(super) fn read_call_ledger(
         return None;
     }
     let Some(store) = open_store(path, read_deadline()) else {
-        collection.stats.unreadable_files += 1;
+        collection.stats.unreadable_files = collection.stats.unreadable_files.saturating_add(1);
         return None;
     };
     if !store.has_table("assistant_usage_events", &CALL_COLUMNS)
@@ -321,16 +321,16 @@ pub(super) fn read_call_ledger(
             // Only the call's own columns: the joined `cwd` repeats the one
             // session row on every call, and charging it per call cut a
             // 10,000-call ledger short.
-            store.charge(row, CALL_COLUMNS.len() + 1)?;
+            store.charge(row, CALL_COLUMNS.len().saturating_add(1))?;
             Ok((ident_column(row, 1).ok(), call_row(row)))
         })
         .ok()?;
 
     let mut ledger = CallLedger::default();
     for result in rows {
-        ledger.events.lines_seen += 1;
+        ledger.events.lines_seen = ledger.events.lines_seen.saturating_add(1);
         let Ok((session_id, parsed)) = result else {
-            ledger.events.parse_errors += 1;
+            ledger.events.parse_errors = ledger.events.parse_errors.saturating_add(1);
             ledger.unattributed = true;
             if store.spent() {
                 break;
@@ -341,7 +341,7 @@ pub(super) fn read_call_ledger(
             .ok()
             .and_then(|row| parse_db_time(row.created_at.as_deref()?).map(|time| (row, time)))
         else {
-            ledger.events.parse_errors += 1;
+            ledger.events.parse_errors = ledger.events.parse_errors.saturating_add(1);
             match session_id {
                 Some(sid) => {
                     ledger.incomplete.insert(sid);

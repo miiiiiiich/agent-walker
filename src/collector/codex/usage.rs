@@ -265,7 +265,7 @@ fn parse_token_usage(value: &Value) -> Option<TokenUsage> {
     let uncached = input_tokens.saturating_sub(cached_input_tokens);
     let cache_write = u64_field(value, "cache_write_input_tokens").min(uncached);
     Some(TokenUsage {
-        input_tokens: uncached - cache_write,
+        input_tokens: uncached.saturating_sub(cache_write),
         output_tokens,
         reasoning_output_tokens,
         cache_creation_input_tokens: cache_write,

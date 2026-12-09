@@ -199,10 +199,10 @@ fn parse_db(
         return None;
     }
     let Some(store) = open_store(db, deadline) else {
-        stats.unreadable_files += 1;
+        stats.unreadable_files = stats.unreadable_files.saturating_add(1);
         return None;
     };
-    stats.files_seen += 1;
+    stats.files_seen = stats.files_seen.saturating_add(1);
     let conversation_id = db
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -235,14 +235,14 @@ fn parse_db(
     };
     let mut blobs = Vec::new();
     for row in rows {
-        stats.lines_seen += 1;
+        stats.lines_seen = stats.lines_seen.saturating_add(1);
         match row {
             Ok(blob) => blobs.push(blob),
             Err(_) if store.spent() => {
-                stats.parse_errors += 1;
+                stats.parse_errors = stats.parse_errors.saturating_add(1);
                 break;
             }
-            Err(_) => stats.parse_errors += 1,
+            Err(_) => stats.parse_errors = stats.parse_errors.saturating_add(1),
         }
     }
     let conversation = Conversation {
@@ -259,7 +259,7 @@ fn parse_db(
                 generations.offer(key, source, event);
             }
             ParseGen::Empty => {}
-            ParseGen::Drift => stats.parse_errors += 1,
+            ParseGen::Drift => stats.parse_errors = stats.parse_errors.saturating_add(1),
         }
     }
     subagent

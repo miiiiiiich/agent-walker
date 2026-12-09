@@ -59,7 +59,7 @@ pub(super) fn v2_assistant(created_ms: i64, input: u64, tool: Option<&str>) -> S
     });
     format!(
         r#"{{"agent":"build","model":{{"id":"claude-sonnet-4.6","providerID":"anthropic"}},"content":[{content}],"finish":"stop","tokens":{{"input":{input},"output":10,"reasoning":2,"cache":{{"read":30,"write":4}}}},"time":{{"created":{created_ms},"completed":{done}}}}}"#,
-        done = created_ms + 1_000
+        done = created_ms.saturating_add(1_000)
     )
 }
 

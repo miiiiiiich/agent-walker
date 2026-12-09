@@ -7,7 +7,7 @@ use crate::model::{
     Collection, ContextBand, ContextReason, ContextSummary, Provider, SourceKind, UsageEvent,
     UsageGranularity,
 };
-use crate::timestamp::local_date;
+use crate::timestamp::{elapsed, local_date};
 
 /// Shared context-size bands let the Total tab add provider summaries element-wise.
 const BANDS: [(&str, u64); 4] = [
@@ -111,7 +111,7 @@ fn band_index(context: u64) -> usize {
     BANDS
         .iter()
         .position(|(_, upper)| context < *upper)
-        .unwrap_or(BANDS.len() - 1)
+        .unwrap_or(BANDS.len().saturating_sub(1))
 }
 
 fn account_call(event: &UsageEvent) -> CallAccount {
@@ -155,7 +155,7 @@ const fn add_totals(summary: &mut ContextSummary, call: &CallAccount) {
 }
 
 const fn add_reason(reason: &mut ContextReason, call: &CallAccount) {
-    reason.calls += 1;
+    reason.calls = reason.calls.saturating_add(1);
     reason.effective = reason.effective.saturating_add(call.uncached_effective);
 }
 
@@ -223,15 +223,15 @@ pub(super) fn context_summary(
             first_seen = true;
             let gap = previous_by_model
                 .insert(event.model.as_deref(), timestamp)
-                .map(|prev| timestamp - prev);
+                .map(|prev| elapsed(prev, timestamp));
             if !in_window(timestamp) {
                 continue;
             }
             let call = account_call(event);
-            summary.calls += 1;
+            summary.calls = summary.calls.saturating_add(1);
             add_totals(&mut summary, &call);
             if let Some(band) = summary.bands.get_mut(band_index(call.context)) {
-                band.calls += 1;
+                band.calls = band.calls.saturating_add(1);
                 band.cached_effective = band.cached_effective.saturating_add(call.cached_effective);
             }
 

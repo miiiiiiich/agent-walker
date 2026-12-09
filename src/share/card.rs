@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::mem;
+use std::num::NonZeroU64;
 
 use time::{Date, Duration};
 
@@ -131,7 +132,7 @@ impl ShareCard {
             )
         });
 
-        let days = u64::from(summary.period_days.max(1));
+        let days = NonZeroU64::new(u64::from(summary.period_days)).unwrap_or(NonZeroU64::MIN);
         let usd = tally.usd();
 
         let codename = for_summary(summary);
@@ -151,7 +152,7 @@ impl ShareCard {
                 )
             }),
             cost: usd.map(format_usd),
-            cost_per_day: usd.map(|usd| format_usd(usd / days as f64)),
+            cost_per_day: usd.map(|usd| format_usd(usd / days.get() as f64)),
             // Every section reads the same window, so the cache share is on the
             // same footing as the rest of the card.
             cached: summary
@@ -297,7 +298,7 @@ fn quartiles(value_by_date: &BTreeMap<Date, u64>) -> [u64; 3] {
             clippy::cast_sign_loss,
             reason = "Percentile index on a small sorted vec."
         )]
-        let index = ((active.len() - 1) as f64 * fraction).round() as usize;
+        let index = (active.len().saturating_sub(1) as f64 * fraction).round() as usize;
         active.get(index).copied().unwrap_or(0)
     };
     [at(0.25), at(0.5), at(0.75)]
@@ -307,10 +308,11 @@ fn heat_level(value: u64, thresholds: &[u64; 3]) -> usize {
     if value == 0 {
         return 0;
     }
-    1 + thresholds
+    thresholds
         .iter()
         .filter(|threshold| value > **threshold)
         .count()
+        .saturating_add(1)
 }
 
 // Weight-1 ranges from twitter-text config v3; everything else weighs 2.
@@ -332,7 +334,9 @@ pub(super) fn x_weight(text: &str) -> usize {
     let mut weight = per_char(text);
     for word in text.split_whitespace() {
         if word.starts_with("https://") || word.starts_with("http://") {
-            weight = weight - per_char(word) + URL_WEIGHT;
+            weight = weight
+                .saturating_sub(per_char(word))
+                .saturating_add(URL_WEIGHT);
         }
     }
     weight

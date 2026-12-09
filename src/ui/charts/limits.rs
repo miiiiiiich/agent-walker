@@ -32,7 +32,7 @@ pub(in crate::ui) fn limits_chart_lines(
         )
     });
 
-    let half_cells = body_height.max(1) * 2;
+    let half_cells = body_height.max(1).saturating_mul(2);
     let columns: Vec<ChartColumn> = limits
         .days
         .iter()

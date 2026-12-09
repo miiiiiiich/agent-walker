@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use time::{OffsetDateTime, UtcOffset};
@@ -61,7 +63,12 @@ fn heading(report: &SessionReport, width: usize, offset: UtcOffset) -> Vec<Line<
     let last = moment(report.last_at, offset);
     let span = format!("{first} – {last}");
     let together = format!("{short_id}  {span}");
-    if width >= "▍ SESSION  ".chars().count() + together.chars().count() {
+    if width
+        >= "▍ SESSION  "
+            .chars()
+            .count()
+            .saturating_add(together.chars().count())
+    {
         return vec![section_title("SESSION", &together)];
     }
     let mut lines = vec![section_title("SESSION", &short_id)];
@@ -284,7 +291,9 @@ fn fit(details: &[String], room: usize) -> String {
         } else {
             DETAIL_SEPARATOR
         };
-        let used = cells(&text) + cells(separator) + cells(&detail);
+        let used = cells(&text)
+            .saturating_add(cells(separator))
+            .saturating_add(cells(&detail));
         if used > room {
             break;
         }
@@ -301,14 +310,15 @@ fn table(rows: impl IntoIterator<Item = Row>, width: usize) -> Vec<Line<'static>
             // wide as "100% cached" still fits on the row.
             let label_width = LABEL_WIDTH
                 .min(width.saturating_sub(cells(&row.value)))
-                .max(cells(row.label) + 1);
+                .max(cells(row.label).saturating_add(1));
             let label = Span::styled(
                 format!("{:label_width$}", row.label),
                 Style::default().fg(MUTED),
             );
             let value_style = Style::default().fg(TEXT).add_modifier(Modifier::BOLD);
             let value_cells = cells(&row.value).max(VALUE_WIDTH);
-            let room = width.saturating_sub(label_width + value_cells + 1);
+            let room =
+                width.saturating_sub(label_width.saturating_add(value_cells).saturating_add(1));
             let detail = fit(&row.details, room);
             if detail.is_empty() {
                 return Line::from(vec![label, Span::styled(row.value, value_style)]);
@@ -332,7 +342,9 @@ fn graph(report: &SessionReport, width: usize) -> Vec<Line<'static>> {
     }
     let top_label = format_duration_ms(top);
     let axis_width = cells(&top_label).max(AXIS_WIDTH);
-    let body = width.saturating_sub(axis_width + cells(AXIS)).max(1);
+    let body = width
+        .saturating_sub(axis_width.saturating_add(cells(AXIS)))
+        .max(1);
     let columns = fit_columns(&report.turn_lengths_ms, body);
     let ran = format!("{} ran ≥20m", format_count(duration.long_turns()));
     let room = width.saturating_sub("▍ TURN LENGTH  ".chars().count());
@@ -346,7 +358,7 @@ fn graph(report: &SessionReport, width: usize) -> Vec<Line<'static>> {
     let mut lines = vec![section_title("TURN LENGTH", &annotation)];
     let [.., full] = EIGHTHS;
     for row in 0..GRAPH_ROWS {
-        let floor = (GRAPH_ROWS - 1 - row) * 8;
+        let floor = (GRAPH_ROWS - 1).saturating_sub(row).saturating_mul(8);
         let label = match row {
             0 => top_label.clone(),
             _ if row == GRAPH_ROWS - 1 => "0".to_owned(),
@@ -389,10 +401,14 @@ pub(super) fn fit_columns(lengths: &[u64], width: usize) -> Vec<u64> {
     if lengths.len() <= width {
         return lengths.to_vec();
     }
+    let Some(divisor) = NonZeroUsize::new(width) else {
+        return Vec::new();
+    };
     (0..width)
         .map(|column| {
-            let start = column * lengths.len() / width;
-            let end = ((column + 1) * lengths.len() / width).max(start + 1);
+            let start = column.saturating_mul(lengths.len()) / divisor;
+            let end = (column.saturating_add(1).saturating_mul(lengths.len()) / divisor)
+                .max(start.saturating_add(1));
             lengths
                 .get(start..end)
                 .and_then(|span| span.iter().copied().max())

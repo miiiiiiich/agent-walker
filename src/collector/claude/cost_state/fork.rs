@@ -135,7 +135,10 @@ pub(super) fn discount_forks<'log>(
 fn holding(rows: &[CostStateRow], restarts: &[bool], start: i64) -> Vec<usize> {
     let mut held: Vec<usize> = Vec::new();
     for (index, (row, &restarted)) in rows.iter().zip(restarts).enumerate() {
-        let carried_on = index > 0 && held.last() == Some(&(index - 1)) && !restarted;
+        let carried_on = index
+            .checked_sub(1)
+            .is_some_and(|previous| held.last() == Some(&previous))
+            && !restarted;
         if row.start_time == Some(start) || carried_on {
             held.push(index);
         }

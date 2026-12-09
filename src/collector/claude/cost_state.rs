@@ -82,7 +82,7 @@ impl CostStateLog {
             return true;
         };
         if model_usage.len() > MAX_MODELS {
-            events.parse_errors += 1;
+            events.parse_errors = events.parse_errors.saturating_add(1);
             return true;
         }
         let mut models: BTreeMap<String, TokenUsage> = BTreeMap::new();

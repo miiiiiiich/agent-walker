@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use time::{Date, Duration, UtcOffset};
+use time::{Date, UtcOffset};
 
 use crate::model::{Collection, CreditsHistory};
 use crate::timestamp::local_date;
@@ -42,7 +42,10 @@ pub(super) fn credits_history(
             peak = Some((date, credits));
         }
         days.push((date, credits));
-        date += Duration::days(1);
+        let Some(next) = date.next_day() else {
+            break;
+        };
+        date = next;
     }
     Some(CreditsHistory {
         days,

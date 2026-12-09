@@ -51,9 +51,9 @@ impl<R: BufRead> Lines<R> {
                 self.done = true;
                 return None;
             }
-            events.lines_seen += 1;
+            events.lines_seen = events.lines_seen.saturating_add(1);
             let index = self.index;
-            self.index += 1;
+            self.index = self.index.saturating_add(1);
             match read {
                 Ok(Some(Line::Text)) => {
                     let mut text = self.line.as_slice();
@@ -62,9 +62,11 @@ impl<R: BufRead> Lines<R> {
                     }
                     return Some((index, text));
                 }
-                Ok(Some(Line::Oversized)) => events.parse_errors += 1,
+                Ok(Some(Line::Oversized)) => {
+                    events.parse_errors = events.parse_errors.saturating_add(1);
+                }
                 Ok(None) | Err(_) => {
-                    events.parse_errors += 1;
+                    events.parse_errors = events.parse_errors.saturating_add(1);
                     self.done = true;
                 }
             }
@@ -132,7 +134,9 @@ pub(in crate::collector) fn next_line(
     max_bytes: u64,
 ) -> io::Result<Option<Line>> {
     line.clear();
-    let read = reader.take(max_bytes + 1).read_until(b'\n', line)?;
+    let read = reader
+        .take(max_bytes.saturating_add(1))
+        .read_until(b'\n', line)?;
     if read == 0 {
         return Ok(None);
     }

@@ -285,7 +285,7 @@ pub(super) mod tests {
             let size = left.min(BLOCK);
             header(&mut frame, size, 1, false);
             frame.push(byte);
-            left -= size;
+            left = left.saturating_sub(size);
         }
         header(&mut frame, suffix.len(), 0, true);
         frame.extend_from_slice(suffix);

@@ -18,12 +18,12 @@ impl<'buf> ProtoReader<'buf> {
         let mut shift = 0_u32;
         loop {
             let byte = *self.buf.get(self.pos)?;
-            self.pos += 1;
+            self.pos = self.pos.saturating_add(1);
             result |= u64::from(byte & 0x7f) << shift;
             if byte & 0x80 == 0 {
                 return Some(result);
             }
-            shift += 7;
+            shift = shift.saturating_add(7);
             if shift >= 64 {
                 return None;
             }

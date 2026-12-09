@@ -31,7 +31,7 @@ pub(super) fn page_lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
     let two_column = width >= TWO_COLUMN_MIN_WIDTH;
     let left_width = usize::from(width) * 56 / 100;
     let left_u16 = u16::try_from(left_width).unwrap_or(width);
-    let right_u16 = width.saturating_sub(left_u16 + 2);
+    let right_u16 = width.saturating_sub(left_u16.saturating_add(2));
 
     let mut lines = vec![
         Line::default(),
@@ -53,7 +53,11 @@ pub(super) fn page_lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
         // Beside the grass: centre the badge within the right column so it sits
         // in the same band as BY HOUR / COST but isn't pinned to the boundary.
         let centred = centre_lines(badge, usize::from(right_u16));
-        lines.extend(join_columns(&activity, &centred, left_width + 2));
+        lines.extend(join_columns(
+            &activity,
+            &centred,
+            left_width.saturating_add(2),
+        ));
     } else {
         // Stacked under the grass: centre across the full width so it isn't
         // jammed against the left edge.
@@ -71,7 +75,7 @@ pub(super) fn page_lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
         } else {
             let left = charts::model_chart_lines(summary, left_u16, CHART_BODY);
             let right = charts::hourly_chart_lines(summary, right_u16, CHART_BODY);
-            lines.extend(join_columns(&left, &right, left_width + 2));
+            lines.extend(join_columns(&left, &right, left_width.saturating_add(2)));
         }
         lines.push(Line::default());
     }
@@ -164,7 +168,7 @@ pub(super) fn page_lines(summary: &Summary, width: u16) -> Vec<Line<'static>> {
     lines.extend(join_section_columns(
         &left_blocks,
         &right_blocks,
-        left_width + 2,
+        left_width.saturating_add(2),
     ));
     lines
 }
@@ -218,7 +222,7 @@ fn centre_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
             if pad == 0 || line.spans.is_empty() {
                 return line;
             }
-            let mut spans = Vec::with_capacity(line.spans.len() + 1);
+            let mut spans = Vec::with_capacity(line.spans.len().saturating_add(1));
             spans.push(Span::raw(" ".repeat(pad)));
             spans.extend(line.spans);
             Line::from(spans)
@@ -283,7 +287,8 @@ mod tests {
         summary.credits = Some(CreditsHistory {
             days: (0..30)
                 .map(|offset| {
-                    let date = time::macros::date!(2026 - 06 - 28) + time::Duration::days(offset);
+                    let date = time::macros::date!(2026 - 06 - 28)
+                        .saturating_add(time::Duration::days(offset));
                     (date, if offset == 20 { 4.2 } else { 0.4 })
                 })
                 .collect(),

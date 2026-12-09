@@ -251,7 +251,7 @@ fn sort_providers_by_usage(providers: &mut [Summary]) {
 }
 
 fn history_days(days: u16) -> u64 {
-    u64::from(days) * 2 + 1
+    u64::from(days).saturating_mul(2).saturating_add(1)
 }
 
 fn load_report_inner(
@@ -273,8 +273,9 @@ fn load_report_inner(
     let started = Instant::now();
     let now = now_local(config.local_offset);
 
-    let mtime_floor =
-        SystemTime::now().checked_sub(StdDuration::from_secs(history_days(days) * 86_400));
+    let mtime_floor = SystemTime::now().checked_sub(StdDuration::from_secs(
+        history_days(days).saturating_mul(86_400),
+    ));
 
     if config.use_cache {
         sweep_cache_dir();

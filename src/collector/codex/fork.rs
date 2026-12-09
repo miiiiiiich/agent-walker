@@ -3,6 +3,7 @@ use time::{Duration, OffsetDateTime};
 
 use crate::collector::ident::ident;
 use crate::model::SourceKind;
+use crate::timestamp::elapsed;
 
 use super::string_path;
 
@@ -63,7 +64,7 @@ pub(super) fn is_copied_fork(session_meta: &Value) -> bool {
 /// next second twice. Subtracting instead of adding a second keeps a fork at
 /// the last representable instant from panicking.
 pub(super) fn in_fork_burst(fork: OffsetDateTime, at: OffsetDateTime) -> bool {
-    at.unix_timestamp() >= fork.unix_timestamp() && at - fork < Duration::SECOND
+    at.unix_timestamp() >= fork.unix_timestamp() && elapsed(fork, at) < Duration::SECOND
 }
 
 /// A row at or past `subagent_history_start_ordinal` is the child's own,
@@ -355,7 +356,7 @@ mod tests {
     fn write_turn(path: &Path, metas: &[String], ts: &str, thread: &str, volume: u64) {
         let mut lines = metas.to_vec();
         lines.extend([
-            record_line(ts, thread, &format!("resp_{volume}"), &usage_json(volume - 10, 0, 10)),
+            record_line(ts, thread, &format!("resp_{volume}"), &usage_json(volume.saturating_sub(10), 0, 10)),
             format!(
                 r#"{{"timestamp":"{ts}","type":"response_item","payload":{{"type":"function_call","call_id":"call_{volume}","name":"apply_patch","arguments":"{{}}"}}}}"#
             ),

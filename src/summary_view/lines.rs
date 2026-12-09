@@ -45,9 +45,9 @@ impl Layout {
     fn for_rows<'item>(rows: impl Iterator<Item = &'item Row> + Clone, width: usize) -> Self {
         let inline = rows.clone().all(|row| {
             LABEL_WIDTH
-                + row.value.chars().count().max(VALUE_WIDTH)
-                + 1
-                + row.detail.chars().count()
+                .saturating_add(row.value.chars().count().max(VALUE_WIDTH))
+                .saturating_add(1)
+                .saturating_add(row.detail.chars().count())
                 <= width
         });
         if inline {
@@ -55,7 +55,7 @@ impl Layout {
         }
         let under_value = rows
             .into_iter()
-            .all(|row| LABEL_WIDTH + row.detail.chars().count() <= width);
+            .all(|row| LABEL_WIDTH.saturating_add(row.detail.chars().count()) <= width);
         Self::Stacked {
             indent: if under_value {
                 LABEL_WIDTH
@@ -82,7 +82,12 @@ pub(super) fn arrange(codename: &Codename, card: &ShareCard, width: usize) -> Ve
 
     // Beside the badge only while every number keeps its one row: squeezed into
     // the second column they would take more rows than stacking does.
-    let right_start = badge.iter().map(Line::width).max().unwrap_or(0) + COLUMN_GAP;
+    let right_start = badge
+        .iter()
+        .map(Line::width)
+        .max()
+        .unwrap_or(0)
+        .saturating_add(COLUMN_GAP);
     let beside = width.saturating_sub(right_start);
     if matches!(layout_of(card, beside), Layout::Inline) {
         return join_columns(&badge, &card_lines(card, beside), right_start);

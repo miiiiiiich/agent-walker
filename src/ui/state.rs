@@ -33,7 +33,7 @@ impl ShareModal {
 
 impl UiState {
     pub(super) const fn tab_count(&self) -> usize {
-        self.report.providers.len() + 1
+        self.report.providers.len().saturating_add(1)
     }
 
     pub(super) fn tabs(&self) -> Vec<(&'static str, Color)> {
@@ -63,15 +63,22 @@ impl UiState {
     }
 
     pub(super) const fn next_tab(&mut self) {
-        self.tab_index = (self.tab_index + 1) % self.tab_count();
+        self.tab_index = match self
+            .tab_index
+            .saturating_add(1)
+            .checked_rem(self.tab_count())
+        {
+            Some(index) => index,
+            None => 0,
+        };
         self.scroll = 0;
     }
 
     pub(super) const fn previous_tab(&mut self) {
         self.tab_index = if self.tab_index == 0 {
-            self.tab_count() - 1
+            self.tab_count().saturating_sub(1)
         } else {
-            self.tab_index - 1
+            self.tab_index.saturating_sub(1)
         };
         self.scroll = 0;
     }

@@ -49,11 +49,11 @@ pub(super) fn parse_messages(
     };
 
     for row in rows {
-        collection.stats.lines_seen += 1;
+        collection.stats.lines_seen = collection.stats.lines_seen.saturating_add(1);
         let Ok((id, session_id, data)) = row else {
             // A row-level SQLite error (type mismatch, mid-scan corruption)
             // should surface in the stats, not vanish like `flatten()` would.
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             if conn.spent() {
                 break;
             }
@@ -65,7 +65,7 @@ pub(super) fn parse_messages(
         // Claim the id only once the row parses, so a corrupt legacy row
         // doesn't hide its intact migrated copy.
         let Some(value) = parse_bounded(&data) else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             continue;
         };
         seen.insert(id);
@@ -173,16 +173,16 @@ pub(super) fn parse_tool_parts(
     };
 
     for row in rows {
-        collection.stats.lines_seen += 1;
+        collection.stats.lines_seen = collection.stats.lines_seen.saturating_add(1);
         let Ok((id, message_id, session_id, time_created, data)) = row else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             if conn.spent() {
                 break;
             }
             continue;
         };
         let Some(value) = parse_bounded(&data) else {
-            collection.stats.parse_errors += 1;
+            collection.stats.parse_errors = collection.stats.parse_errors.saturating_add(1);
             continue;
         };
         if value.get("type").and_then(Value::as_str) != Some("tool") {

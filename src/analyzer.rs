@@ -41,7 +41,11 @@ pub fn summarize(
 ) -> Summary {
     let safe_period_days = period_days.max(1);
     let period_end = to_local(now, local_offset).unwrap_or(now).date();
-    let period_start = period_end - Duration::days(i64::from(safe_period_days) - 1);
+    let period_start = period_end
+        .checked_sub(Duration::days(
+            i64::from(safe_period_days).saturating_sub(1),
+        ))
+        .unwrap_or(Date::MIN);
 
     let aggregates = build_aggregates(
         collection,
@@ -265,7 +269,9 @@ fn build_aggregates(
     period_days: u16,
     local_offset: UtcOffset,
 ) -> Aggregates {
-    let previous_start = period_start - Duration::days(i64::from(period_days));
+    let previous_start = period_start
+        .checked_sub(Duration::days(i64::from(period_days)))
+        .unwrap_or(Date::MIN);
     let mut aggregates = Aggregates {
         daily_usage: init_daily_usage(period_start, period_days),
         ..Aggregates::default()
@@ -296,11 +302,10 @@ fn build_aggregates(
 
 fn init_daily_usage(period_start: Date, period_days: u16) -> BTreeMap<Date, TokenUsage> {
     (0..period_days)
-        .map(|offset| {
-            (
-                period_start + Duration::days(i64::from(offset)),
-                TokenUsage::default(),
-            )
+        .filter_map(|offset| {
+            period_start
+                .checked_add(Duration::days(i64::from(offset)))
+                .map(|date| (date, TokenUsage::default()))
         })
         .collect()
 }

@@ -13,13 +13,15 @@ pub(in crate::share::profile_badge) fn write(rings: &[Vec<GridPoint>]) -> String
             continue;
         };
         let absolute = format!("M{}Z", numbers(ring.iter().flatten().copied()));
-        let moves = [first[0] - start[0], first[1] - start[1]]
+        let moves =
+            [
+                first[0].saturating_sub(start[0]),
+                first[1].saturating_sub(start[1]),
+            ]
             .into_iter()
-            .chain(
-                ring.iter()
-                    .zip(ring.iter().skip(1))
-                    .flat_map(|(from, to)| [to[0] - from[0], to[1] - from[1]]),
-            );
+            .chain(ring.iter().zip(ring.iter().skip(1)).flat_map(|(from, to)| {
+                [to[0].saturating_sub(from[0]), to[1].saturating_sub(from[1])]
+            }));
         let relative = format!("m{}z", numbers(moves));
         out.push_str(if relative.len() < absolute.len() {
             &relative

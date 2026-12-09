@@ -13,8 +13,10 @@ pub(in crate::share::svg) fn draw_activity(out: &mut String, card: &ShareCard) {
     section(out, ACT_X, 0, "Activity", "");
     let size = 22_u32;
     let pitch = 27_u32;
-    let grid_h = 7 * pitch - (pitch - size);
-    let y0 = CHART_BASE - grid_h;
+    let grid_h = pitch
+        .saturating_mul(7)
+        .saturating_sub(pitch.saturating_sub(size));
+    let y0 = CHART_BASE.saturating_sub(grid_h);
     _ = write!(
         out,
         r#"<text x="{ACT_X}" y="{AXIS_Y}" font-size="15" fill="{C_MUTED}"><tspan fill="{C_TEXT}" font-weight="700">{}/{}</tspan> active</text>"#,
@@ -26,10 +28,10 @@ pub(in crate::share::svg) fn draw_activity(out: &mut String, card: &ShareCard) {
             let fill = match level {
                 None => continue,
                 Some(0) => C_HEAT_ZERO,
-                Some(n) => C_HEAT.get(n - 1).copied().unwrap_or(hottest),
+                Some(n) => C_HEAT.get(n.saturating_sub(1)).copied().unwrap_or(hottest),
             };
-            let x = ACT_X + u32::try_from(col).unwrap_or(0) * pitch;
-            let y = y0 + u32::try_from(row).unwrap_or(0) * pitch;
+            let x = ACT_X.saturating_add(u32::try_from(col).unwrap_or(0).saturating_mul(pitch));
+            let y = y0.saturating_add(u32::try_from(row).unwrap_or(0).saturating_mul(pitch));
             _ = write!(
                 out,
                 r#"<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="4" fill="{fill}"/>"#
@@ -110,9 +112,15 @@ pub(in crate::share::svg) fn draw_models(out: &mut String, card: &ShareCard) {
     // A row is its label line (26px) over a 13px track; four of them end on
     // CHART_BASE, fewer are centred in that same span.
     let row_h = 39_u32;
-    let full_h = 3 * pitch + row_h;
-    let block_h = (u32::try_from(rows).unwrap_or(1) - 1) * pitch + row_h;
-    let mut ry = CHART_BASE - full_h + (full_h - block_h) / 2;
+    let full_h = pitch.saturating_mul(3).saturating_add(row_h);
+    let block_h = u32::try_from(rows)
+        .unwrap_or(1)
+        .saturating_sub(1)
+        .saturating_mul(pitch)
+        .saturating_add(row_h);
+    let mut ry = CHART_BASE
+        .saturating_sub(full_h)
+        .saturating_add(full_h.saturating_sub(block_h) / 2);
     let track_x = MOD_X;
     let track_w = MOD_W;
     for ((name, share, ratio, _formatted), grad) in
@@ -121,7 +129,7 @@ pub(in crate::share::svg) fn draw_models(out: &mut String, card: &ShareCard) {
         _ = write!(
             out,
             r#"<text x="{MOD_X}" y="{}" fill="{C_TEXT}" font-size="19">{}</text>"#,
-            ry + 17,
+            ry.saturating_add(17),
             // Rows are merged by label, so the label prints whole: a shorter
             // cut let two different labels collapse into one displayed name.
             xml_escape(&truncate_tail(name, MODEL_LABEL_MAX))
@@ -129,13 +137,13 @@ pub(in crate::share::svg) fn draw_models(out: &mut String, card: &ShareCard) {
         _ = write!(
             out,
             r#"<text x="{RX}" y="{}" fill="{C_MUTED}" font-size="17" text-anchor="end">{}</text>"#,
-            ry + 17,
+            ry.saturating_add(17),
             xml_escape(share)
         );
         _ = write!(
             out,
             r#"<rect x="{track_x}" y="{}" width="{track_w}" height="13" rx="6.5" fill="{C_TRACK}"/>"#,
-            ry + 26
+            ry.saturating_add(26)
         );
         // Clamp untrusted ratio: a malformed >1 / non-finite value must not draw
         // a bar past the track.
@@ -148,8 +156,8 @@ pub(in crate::share::svg) fn draw_models(out: &mut String, card: &ShareCard) {
         _ = write!(
             out,
             r#"<rect x="{track_x}" y="{}" width="{fill_w}" height="13" rx="6.5" fill="{grad}"/>"#,
-            ry + 26
+            ry.saturating_add(26)
         );
-        ry += pitch;
+        ry = ry.saturating_add(pitch);
     }
 }

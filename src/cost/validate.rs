@@ -95,7 +95,7 @@ where
             let mut entries = HashMap::new();
             let mut seen = 0_usize;
             while let Some(key) = map.next_key::<String>()? {
-                seen += 1;
+                seen = seen.saturating_add(1);
                 if seen > MAX_TABLE_ENTRIES {
                     return Err(A::Error::custom(format_args!(
                         "more than {MAX_TABLE_ENTRIES} entries"

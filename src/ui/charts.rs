@@ -35,7 +35,9 @@ fn axis_label_row(width: u16, points: &[(usize, String)]) -> Line<'static> {
         if length > total {
             continue;
         }
-        let start = center.saturating_sub(length / 2).min(total - length);
+        let start = center
+            .saturating_sub(length / 2)
+            .min(total.saturating_sub(length));
         for (cell, character) in buffer.iter_mut().skip(start).zip(text.chars()) {
             *cell = character;
         }
@@ -62,7 +64,7 @@ pub(super) fn column_chart_lines(
             format!("{:>6}", y_labels[0])
         } else if row == height / 2 {
             format!("{:>6}", y_labels[1])
-        } else if row == height - 1 {
+        } else if row == height.saturating_sub(1) {
             format!("{:>6}", y_labels[2])
         } else {
             " ".repeat(6)
@@ -71,9 +73,12 @@ pub(super) fn column_chart_lines(
             Span::styled(label, Style::default().fg(theme::MUTED)),
             Span::styled("│", Style::default().fg(theme::DIM)),
         ];
-        let half_bottom = 2 * (height - 1 - row);
-        let half_top = half_bottom + 1;
-        let baseline = row == height - 1;
+        let half_bottom = height
+            .saturating_sub(1)
+            .saturating_sub(row)
+            .saturating_mul(2);
+        let half_top = half_bottom.saturating_add(1);
+        let baseline = row == height.saturating_sub(1);
         for column in columns {
             let glyph = if column.level > half_top {
                 "█"
@@ -93,7 +98,7 @@ pub(super) fn column_chart_lines(
     }
     let points: Vec<(usize, String)> = x_points
         .iter()
-        .map(|(index, label)| (Y_AXIS_WIDTH + index, label.clone()))
+        .map(|(index, label)| (Y_AXIS_WIDTH.saturating_add(*index), label.clone()))
         .collect();
     out.push(axis_label_row(width, &points));
     out
@@ -109,7 +114,7 @@ pub(super) fn level_for(value: f64, max: f64, body_height: usize) -> usize {
     if value <= 0.0 || max <= 0.0 {
         return 0;
     }
-    let half_cells = body_height.max(1) * 2;
+    let half_cells = body_height.max(1).saturating_mul(2);
     ((value / max) * half_cells as f64).round().max(1.0) as usize
 }
 

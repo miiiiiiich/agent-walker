@@ -51,9 +51,9 @@ pub(in crate::ui) fn hourly_chart_lines(
         reason = "Chart geometry is display-only."
     )]
     let mid = (max as f64 / 2.0) as u64;
-    let x_points: Vec<(usize, String)> = (0..=6)
+    let x_points: Vec<(usize, String)> = (0_usize..=6)
         .map(|step| {
-            let hour = step * 4;
+            let hour = step.saturating_mul(4);
             (hour.min(23), format!("{hour:02}"))
         })
         .collect();

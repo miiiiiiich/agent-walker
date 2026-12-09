@@ -31,7 +31,7 @@ pub(super) fn bar_track(filled: usize, width: usize, color: Color) -> [Span<'sta
     [
         Span::styled("▄".repeat(filled), Style::default().fg(color)),
         Span::styled(
-            "▄".repeat(width - filled),
+            "▄".repeat(width.saturating_sub(filled)),
             Style::default().fg(theme::FAINT),
         ),
     ]
@@ -185,7 +185,7 @@ pub(super) fn compact_label_tail(label: &str, width: usize) -> String {
     }
     let keep = width.saturating_sub(1);
     let mut value = String::from("…");
-    value.extend(label.chars().skip(count - keep));
+    value.extend(label.chars().skip(count.saturating_sub(keep)));
     value
 }
 

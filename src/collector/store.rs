@@ -106,7 +106,7 @@ impl Store {
                 Some("store returned more than its read budget".to_owned()),
             ));
         }
-        self.return_budget.set(remaining - bytes);
+        self.return_budget.set(remaining.saturating_sub(bytes));
         Ok(())
     }
 
@@ -116,7 +116,8 @@ impl Store {
 }
 
 pub(in crate::collector) fn read_deadline() -> Instant {
-    Instant::now() + READ_BUDGET
+    let now = Instant::now();
+    now.checked_add(READ_BUDGET).unwrap_or(now)
 }
 
 /// Opens `path` read-only. SQLite resolves symlinks and works on the files

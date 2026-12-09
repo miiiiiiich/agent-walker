@@ -83,8 +83,14 @@ pub(in crate::collector) fn dedupe_into<K: Eq + Hash, E>(
 }
 
 const fn absorb_file_stats(collection: &mut Collection, events: &FileEvents) {
-    collection.stats.lines_seen += events.lines_seen;
-    collection.stats.parse_errors += events.parse_errors;
+    collection.stats.lines_seen = collection
+        .stats
+        .lines_seen
+        .saturating_add(events.lines_seen);
+    collection.stats.parse_errors = collection
+        .stats
+        .parse_errors
+        .saturating_add(events.parse_errors);
 }
 
 /// Every keyed duplicate keeps the EARLIEST observed
@@ -109,9 +115,9 @@ pub fn merge_into(collection: &mut Collection, per_file: Vec<(PathBuf, Option<Fi
     let mut seen_paces: HashMap<String, usize> = HashMap::new();
 
     for (path, events) in per_file {
-        collection.stats.files_seen += 1;
+        collection.stats.files_seen = collection.stats.files_seen.saturating_add(1);
         let Some(events) = events else {
-            collection.stats.unreadable_files += 1;
+            collection.stats.unreadable_files = collection.stats.unreadable_files.saturating_add(1);
             debug!(path = %path.display(), "skipping unreadable log file");
             continue;
         };

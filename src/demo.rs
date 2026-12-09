@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::path::PathBuf;
 
 use time::{Duration, OffsetDateTime, Time, Weekday};
@@ -69,7 +70,8 @@ impl Rng {
     }
 
     fn range(&mut self, lo: u64, hi: u64) -> u64 {
-        lo + self.next() % (hi - lo).max(1)
+        let span = NonZeroU64::new(hi.saturating_sub(lo)).unwrap_or(NonZeroU64::MIN);
+        lo.saturating_add(self.next() % span)
     }
 
     const fn chance(&mut self, percent: u64) -> bool {
@@ -99,7 +101,7 @@ fn pick_hour(rng: &mut Rng) -> u8 {
         if roll < *weight {
             return u8::try_from(hour).unwrap_or(0);
         }
-        roll -= weight;
+        roll = roll.saturating_sub(*weight);
     }
     20
 }
@@ -143,11 +145,15 @@ fn pick_claude_model(rng: &mut Rng, progress: f64) -> &'static str {
 }
 
 fn usage_block(rng: &mut Rng, volume: u64) -> TokenUsage {
-    let cache_read = volume / 100 * 92;
-    let cache_creation = volume / 100 * 5;
-    let output = volume / 100 * 2;
-    let input = volume.saturating_sub(cache_read + cache_creation + output);
-    let five_minute = cache_creation / 100 * rng.range(60, 95);
+    let cache_read = (volume / 100).saturating_mul(92);
+    let cache_creation = (volume / 100).saturating_mul(5);
+    let output = (volume / 100).saturating_mul(2);
+    let input = volume.saturating_sub(
+        cache_read
+            .saturating_add(cache_creation)
+            .saturating_add(output),
+    );
+    let five_minute = (cache_creation / 100).saturating_mul(rng.range(60, 95));
     TokenUsage {
         input_tokens: input,
         output_tokens: output,
@@ -204,7 +210,11 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
     let total_days = i64::from(days.max(1));
 
     for day_index in 0..total_days {
-        let date = (now - Duration::days(total_days - 1 - day_index)).date();
+        let date = now
+            .saturating_sub(Duration::days(
+                total_days.saturating_sub(1).saturating_sub(day_index),
+            ))
+            .date();
         let progress = day_index as f64 / total_days as f64;
         let volume = daily_volume(rng, progress, date.weekday());
         if volume == 0 {
@@ -214,7 +224,7 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
         let sessions = rng.range(1, 4);
         for session_index in 0..sessions {
             let session_id = format!("demo-claude-{day_index}-{session_index}");
-            let session_volume = volume / sessions;
+            let session_volume = volume.checked_div(sessions).unwrap_or(0);
             let chunks = rng.range(2, 5);
             let mut first_time: Option<OffsetDateTime> = None;
             let mut last_time: Option<OffsetDateTime> = None;
@@ -236,7 +246,7 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                     attribution_agent: None,
                     attribution_skill: pick_skill(rng, progress),
                     project: Some(pick_project(rng)),
-                    usage: usage_block(rng, session_volume / chunks),
+                    usage: usage_block(rng, session_volume.checked_div(chunks).unwrap_or(0)),
                     granularity: UsageGranularity::Aggregate,
                     billing: Billing::default(),
                 });
@@ -247,7 +257,7 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                 });
 
                 for (tool, weight) in CLAUDE_TOOLS {
-                    let calls = rng.range(0, weight / 2 + 2);
+                    let calls = rng.range(0, (weight / 2).saturating_add(2));
                     for _ in 0..calls {
                         let subagent = (tool == "Task")
                             .then(|| usize::try_from(rng.range(0, 3)).unwrap_or(0))
@@ -271,12 +281,12 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                         session_id: Some(session_id.clone()),
                         duration_ms,
                         human_wait_ms: 0,
-                        model_ms: Some(duration_ms * 11 / 20),
+                        model_ms: Some(duration_ms.saturating_mul(11) / 20),
                         status: Some("turn".to_owned()),
                     });
                     collection.pace_events.push(PaceEvent {
                         timestamp: Some(timestamp),
-                        gap_ms: rng.range(8, 600) * 1_000,
+                        gap_ms: rng.range(8, 600).saturating_mul(1_000),
                     });
                 }
             }
@@ -287,8 +297,9 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                     session_id: session_id.clone(),
                 });
                 collection.session_touches.push(SessionTouch {
-                    timestamp: last
-                        + Duration::minutes(i64::try_from(rng.range(20, 150)).unwrap_or(30)),
+                    timestamp: last.saturating_add(Duration::minutes(
+                        i64::try_from(rng.range(20, 150)).unwrap_or(30),
+                    )),
                     session_id,
                 });
             }
@@ -322,9 +333,13 @@ fn codex_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection
     let total_days = i64::from(days.max(1));
 
     for day_index in 0..total_days {
-        let date = (now - Duration::days(total_days - 1 - day_index)).date();
+        let date = now
+            .saturating_sub(Duration::days(
+                total_days.saturating_sub(1).saturating_sub(day_index),
+            ))
+            .date();
         let progress = day_index as f64 / total_days as f64;
-        let volume = daily_volume(rng, progress, date.weekday()) / 10 * 7;
+        let volume = (daily_volume(rng, progress, date.weekday()) / 10).saturating_mul(7);
         if volume == 0 || rng.chance(10) {
             continue;
         }
@@ -365,13 +380,14 @@ fn codex_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection
             session_id: session_id.clone(),
         });
         collection.session_touches.push(SessionTouch {
-            timestamp: timestamp
-                + Duration::minutes(i64::try_from(rng.range(15, 90)).unwrap_or(30)),
+            timestamp: timestamp.saturating_add(Duration::minutes(
+                i64::try_from(rng.range(15, 90)).unwrap_or(30),
+            )),
             session_id: session_id.clone(),
         });
 
         for (tool, weight) in CODEX_TOOLS {
-            let calls = rng.range(0, weight / 6 + 2);
+            let calls = rng.range(0, (weight / 6).saturating_add(2));
             for _ in 0..calls {
                 collection.tool_events.push(ToolEvent {
                     timestamp: Some(timestamp),
@@ -391,7 +407,7 @@ fn codex_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection
                 session_id: Some(session_id.clone()),
                 duration_ms,
                 human_wait_ms: 0,
-                model_ms: Some(duration_ms * 11 / 20),
+                model_ms: Some(duration_ms.saturating_mul(11) / 20),
                 status: Some("task_complete".to_owned()),
             });
         }
@@ -415,7 +431,11 @@ fn copilot_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collecti
     let total_days = i64::from(days.max(1));
 
     for day_index in 0..total_days {
-        let date = (now - Duration::days(total_days - 1 - day_index)).date();
+        let date = now
+            .saturating_sub(Duration::days(
+                total_days.saturating_sub(1).saturating_sub(day_index),
+            ))
+            .date();
         let progress = day_index as f64 / total_days as f64;
         let volume = daily_volume(rng, progress, date.weekday()) / 12;
         if volume == 0 || rng.chance(45) {
@@ -447,22 +467,23 @@ fn copilot_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collecti
             granularity: UsageGranularity::Aggregate,
             billing: Billing::default(),
         });
-        let credits = if day_index == total_days * 2 / 3 {
+        let credits = if day_index == total_days.saturating_mul(2) / 3 {
             rng.range(4_000, 6_000)
         } else {
             rng.range(50, 1_500)
         };
         collection.credit_samples.push(CreditSample {
             timestamp,
-            nano_aiu: credits * 1_000_000,
+            nano_aiu: credits.saturating_mul(1_000_000),
         });
         collection.session_touches.push(SessionTouch {
             timestamp,
             session_id: session_id.clone(),
         });
         collection.session_touches.push(SessionTouch {
-            timestamp: timestamp
-                + Duration::minutes(i64::try_from(rng.range(10, 60)).unwrap_or(20)),
+            timestamp: timestamp.saturating_add(Duration::minutes(
+                i64::try_from(rng.range(10, 60)).unwrap_or(20),
+            )),
             session_id: session_id.clone(),
         });
         let turns = rng.range(1, 3);
@@ -473,7 +494,7 @@ fn copilot_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collecti
                 session_id: Some(session_id.clone()),
                 duration_ms,
                 human_wait_ms: 0,
-                model_ms: Some(duration_ms * 11 / 20),
+                model_ms: Some(duration_ms.saturating_mul(11) / 20),
                 status: Some("turn".to_owned()),
             });
         }

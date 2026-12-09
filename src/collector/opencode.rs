@@ -60,10 +60,10 @@ pub fn collect(
     let deadline = read_deadline();
     for db_path in db_paths(root) {
         let Some(conn) = open_store(&db_path, deadline) else {
-            collection.stats.unreadable_files += 1;
+            collection.stats.unreadable_files = collection.stats.unreadable_files.saturating_add(1);
             continue;
         };
-        collection.stats.files_seen += 1;
+        collection.stats.files_seen = collection.stats.files_seen.saturating_add(1);
         parse_messages(
             &conn,
             floor_ms,
