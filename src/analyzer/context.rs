@@ -62,7 +62,7 @@ struct Multipliers {
     write_1h: f64,
 }
 
-fn multipliers(model: Option<&str>) -> Multipliers {
+fn multipliers_for(model: Option<&str>) -> Multipliers {
     let fallback = Multipliers {
         read: DEFAULT_READ_MULTIPLIER,
         write_5m: DEFAULT_WRITE_5M_MULTIPLIER,
@@ -116,7 +116,7 @@ struct CallAccount {
 
 fn account_call(event: &UsageEvent) -> CallAccount {
     let usage = &event.usage;
-    let multipliers = multipliers(event.model.as_deref());
+    let multipliers = multipliers_for(event.model.as_deref());
     // COST's split, so this panel and COST agree on the same row.
     let (short_writes, long_writes) = write_split(usage);
     // Counters come from untrusted logs: a poisoned row saturates instead
