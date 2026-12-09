@@ -634,6 +634,10 @@ fn a_fork_of_a_fork_is_compared_with_the_nearer_fork() {
 /// starts again from zero holds none of it, and stays a run of its own even
 /// once its total outgrows what the discount leaves of the fork's.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+)]
 fn a_later_process_carrying_a_forks_total_loses_the_parents_part_too() {
     let temp = TempDir::new().expect("tempdir");
     let later = |dir: &Path, output: u64, reads: u64| {

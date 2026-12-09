@@ -52,6 +52,10 @@ fn open_nonblocking(path: &Path) -> io::Result<File> {
 }
 
 #[cfg(not(unix))]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "The bounded reader's own open; `open_checked` refuses anything but a regular file."
+)]
 fn open_nonblocking(path: &Path) -> io::Result<File> {
     File::open(path)
 }

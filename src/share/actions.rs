@@ -48,6 +48,10 @@ mod tests {
     use crate::share::fixtures::sample_summary;
 
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn save_replaces_a_planted_symlink_instead_of_writing_through_it() {
         let dir = tempfile::tempdir().unwrap();
         let victim = dir.path().join(".zshrc");

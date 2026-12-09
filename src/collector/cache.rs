@@ -481,6 +481,10 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn store_ignores_a_symlink_planted_at_the_old_temp_name() {
         use std::os::unix::fs::{PermissionsExt, symlink};
 

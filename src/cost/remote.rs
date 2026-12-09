@@ -66,6 +66,10 @@ fn fetch_snapshot_json() -> Option<String> {
 }
 
 fn fetch_from(agent: &ureq::Agent, url: &str) -> Result<String, FetchError> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "The LiteLLM price fetch is the one network egress."
+    )]
     let mut response = agent.get(url).call()?;
     // Cap the *decoded* body: ureq's own limit counts compressed bytes, and
     // the table arrives gzipped.
@@ -234,6 +238,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn a_stale_snapshot_is_refetched_and_stored() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("pricing.json");
@@ -422,6 +430,10 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "Reads back a file the test wrote into a temp dir, not an agent log."
+    )]
     fn storing_never_writes_through_a_symlink() {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("agent-walker");
