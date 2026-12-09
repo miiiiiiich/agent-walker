@@ -73,17 +73,17 @@ pub(super) const CELL_GUTTER: u32 = 8;
 
 pub fn svg(card: &ShareCard) -> String {
     let mut s = String::new();
-    let _ = write!(
+    _ = write!(
         s,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="{FONT}">"#
     );
-    let _ = write!(
+    _ = write!(
         s,
         r#"<defs><linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{C_PANEL_TOP}"/><stop offset="1" stop-color="{C_PANEL_BOTTOM}"/></linearGradient></defs>"#
     );
 
-    let _ = write!(s, r#"<rect width="{W}" height="{H}" fill="{C_CARD_BG}"/>"#);
-    let _ = write!(
+    _ = write!(s, r#"<rect width="{W}" height="{H}" fill="{C_CARD_BG}"/>"#);
+    _ = write!(
         s,
         r#"<rect x="24" y="24" width="{}" height="{}" rx="20" fill="url(#panel)" stroke="{C_BORDER}" stroke-width="1.5"/>"#,
         W - 48,
@@ -98,12 +98,12 @@ pub fn svg(card: &ShareCard) -> String {
     draw_models(&mut s, card);
     draw_bottom(&mut s, card);
 
-    let _ = write!(
+    _ = write!(
         s,
         r#"<text x="{LX}" y="{}" fill="{C_DIM}" font-size="17">bunx <tspan fill="{C_MUTED}" font-weight="700">agent-walker</tspan></text>"#,
         H - 38
     );
-    let _ = write!(
+    _ = write!(
         s,
         r#"<text x="{RX}" y="{}" fill="{C_DIM}" font-size="15" text-anchor="end">{} – {}</text>"#,
         H - 38,

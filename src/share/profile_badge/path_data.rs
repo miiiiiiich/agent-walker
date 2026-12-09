@@ -40,7 +40,7 @@ fn numbers(values: impl Iterator<Item = i32>) -> String {
         if !out.is_empty() && value >= 0 {
             out.push(' ');
         }
-        let _ = write!(out, "{value}");
+        _ = write!(out, "{value}");
     }
     out
 }

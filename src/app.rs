@@ -240,7 +240,8 @@ fn load_report_inner(
 ) -> Result<(AppSummary, Vec<Collection>)> {
     let join_pricing = || {
         if let Some(refresh) = pricing_refresh {
-            let _ = refresh.join();
+            // A panicked price refresh must not fail the report.
+            _ = refresh.join();
         }
     };
     if config.demo {

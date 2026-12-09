@@ -372,7 +372,7 @@ mod tests {
         };
         assert_eq!(offline.fetched, None);
         let fetched = Cell::new(false);
-        let _ = refresh(Some(&file), "2026-10-26", || {
+        _ = refresh(Some(&file), "2026-10-26", || {
             fetched.set(true);
             None
         });
@@ -393,12 +393,12 @@ mod tests {
         let path = fifo.clone();
         std::thread::spawn(move || {
             let refreshed = refresh(Some(&path), "2026-10-26", || None);
-            let _ = sender.send(matches!(refreshed, Refreshed::Nothing));
+            _ = sender.send(matches!(refreshed, Refreshed::Nothing));
         });
         let outcome = receiver.recv_timeout(Duration::from_secs(5));
         if outcome.is_err() {
             // Release the reader blocked in `open` so the thread ends.
-            drop(fs::OpenOptions::new().write(true).open(&fifo));
+            _ = fs::OpenOptions::new().write(true).open(&fifo);
         }
         assert_eq!(outcome, Ok(true));
 

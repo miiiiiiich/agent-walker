@@ -15,7 +15,7 @@ pub(in crate::share::svg) fn draw_activity(s: &mut String, card: &ShareCard) {
     let pitch = 27_u32;
     let grid_h = 7 * pitch - (pitch - size);
     let y0 = CHART_BASE - grid_h;
-    let _ = write!(
+    _ = write!(
         s,
         r#"<text x="{ACT_X}" y="{AXIS_Y}" font-size="15" fill="{C_MUTED}"><tspan fill="{C_TEXT}" font-weight="700">{}/{}</tspan> active</text>"#,
         card.active_days, card.period_days
@@ -30,7 +30,7 @@ pub(in crate::share::svg) fn draw_activity(s: &mut String, card: &ShareCard) {
             };
             let x = ACT_X + u32::try_from(col).unwrap_or(0) * pitch;
             let y = y0 + u32::try_from(row).unwrap_or(0) * pitch;
-            let _ = write!(
+            _ = write!(
                 s,
                 r#"<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="4" fill="{fill}"/>"#
             );
@@ -57,14 +57,14 @@ pub(in crate::share::svg) fn draw_hourly(s: &mut String, card: &ShareCard) {
         let bar_h = (max_h * height).max(3.0);
         let x = f64::from(HRL_X) + slot * hour as f64;
         let fill = if hour == *peak { C_GOLD } else { C_BLUE };
-        let _ = write!(
+        _ = write!(
             s,
             r#"<rect x="{x:.1}" y="{:.1}" width="{:.1}" height="{bar_h:.1}" rx="3" fill="{fill}"/>"#,
             baseline - bar_h,
             slot - 5.0
         );
     }
-    let _ = write!(
+    _ = write!(
         s,
         r#"<line x1="{HRL_X}" y1="{:.0}" x2="{HRL_R}" y2="{:.0}" stroke="{C_HAIRLINE}" stroke-width="1"/>"#,
         baseline + 4.0,
@@ -78,7 +78,7 @@ pub(in crate::share::svg) fn draw_hourly(s: &mut String, card: &ShareCard) {
         (24, "end"),
     ] {
         let x = f64::from(HRL_X) + slot * f64::from(hour);
-        let _ = write!(
+        _ = write!(
             s,
             r#"<text x="{x:.0}" y="{AXIS_Y}" fill="{C_DIM}" font-size="13" text-anchor="{anchor}">{hour:02}</text>"#
         );
@@ -100,7 +100,7 @@ pub(in crate::share::svg) fn draw_models(s: &mut String, card: &ShareCard) {
     } else {
         "models"
     };
-    let _ = write!(
+    _ = write!(
         s,
         r#"<text x="{RX}" y="{AXIS_Y}" font-size="15" fill="{C_MUTED}" text-anchor="end"><tspan fill="{C_TEXT}" font-weight="700">{}</tspan> {noun}</text>"#,
         format_count(card.model_count)
@@ -118,7 +118,7 @@ pub(in crate::share::svg) fn draw_models(s: &mut String, card: &ShareCard) {
     for ((name, share, ratio, _formatted), grad) in
         card.models.iter().take(4).zip(C_MODEL.iter().cycle())
     {
-        let _ = write!(
+        _ = write!(
             s,
             r#"<text x="{MOD_X}" y="{}" fill="{C_TEXT}" font-size="19">{}</text>"#,
             ry + 17,
@@ -126,13 +126,13 @@ pub(in crate::share::svg) fn draw_models(s: &mut String, card: &ShareCard) {
             // cut let two different labels collapse into one displayed name.
             xml_escape(&truncate_tail(name, MODEL_LABEL_MAX))
         );
-        let _ = write!(
+        _ = write!(
             s,
             r#"<text x="{RX}" y="{}" fill="{C_MUTED}" font-size="17" text-anchor="end">{}</text>"#,
             ry + 17,
             xml_escape(share)
         );
-        let _ = write!(
+        _ = write!(
             s,
             r#"<rect x="{track_x}" y="{}" width="{track_w}" height="13" rx="6.5" fill="{C_TRACK}"/>"#,
             ry + 26
@@ -145,7 +145,7 @@ pub(in crate::share::svg) fn draw_models(s: &mut String, card: &ShareCard) {
             0.0
         };
         let fill_w = ((f64::from(track_w) * safe_ratio).round().max(6.0) as u32).min(track_w);
-        let _ = write!(
+        _ = write!(
             s,
             r#"<rect x="{track_x}" y="{}" width="{fill_w}" height="13" rx="6.5" fill="{grad}"/>"#,
             ry + 26
