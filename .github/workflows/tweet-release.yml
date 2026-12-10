@@ -1,7 +1,11 @@
 name: Post release
 
-# Runs after the Release workflow: tweet on success, clear stale draft
-# assets on failure so any kind of re-run uploads cleanly.
+# Runs after the Release workflow: clear stale draft assets on failure so
+# any kind of re-run uploads cleanly.
+#
+# Tweeting on success is off: the tweet job below is commented out, so a
+# dispatch does nothing for now. Uncomment it to post again; the `tweet`
+# environment and its X secrets are kept.
 #
 # This chains on workflow_run because release.yml publishes with the
 # default GITHUB_TOKEN, and GitHub suppresses events caused by that
@@ -27,85 +31,85 @@ permissions:
   contents: read
 
 jobs:
-  tweet:
-    runs-on: ubuntu-latest
-    # Repository secrets would let a workflow_dispatch from any branch run
-    # that branch's copy of this file with the X keys.
-    environment: tweet
-    # Release also runs (plan-only, successfully) on pull_request — only tag
-    # pushes from this repo may tweet
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
-    steps:
-      # pinned to the default branch on every trigger: this job holds
-      # the X credentials, and neither tag-controlled nor
-      # branch-dispatched code may run with them. The script is
-      # CI-gated on main; version skew against the tag is the accepted
-      # lesser risk.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-      # no cache: this job holds the X credentials, so its dependencies
-      # come only from PyPI, hash-checked against scripts/uv.lock
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        with:
-          python-version: "3.12"
-          enable-cache: false
-      - name: Install dependencies
-        working-directory: scripts
-        run: uv sync --locked --no-dev
-      - name: Resolve release payload
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_branch }}
-        run: |
-          # package-qualified tags contain a slash, which must not become
-          # an extra path segment
-          TAG_PATH=$(jq -rn --arg t "$TAG" '$t|@uri')
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG_PATH" \
-            --jq '{tag_name, body, draft, prerelease}' > release.json
-          if [ "$(jq -r .draft release.json)" = "true" ]; then
-            echo "release $TAG is still a draft; not tweeting"
-            exit 1
-          fi
-      # the Release run finishes once npm accepts the upload, but npm
-      # processes a publish for minutes before serving it — tweeting then
-      # points people at a version `bunx agent-walker` does not resolve yet
-      - name: Wait until npm serves the version
-        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
-        timeout-minutes: 35
-        run: |
-          if [ "$(jq -r .prerelease release.json)" = "true" ]; then
-            echo "prereleases are not published to npm; not waiting"
-            exit 0
-          fi
-          VERSION=$(jq -r .tag_name release.json | grep -oE '[0-9]+\.[0-9]+\.[0-9]+$')
-          # presence, not dist-tags.latest: a newer release can take latest
-          # while this one waits, and old tags can be tweeted by dispatch
-          DEADLINE=$((SECONDS + 1800))
-          while [ "$SECONDS" -lt "$DEADLINE" ]; do
-            if curl -sf --max-time 20 -H 'Accept: application/vnd.npm.install-v1+json' \
-              -H 'Cache-Control: no-cache' https://registry.npmjs.org/agent-walker \
-              | jq -e --arg v "$VERSION" '.versions | has($v)' >/dev/null; then
-              exit 0
-            fi
-            sleep 30
-          done
-          echo "agent-walker@$VERSION is not on npm after 30 minutes; not tweeting" >&2
-          exit 1
-      - name: Compose and post
-        env:
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
-          X_API_KEY: ${{ secrets.X_API_KEY }}
-          X_API_SECRET: ${{ secrets.X_API_SECRET }}
-          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
-          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
-        # run from the repo root: the script reads ./release.json
-        run: uv run --project scripts --no-sync python scripts/tweet_release.py
+  # tweet:
+  #   runs-on: ubuntu-latest
+  #   # Repository secrets would let a workflow_dispatch from any branch run
+  #   # that branch's copy of this file with the X keys.
+  #   environment: tweet
+  #   # Release also runs (plan-only, successfully) on pull_request — only tag
+  #   # pushes from this repo may tweet
+  #   if: >-
+  #     github.event_name == 'workflow_dispatch' ||
+  #     (github.event.workflow_run.conclusion == 'success' &&
+  #      github.event.workflow_run.event == 'push' &&
+  #      github.event.workflow_run.head_repository.full_name == github.repository)
+  #   steps:
+  #     # pinned to the default branch on every trigger: this job holds
+  #     # the X credentials, and neither tag-controlled nor
+  #     # branch-dispatched code may run with them. The script is
+  #     # CI-gated on main; version skew against the tag is the accepted
+  #     # lesser risk.
+  #     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  #       with:
+  #         ref: ${{ github.event.repository.default_branch }}
+  #         persist-credentials: false
+  #     # no cache: this job holds the X credentials, so its dependencies
+  #     # come only from PyPI, hash-checked against scripts/uv.lock
+  #     - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+  #       with:
+  #         python-version: "3.12"
+  #         enable-cache: false
+  #     - name: Install dependencies
+  #       working-directory: scripts
+  #       run: uv sync --locked --no-dev
+  #     - name: Resolve release payload
+  #       env:
+  #         GH_TOKEN: ${{ github.token }}
+  #         TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_branch }}
+  #       run: |
+  #         # package-qualified tags contain a slash, which must not become
+  #         # an extra path segment
+  #         TAG_PATH=$(jq -rn --arg t "$TAG" '$t|@uri')
+  #         gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG_PATH" \
+  #           --jq '{tag_name, body, draft, prerelease}' > release.json
+  #         if [ "$(jq -r .draft release.json)" = "true" ]; then
+  #           echo "release $TAG is still a draft; not tweeting"
+  #           exit 1
+  #         fi
+  #     # the Release run finishes once npm accepts the upload, but npm
+  #     # processes a publish for minutes before serving it — tweeting then
+  #     # points people at a version `bunx agent-walker` does not resolve yet
+  #     - name: Wait until npm serves the version
+  #       if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+  #       timeout-minutes: 35
+  #       run: |
+  #         if [ "$(jq -r .prerelease release.json)" = "true" ]; then
+  #           echo "prereleases are not published to npm; not waiting"
+  #           exit 0
+  #         fi
+  #         VERSION=$(jq -r .tag_name release.json | grep -oE '[0-9]+\.[0-9]+\.[0-9]+$')
+  #         # presence, not dist-tags.latest: a newer release can take latest
+  #         # while this one waits, and old tags can be tweeted by dispatch
+  #         DEADLINE=$((SECONDS + 1800))
+  #         while [ "$SECONDS" -lt "$DEADLINE" ]; do
+  #           if curl -sf --max-time 20 -H 'Accept: application/vnd.npm.install-v1+json' \
+  #             -H 'Cache-Control: no-cache' https://registry.npmjs.org/agent-walker \
+  #             | jq -e --arg v "$VERSION" '.versions | has($v)' >/dev/null; then
+  #             exit 0
+  #           fi
+  #           sleep 30
+  #         done
+  #         echo "agent-walker@$VERSION is not on npm after 30 minutes; not tweeting" >&2
+  #         exit 1
+  #     - name: Compose and post
+  #       env:
+  #         DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+  #         X_API_KEY: ${{ secrets.X_API_KEY }}
+  #         X_API_SECRET: ${{ secrets.X_API_SECRET }}
+  #         X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+  #         X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+  #       # run from the repo root: the script reads ./release.json
+  #       run: uv run --project scripts --no-sync python scripts/tweet_release.py
 
   # a failed host step can leave partially uploaded assets on the draft;
   # cleared here (not in the draft job) because "re-run failed jobs"
