@@ -224,6 +224,6 @@ mod tests {
 
         let mut silent = summary;
         silent.active_time = None;
-        assert_eq!(time_lines(&silent, 60), Vec::<Line>::new());
+        assert_eq!(time_lines(&silent, 60), Vec::<Line<'_>>::new());
     }
 }

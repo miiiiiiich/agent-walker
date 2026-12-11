@@ -153,6 +153,6 @@ mod tests {
 
         let mut silent = summary_with_interrupts(0);
         silent.completion_duration = None;
-        assert_eq!(duration_lines(&silent, 100), Vec::<Line>::new());
+        assert_eq!(duration_lines(&silent, 100), Vec::<Line<'_>>::new());
     }
 }
