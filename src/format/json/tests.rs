@@ -548,7 +548,7 @@ fn codename_json(ops: &'static str, rank: Rank) -> Value {
         animal: "Lion",
         rank,
     };
-    serde_json::to_value(super::summary::CodenameDto::new(&codename)).unwrap()
+    serde_json::to_value(summary::CodenameDto::new(&codename)).unwrap()
 }
 
 #[test]
@@ -589,8 +589,7 @@ fn the_rank_color_is_the_shade_the_surfaces_draw() {
 #[test]
 fn an_unranked_codename_has_art_and_no_rank_color() {
     let summary = sample_summary();
-    let dto =
-        serde_json::to_value(super::summary::SummaryDto::new(&summary, offset!(+09:00))).unwrap();
+    let dto = serde_json::to_value(SummaryDto::new(&summary, offset!(+09:00))).unwrap();
     assert_eq!(dto["codename"]["rank"], "unranked");
     assert_eq!(dto["codename"]["rank_color"], Value::Null);
     assert_ne!(
@@ -624,7 +623,7 @@ fn four_plus_share_counts_the_top_three_levels() {
         ..Default::default()
     };
     assert_eq!(orchestration.four_plus_share(), Some(0.5));
-    let value = serde_json::to_value(super::panels::ParallelDto::new(&orchestration)).unwrap();
+    let value = serde_json::to_value(panels::ParallelDto::new(&orchestration)).unwrap();
     assert_eq!(value["four_plus_share"], 0.5);
 
     orchestration.time_by_level = [0; 6];
