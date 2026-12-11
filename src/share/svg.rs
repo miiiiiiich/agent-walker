@@ -71,7 +71,7 @@ pub(super) const TURNS_W: [u32; 5] = [88, 88, 88, 88, 104];
 pub(super) const CONTEXT_W: [u32; 2] = [120, 112];
 pub(super) const CELL_GUTTER: u32 = 8;
 
-pub fn svg(card: &ShareCard) -> String {
+pub(crate) fn svg(card: &ShareCard) -> String {
     let mut out = String::new();
     _ = write!(
         out,

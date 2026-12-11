@@ -1,9 +1,9 @@
-pub mod agy;
-pub mod claude;
-pub mod codex;
-pub mod copilot;
-pub mod grok;
-pub mod opencode;
+pub(crate) mod agy;
+pub(crate) mod claude;
+pub(crate) mod codex;
+pub(crate) mod copilot;
+pub(crate) mod grok;
+pub(crate) mod opencode;
 
 mod cache;
 mod events;

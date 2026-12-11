@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Result, anyhow};
 
-pub fn home_dir() -> Result<PathBuf> {
+pub(crate) fn home_dir() -> Result<PathBuf> {
     dirs::home_dir().ok_or_else(|| anyhow!("could not locate the user home directory"))
 }
 
@@ -18,31 +18,31 @@ where
     }
 }
 
-pub fn claude_home() -> Result<PathBuf> {
+pub(crate) fn claude_home() -> Result<PathBuf> {
     resolve_root(env::var_os("CLAUDE_CONFIG_DIR"), || {
         Ok(home_dir()?.join(".claude"))
     })
 }
 
-pub fn codex_home() -> Result<PathBuf> {
+pub(crate) fn codex_home() -> Result<PathBuf> {
     resolve_root(env::var_os("CODEX_HOME"), || Ok(home_dir()?.join(".codex")))
 }
 
-pub fn agy_home() -> Result<PathBuf> {
+pub(crate) fn agy_home() -> Result<PathBuf> {
     Ok(home_dir()?.join(".gemini"))
 }
 
-pub fn grok_home() -> Result<PathBuf> {
+pub(crate) fn grok_home() -> Result<PathBuf> {
     resolve_root(env::var_os("GROK_HOME"), || Ok(home_dir()?.join(".grok")))
 }
 
-pub fn copilot_home() -> Result<PathBuf> {
+pub(crate) fn copilot_home() -> Result<PathBuf> {
     resolve_root(env::var_os("COPILOT_HOME"), || {
         Ok(home_dir()?.join(".copilot"))
     })
 }
 
-pub fn opencode_home() -> Result<PathBuf> {
+pub(crate) fn opencode_home() -> Result<PathBuf> {
     resolve_root(env::var_os("OPENCODE_HOME"), || {
         let xdg = env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty());
         let base = match xdg {
@@ -55,12 +55,12 @@ pub fn opencode_home() -> Result<PathBuf> {
 
 /// Keep the cache under `<home>/.cache/agent-walker` so existing macOS/Linux
 /// users do not lose their warmed cache.
-pub fn cache_dir() -> Result<PathBuf> {
+pub(crate) fn cache_dir() -> Result<PathBuf> {
     Ok(home_dir()?.join(".cache").join("agent-walker"))
 }
 
 /// Use the OS-native Downloads resolver so localized and relocated folders resolve correctly.
-pub fn downloads_dir() -> Result<PathBuf> {
+pub(crate) fn downloads_dir() -> Result<PathBuf> {
     let home = home_dir()?;
     Ok(dirs::download_dir()
         .filter(|path| path.is_dir())

@@ -23,7 +23,7 @@ use super::state::UiState;
 /// hidden `--render` flag; keeps the TUI inspectable without a terminal session.
 /// Takes the report by reference so the caller can load once and render every
 /// tab from it, rather than re-scanning the logs per tab.
-pub fn render_report_tab(
+pub(crate) fn render_report_tab(
     config: &Config,
     report: &AppSummary,
     width: u16,
@@ -58,7 +58,7 @@ pub fn render_report_tab(
     Ok(out)
 }
 
-pub fn run(config: Config) -> Result<()> {
+pub(crate) fn run(config: Config) -> Result<()> {
     let report = load_report(&config)?;
     // First-run guidance: an empty dashboard should explain itself.
     let status = if report.combined.scan_stats.files_seen == 0 {

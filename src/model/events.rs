@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 use super::{Provider, SourceKind, TokenUsage};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UsageEvent {
+pub(crate) struct UsageEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub session_id: Option<String>,
     pub model: Option<String>,
@@ -23,14 +23,14 @@ pub struct UsageEvent {
 /// The options a call was billed with that change its rates. A log that
 /// records none leaves the standard ones.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Billing {
+pub(crate) struct Billing {
     pub tier: ServiceTier,
     /// Claude's `inference_geo: "us"`.
     pub us_only: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ServiceTier {
+pub(crate) enum ServiceTier {
     #[default]
     Standard,
     /// Claude's fast mode, `speed: "fast"`.
@@ -45,7 +45,7 @@ pub enum ServiceTier {
 /// hold per request (long-context pricing, CONTEXT call rows) apply only to
 /// `Call`: a sum's size says nothing about any one request in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum UsageGranularity {
+pub(crate) enum UsageGranularity {
     Call,
     Aggregate,
     /// The part of a running total over the calls the log has rows for
@@ -55,7 +55,7 @@ pub enum UsageGranularity {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ToolEvent {
+pub(crate) struct ToolEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub session_id: Option<String>,
     pub tool_name: String,
@@ -64,13 +64,13 @@ pub struct ToolEvent {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SessionTouch {
+pub(crate) struct SessionTouch {
     pub timestamp: OffsetDateTime,
     pub session_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DurationEvent {
+pub(crate) struct DurationEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub session_id: Option<String>,
     pub duration_ms: u64,
@@ -80,55 +80,55 @@ pub struct DurationEvent {
 }
 
 impl DurationEvent {
-    pub const fn active_ms(&self) -> u64 {
+    pub(crate) const fn active_ms(&self) -> u64 {
         self.duration_ms.saturating_sub(self.human_wait_ms)
     }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RateLimitSample {
+pub(crate) struct RateLimitSample {
     pub timestamp: OffsetDateTime,
     pub used_percent: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CreditSample {
+pub(crate) struct CreditSample {
     pub timestamp: OffsetDateTime,
     pub nano_aiu: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct EffortEvent {
+pub(crate) struct EffortEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub effort: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PermissionEvent {
+pub(crate) struct PermissionEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub mode: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct InterruptEvent {
+pub(crate) struct InterruptEvent {
     pub timestamp: Option<OffsetDateTime>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PaceEvent {
+pub(crate) struct PaceEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub gap_ms: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ModeEvent {
+pub(crate) struct ModeEvent {
     pub timestamp: Option<OffsetDateTime>,
     pub has_thinking: bool,
     pub fast: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct ScanStats {
+pub(crate) struct ScanStats {
     pub files_seen: usize,
     pub lines_seen: usize,
     pub usage_events: usize,
@@ -140,7 +140,7 @@ pub struct ScanStats {
 }
 
 impl ScanStats {
-    pub const fn add_assign(&mut self, other: &Self) {
+    pub(crate) const fn add_assign(&mut self, other: &Self) {
         self.files_seen = self.files_seen.saturating_add(other.files_seen);
         self.lines_seen = self.lines_seen.saturating_add(other.lines_seen);
         self.usage_events = self.usage_events.saturating_add(other.usage_events);
@@ -153,7 +153,7 @@ impl ScanStats {
 }
 
 #[derive(Debug, Clone)]
-pub struct Collection {
+pub(crate) struct Collection {
     pub provider: Provider,
     pub root: PathBuf,
     pub usage_events: Vec<UsageEvent>,
@@ -171,7 +171,7 @@ pub struct Collection {
 }
 
 impl Collection {
-    pub fn new(provider: Provider, root: PathBuf) -> Self {
+    pub(crate) fn new(provider: Provider, root: PathBuf) -> Self {
         Self {
             provider,
             root,
@@ -190,7 +190,7 @@ impl Collection {
         }
     }
 
-    pub fn combined(root: PathBuf, collections: &[Self]) -> Self {
+    pub(crate) fn combined(root: PathBuf, collections: &[Self]) -> Self {
         let mut combined = Self::new(Provider::Combined, root);
         for collection in collections {
             combined

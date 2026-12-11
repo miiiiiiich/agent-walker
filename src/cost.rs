@@ -30,7 +30,7 @@ const SNAPSHOT_FORMAT: u32 = 5;
 const CODEX_DEFAULT_MODEL: &str = "gpt-6.2-sol";
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub struct Pricing {
+pub(crate) struct Pricing {
     pub input: f64,
     pub output: f64,
     #[serde(default)]
@@ -218,7 +218,7 @@ fn parse_snapshot_json(raw: &str) -> Option<Snapshot> {
     (!snapshot.models.is_empty()).then_some(snapshot)
 }
 
-pub fn pricing_as_of() -> Option<String> {
+pub(crate) fn pricing_as_of() -> Option<String> {
     loaded().read().ok()?.as_ref()?.fetched.clone()
 }
 
@@ -257,7 +257,7 @@ pub(crate) fn normalize(model_name: &str) -> String {
 }
 
 /// Base rates, the ones every request pays below any long-context threshold.
-pub fn pricing_for(model_name: &str) -> Option<Pricing> {
+pub(crate) fn pricing_for(model_name: &str) -> Option<Pricing> {
     model_pricing(model_name).map(|pricing| pricing.base)
 }
 
@@ -368,7 +368,7 @@ fn cost_at(rates: &Pricing, usage: &TokenUsage) -> f64 {
 /// The cache writes at the 5m and the 1h rate. The split comes from
 /// untrusted logs; if it is absent, broken, or would overflow, every write
 /// is at the 5m rate.
-pub const fn write_split(usage: &TokenUsage) -> (u64, u64) {
+pub(crate) const fn write_split(usage: &TokenUsage) -> (u64, u64) {
     let split = usage
         .cache_creation_ephemeral_5m_input_tokens
         .checked_add(usage.cache_creation_ephemeral_1h_input_tokens);
@@ -384,7 +384,7 @@ pub const fn write_split(usage: &TokenUsage) -> (u64, u64) {
 }
 
 /// Price one usage event, at the rates of the options it was billed with.
-pub fn estimate(
+pub(crate) fn estimate(
     model_name: &str,
     usage: &TokenUsage,
     granularity: UsageGranularity,

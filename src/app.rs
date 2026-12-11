@@ -111,7 +111,7 @@ pub fn run(args: &Args) -> Result<()> {
     ui::run(config)
 }
 
-pub fn load_report(config: &Config) -> Result<AppSummary> {
+pub(crate) fn load_report(config: &Config) -> Result<AppSummary> {
     let result = load_report_with_collections(config, ANALYSIS_WINDOW_DAYS);
     result.map(|(mut report, _)| {
         finish_providers(&mut report);

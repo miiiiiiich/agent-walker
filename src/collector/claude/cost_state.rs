@@ -30,7 +30,7 @@ const MAX_MODELS: usize = 64;
 
 /// A main transcript's `cost-state` rows, in file order.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct CostStateLog {
+pub(crate) struct CostStateLog {
     rows: Vec<CostStateRow>,
     #[serde(skip)]
     latest: Option<OffsetDateTime>,
