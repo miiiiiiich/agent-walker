@@ -6,7 +6,7 @@ use tracing::debug;
 
 use crate::model::ScanStats;
 
-pub fn list_files(
+pub(crate) fn list_files(
     dir: &Path,
     extension: &str,
     mtime_floor: Option<SystemTime>,
@@ -21,7 +21,7 @@ pub fn list_files(
 }
 
 /// `list_files` for names a single extension can't express (`.jsonl.zst`).
-pub fn list_files_matching(
+pub(crate) fn list_files_matching(
     dir: &Path,
     matches: &dyn Fn(&Path) -> bool,
     mtime_floor: Option<SystemTime>,

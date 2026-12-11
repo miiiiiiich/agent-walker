@@ -34,7 +34,7 @@ enum Generation {
     V2,
 }
 
-pub fn collect(
+pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     _use_cache: bool,

@@ -102,7 +102,10 @@ const fn absorb_file_stats(collection: &mut Collection, events: &FileEvents) {
     clippy::too_many_lines,
     reason = "One homogeneous keyed-dedupe loop per event kind; splitting them adds indirection without reuse and the count grows with event kinds, not complexity."
 )]
-pub fn merge_into(collection: &mut Collection, per_file: Vec<(PathBuf, Option<FileEvents>)>) {
+pub(crate) fn merge_into(
+    collection: &mut Collection,
+    per_file: Vec<(PathBuf, Option<FileEvents>)>,
+) {
     let mut seen_usage: HashMap<String, usize> = HashMap::new();
     let mut seen_tools: HashMap<String, usize> = HashMap::new();
     let mut seen_limits: HashMap<String, usize> = HashMap::new();

@@ -514,7 +514,7 @@ pub(crate) fn copilot_collection_for_tests(now: OffsetDateTime, days: u16) -> Co
 }
 
 #[cfg(test)]
-pub fn demo_report(config: &Config) -> AppSummary {
+pub(crate) fn demo_report(config: &Config) -> AppSummary {
     demo_report_with_collections(config, ANALYSIS_WINDOW_DAYS).0
 }
 

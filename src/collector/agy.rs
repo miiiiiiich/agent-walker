@@ -14,7 +14,7 @@ use crate::model::{Collection, Provider, SessionTouch, SourceKind};
 const CLI_STORE: &str = "antigravity-cli";
 const APP_STORE: &str = "antigravity";
 
-pub fn collect(
+pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     use_cache: bool,

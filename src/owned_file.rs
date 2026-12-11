@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process;
 
 /// Ordinary user file; the umask still applies.
-pub const SHARED_MODE: u32 = 0o666;
+pub(crate) const SHARED_MODE: u32 = 0o666;
 /// Holds project paths and session ids derived from the logs.
-pub const PRIVATE_MODE: u32 = 0o600;
+pub(crate) const PRIVATE_MODE: u32 = 0o600;
 
 const TEMP_ATTEMPTS: u32 = 8;
 
@@ -26,7 +26,7 @@ const TEMP_ATTEMPTS: u32 = 8;
 /// the other name too. `create_new` refuses any existing entry at the temp
 /// name, symlink included, and `rename` swaps the directory entry at `path`
 /// instead of writing through it.
-pub fn write_replacing(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
+pub(crate) fn write_replacing(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     let (temp, mut file) = create_temp(path, mode)?;
     let written = file.write_all(bytes);
     drop(file);
@@ -40,7 +40,7 @@ pub fn write_replacing(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
 /// Only directories created here get `0o700`. An existing one keeps its mode:
 /// a chmod by path would follow a symlink and change whatever it points at.
 #[cfg(unix)]
-pub fn create_private_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn create_private_dir(dir: &Path) -> io::Result<()> {
     use std::os::unix::fs::DirBuilderExt as _;
     fs::DirBuilder::new()
         .recursive(true)
@@ -49,7 +49,7 @@ pub fn create_private_dir(dir: &Path) -> io::Result<()> {
 }
 
 #[cfg(not(unix))]
-pub fn create_private_dir(dir: &Path) -> io::Result<()> {
+pub(crate) fn create_private_dir(dir: &Path) -> io::Result<()> {
     fs::create_dir_all(dir)
 }
 
@@ -60,7 +60,7 @@ pub fn create_private_dir(dir: &Path) -> io::Result<()> {
 /// refused rather than followed because `write_replacing` only ever renames a
 /// regular file into place, so a link here was planted. `max_len` bounds the
 /// read even if the file grows after the check.
-pub fn read_regular(path: &Path, max_len: u64) -> io::Result<Vec<u8>> {
+pub(crate) fn read_regular(path: &Path, max_len: u64) -> io::Result<Vec<u8>> {
     let file = open_no_follow(path)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {

@@ -43,6 +43,6 @@ pub(crate) fn render_pixmap(card: &ShareCard) -> Result<tiny_skia::Pixmap> {
     Ok(pixmap)
 }
 
-pub fn render_png(card: &ShareCard) -> Result<Vec<u8>> {
+pub(crate) fn render_png(card: &ShareCard) -> Result<Vec<u8>> {
     render_pixmap(card)?.encode_png().context("encode card PNG")
 }

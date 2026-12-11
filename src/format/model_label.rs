@@ -1,4 +1,4 @@
-pub fn short_model_name(name: &str) -> String {
+pub(crate) fn short_model_name(name: &str) -> String {
     sanitize_label(&short_model_name_raw(name))
 }
 

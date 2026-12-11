@@ -41,7 +41,7 @@ const MAX_SANE_TOKENS: u64 = 1 << 50;
 /// What reconciling the journals needs of each besides its events, cached
 /// with them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct JournalSummary {
+pub(crate) struct JournalSummary {
     /// Each fork this journal's own markers name (its own session, when it's
     /// a fork with no marker), and when it was made.
     forks: Vec<(String, OffsetDateTime)>,
@@ -469,7 +469,7 @@ impl RawCounters {
     }
 }
 
-pub fn collect(
+pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     use_cache: bool,
