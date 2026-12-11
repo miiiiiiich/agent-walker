@@ -70,8 +70,6 @@ pub(super) fn open_rollout(path: &Path) -> Option<Box<dyn BufRead>> {
 
 #[cfg(test)]
 pub(super) mod tests {
-    use std::fs;
-
     use tempfile::TempDir;
     use time::UtcOffset;
 

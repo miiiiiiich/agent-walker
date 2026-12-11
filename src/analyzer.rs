@@ -321,9 +321,8 @@ mod tests {
     use crate::codename::{Rank, for_summary};
     use crate::cost::tests::install_test_pricing;
     use crate::model::{
-        Billing, Collection, CreditSample, DurationEvent, InterruptEvent, ModeEvent, PaceEvent,
-        Provider, RateLimitSample, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent,
-        UsageGranularity,
+        Billing, CreditSample, DurationEvent, InterruptEvent, ModeEvent, PaceEvent, Provider,
+        RateLimitSample, SessionTouch, ToolEvent, UsageEvent, UsageGranularity,
     };
 
     /// Collectors keep only plausible timestamps, but a parse cache written by
@@ -652,8 +651,8 @@ mod v09_tests {
     use super::*;
     use crate::model::LimitDay;
     use crate::model::{
-        Billing, Collection, CreditSample, DurationEvent, EffortEvent, ModeEvent, PermissionEvent,
-        Provider, RateLimitSample, SourceKind, UsageEvent, UsageGranularity,
+        Billing, CreditSample, DurationEvent, EffortEvent, ModeEvent, PermissionEvent, Provider,
+        RateLimitSample, UsageEvent, UsageGranularity,
     };
 
     fn skill_event(at: OffsetDateTime, skill: Option<&str>, tokens: u64) -> UsageEvent {

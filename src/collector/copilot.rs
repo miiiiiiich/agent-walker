@@ -758,8 +758,6 @@ fn u64_field(value: &Value, key: &str) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
-
     use tempfile::TempDir;
     use time::format_description::well_known::Rfc3339;
 

@@ -410,8 +410,6 @@ pub fn estimate(
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::collections::HashMap;
-
     use super::*;
 
     /// One request at standard options.
