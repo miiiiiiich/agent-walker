@@ -105,7 +105,7 @@ impl HeldRows {
 /// from its events until `settle` decides them, so a held row never reaches
 /// the merge.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct HeldWindow {
+pub(crate) struct HeldWindow {
     parent: String,
     rows: Vec<(String, KeyedUsageEvent)>,
 }

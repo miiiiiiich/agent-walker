@@ -10,7 +10,7 @@ pub(crate) use model_label::short_model_name;
     clippy::cast_precision_loss,
     reason = "Human-facing compact units only need approximate decimal formatting."
 )]
-pub fn format_tokens(tokens: u64) -> String {
+pub(crate) fn format_tokens(tokens: u64) -> String {
     const BILLION: u64 = 1_000_000_000;
     const MILLION: u64 = 1_000_000;
     const THOUSAND: u64 = 1_000;
@@ -30,14 +30,14 @@ pub fn format_tokens(tokens: u64) -> String {
     clippy::cast_precision_loss,
     reason = "Percentages are display-only and do not feed back into calculations."
 )]
-pub fn format_percent(numerator: u64, denominator: u64) -> String {
+pub(crate) fn format_percent(numerator: u64, denominator: u64) -> String {
     if denominator == 0 {
         return "0.0%".to_owned();
     }
     format!("{:.1}%", numerator as f64 / denominator as f64 * 100.0)
 }
 
-pub fn format_count(value: usize) -> String {
+pub(crate) fn format_count(value: usize) -> String {
     let digits = value.to_string();
     let mut out = String::with_capacity(digits.len().saturating_add(digits.len() / 3));
     for (index, character) in digits.chars().enumerate() {
@@ -54,7 +54,7 @@ pub fn format_count(value: usize) -> String {
     clippy::cast_sign_loss,
     reason = "Display-only rounding of non-negative cost estimates."
 )]
-pub fn format_usd(value: f64) -> String {
+pub(crate) fn format_usd(value: f64) -> String {
     if !value.is_finite() {
         return "$—".to_owned();
     }
@@ -74,7 +74,7 @@ pub fn format_usd(value: f64) -> String {
     }
 }
 
-pub fn format_duration_secs(seconds: u64) -> String {
+pub(crate) fn format_duration_secs(seconds: u64) -> String {
     let days = seconds / 86_400;
     let hours = seconds % 86_400 / 3_600;
     let minutes = seconds % 3_600 / 60;
@@ -90,16 +90,16 @@ pub fn format_duration_secs(seconds: u64) -> String {
 }
 
 /// Working time stays in hours: "71h 46m" reads as effort, "2d 23h" as a calendar span.
-pub fn format_hours(duration_ms: u64) -> String {
+pub(crate) fn format_hours(duration_ms: u64) -> String {
     let minutes = duration_ms / 60_000;
     format!("{}h {:02}m", minutes / 60, minutes % 60)
 }
 
-pub fn format_duration_ms(duration_ms: u64) -> String {
+pub(crate) fn format_duration_ms(duration_ms: u64) -> String {
     format_duration_secs(duration_ms / 1_000)
 }
 
-pub fn format_date(date: Date) -> String {
+pub(crate) fn format_date(date: Date) -> String {
     format!(
         "{:04}-{:02}-{:02}",
         date.year(),

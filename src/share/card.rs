@@ -16,7 +16,7 @@ use super::REPO_URL;
 
 /// Values rendered on the card, extracted once so the SVG and caption stay
 /// in sync.
-pub struct ShareCard {
+pub(crate) struct ShareCard {
     pub(crate) codename: String,
     pub(crate) ops: String,
     pub(crate) animal: String,
@@ -59,7 +59,7 @@ impl ShareCard {
         clippy::too_many_lines,
         reason = "Flat extraction of every card stat in one pass."
     )]
-    pub fn from_summary(summary: &Summary) -> Self {
+    pub(crate) fn from_summary(summary: &Summary) -> Self {
         let total = summary.total_usage.token_volume();
         let mut tally = CostTally::default();
         for entry in &summary.model_daily {
@@ -180,7 +180,7 @@ impl ShareCard {
         }
     }
 
-    pub fn caption(&self) -> String {
+    pub(crate) fn caption(&self) -> String {
         const MAX_WEIGHT: usize = 280;
         // An unknown cost is simply absent — a "$0" would misread as free.
         let cost = self

@@ -9,18 +9,18 @@ use super::{Provider, ScanStats, TokenUsage};
 
 /// Track unpriced volume separately so an unknown price never counts as $0.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct CostTally {
+pub(crate) struct CostTally {
     pub priced_usd: f64,
     pub unpriced_volume: u64,
 }
 
 impl CostTally {
-    pub fn add(&mut self, other: &Self) {
+    pub(crate) fn add(&mut self, other: &Self) {
         self.priced_usd += other.priced_usd;
         self.unpriced_volume = self.unpriced_volume.saturating_add(other.unpriced_volume);
     }
 
-    pub const fn is_complete(&self) -> bool {
+    pub(crate) const fn is_complete(&self) -> bool {
         self.unpriced_volume == 0
     }
 
@@ -28,25 +28,25 @@ impl CostTally {
     /// model would otherwise blank the whole total, and their volume stays in
     /// `unpriced_volume` for the caller to report. `None` only when there was
     /// usage and none of it could be priced, where a sum would read as $0.
-    pub fn usd(&self) -> Option<f64> {
+    pub(crate) fn usd(&self) -> Option<f64> {
         (self.priced_usd > 0.0 || self.is_complete()).then_some(self.priced_usd)
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct DailyStat {
+pub(crate) struct DailyStat {
     pub date: Date,
     pub usage: TokenUsage,
 }
 
 #[derive(Debug, Clone)]
-pub struct DailySessions {
+pub(crate) struct DailySessions {
     pub date: Date,
     pub sessions: usize,
 }
 
 #[derive(Debug, Clone)]
-pub struct ModelDailyStat {
+pub(crate) struct ModelDailyStat {
     pub date: Date,
     pub model: String,
     pub usage: TokenUsage,
@@ -56,7 +56,7 @@ pub struct ModelDailyStat {
 }
 
 #[derive(Debug, Clone)]
-pub struct ModelStat {
+pub(crate) struct ModelStat {
     pub name: String,
     pub usage: TokenUsage,
     pub estimated: CostTally,
@@ -64,40 +64,40 @@ pub struct ModelStat {
 }
 
 #[derive(Debug, Clone)]
-pub struct AgentStat {
+pub(crate) struct AgentStat {
     pub name: String,
     pub usage: TokenUsage,
     pub calls: usize,
 }
 
 #[derive(Debug, Clone)]
-pub struct SkillStat {
+pub(crate) struct SkillStat {
     pub name: String,
     pub usage: TokenUsage,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum LimitDay {
+pub(crate) enum LimitDay {
     NoUse,
     NoSample,
     Measured(f64),
 }
 
 #[derive(Debug, Clone)]
-pub struct LimitsHistory {
+pub(crate) struct LimitsHistory {
     pub days: Vec<(Date, LimitDay)>,
     pub peak: Option<(Date, f64)>,
 }
 
 #[derive(Debug, Clone)]
-pub struct CreditsHistory {
+pub(crate) struct CreditsHistory {
     pub days: Vec<(Date, f64)>,
     pub total: f64,
     pub peak: Option<(Date, f64)>,
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct ModesSummary {
+pub(crate) struct ModesSummary {
     pub assistant_turns: usize,
     pub thinking_turns: usize,
     pub fast_turns: usize,
@@ -106,38 +106,38 @@ pub struct ModesSummary {
 }
 
 impl ModesSummary {
-    pub const fn is_empty(&self) -> bool {
+    pub(crate) const fn is_empty(&self) -> bool {
         self.assistant_turns == 0 && self.efforts.is_empty() && self.permissions.is_empty()
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct ToolStat {
+pub(crate) struct ToolStat {
     pub name: String,
     pub calls: usize,
 }
 
 #[derive(Debug, Clone)]
-pub struct ProjectStat {
+pub(crate) struct ProjectStat {
     pub path: String,
     pub name: String,
     pub usage: TokenUsage,
 }
 
 #[derive(Debug, Clone)]
-pub struct SessionSpan {
+pub(crate) struct SessionSpan {
     pub started_at: OffsetDateTime,
     pub ended_at: OffsetDateTime,
 }
 
 impl SessionSpan {
-    pub fn duration_secs(&self) -> u64 {
+    pub(crate) fn duration_secs(&self) -> u64 {
         u64::try_from(elapsed(self.started_at, self.ended_at).whole_seconds()).unwrap_or(0)
     }
 }
 
 #[derive(Debug, Clone)]
-pub struct DurationSummary {
+pub(crate) struct DurationSummary {
     pub count: usize,
     pub p50_ms: u64,
     pub p90_ms: u64,
@@ -149,7 +149,7 @@ pub struct DurationSummary {
 impl DurationSummary {
     /// The buckets from 20 minutes up: the first three are shorter.
     #[must_use]
-    pub fn long_turns(&self) -> usize {
+    pub(crate) fn long_turns(&self) -> usize {
         self.buckets
             .iter()
             .skip(3)
@@ -158,13 +158,13 @@ impl DurationSummary {
 }
 
 #[derive(Debug, Clone)]
-pub struct DurationBucket {
+pub(crate) struct DurationBucket {
     pub label: String,
     pub count: usize,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ActiveTimeSummary {
+pub(crate) struct ActiveTimeSummary {
     pub turns: usize,
     pub active_ms: u64,
     pub human_wait_ms: u64,
@@ -179,32 +179,32 @@ pub struct ActiveTimeSummary {
 }
 
 impl ActiveTimeSummary {
-    pub fn active_per_day_ms(&self) -> u64 {
+    pub(crate) fn active_per_day_ms(&self) -> u64 {
         self.active_ms
             .checked_div(u64::from(self.window_days))
             .unwrap_or(self.active_ms)
     }
 
     #[expect(clippy::cast_precision_loss, reason = "Display-only share.")]
-    pub fn model_share(&self) -> Option<f64> {
+    pub(crate) fn model_share(&self) -> Option<f64> {
         (self.measured_ms > 0)
             .then(|| self.model_ms.min(self.measured_ms) as f64 / self.measured_ms as f64)
     }
 
-    pub fn peak_day(&self) -> Option<(Date, u64)> {
+    pub(crate) fn peak_day(&self) -> Option<(Date, u64)> {
         self.daily_active_ms
             .iter()
             .copied()
             .max_by_key(|(_, active_ms)| *active_ms)
     }
 
-    pub fn pace_mean_ms(&self) -> Option<u64> {
+    pub(crate) fn pace_mean_ms(&self) -> Option<u64> {
         let count = NonZeroU128::new(self.pace_gaps_ms.len() as u128)?;
         let total: u128 = self.pace_gaps_ms.iter().map(|&gap| u128::from(gap)).sum();
         Some(u64::try_from(total / count).unwrap_or(u64::MAX))
     }
 
-    pub fn pace_percentiles(&self) -> Option<(u64, u64)> {
+    pub(crate) fn pace_percentiles(&self) -> Option<(u64, u64)> {
         let gaps = &self.pace_gaps_ms;
         let at = |percentile: usize| {
             let rank = gaps.len().saturating_mul(percentile).div_ceil(100);
@@ -216,7 +216,7 @@ impl ActiveTimeSummary {
     }
 
     /// Divides in milliseconds — a 90-second window is 1.5 minutes, not 1.
-    pub fn context_per_minute(&self) -> Option<u64> {
+    pub(crate) fn context_per_minute(&self) -> Option<u64> {
         self.per_minute(self.context_tokens)
     }
 
@@ -224,7 +224,7 @@ impl ActiveTimeSummary {
     /// working time feed it: tokens from one that did not would raise the rate
     /// without adding a minute to divide by, so the figure would swing with the
     /// mix of tools rather than with how the agent was driven.
-    pub fn tokens_per_minute(&self) -> Option<u64> {
+    pub(crate) fn tokens_per_minute(&self) -> Option<u64> {
         self.per_minute(self.context_tokens.saturating_add(self.output_tokens))
     }
 
@@ -242,7 +242,7 @@ impl ActiveTimeSummary {
     /// working time. Providers with tokens but no turn durations
     /// (Antigravity) stay out — their tokens would inflate the rate without
     /// adding a minute to divide by.
-    pub fn merged<'item>(parts: impl IntoIterator<Item = &'item Self>) -> Option<Self> {
+    pub(crate) fn merged<'item>(parts: impl IntoIterator<Item = &'item Self>) -> Option<Self> {
         let mut out: Option<Self> = None;
         for part in parts.into_iter().filter(|part| part.turns > 0) {
             let acc = out.get_or_insert_with(|| Self {
@@ -390,7 +390,7 @@ mod active_time_tests {
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Orchestration {
+pub(crate) struct Orchestration {
     pub avg_concurrency: f64,
     pub peak_concurrency: usize,
     pub time_by_level: [u64; 6],
@@ -403,7 +403,7 @@ impl Orchestration {
         clippy::cast_precision_loss,
         reason = "A share of two durations only needs approximate precision."
     )]
-    pub fn four_plus_share(&self) -> Option<f64> {
+    pub(crate) fn four_plus_share(&self) -> Option<f64> {
         let levels = self.time_by_level;
         // Seconds come from untrusted logs; stay on the saturating discipline
         // the rest of the aggregation uses, even though wall-clock can't realistically overflow.
@@ -418,7 +418,7 @@ impl Orchestration {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ContextSummary {
+pub(crate) struct ContextSummary {
     pub calls: usize,
     pub context_tokens: u64,
     pub cached_tokens: u64,
@@ -432,14 +432,14 @@ pub struct ContextSummary {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ContextBand {
+pub(crate) struct ContextBand {
     pub label: String,
     pub calls: usize,
     pub cached_effective: u64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ContextReason {
+pub(crate) struct ContextReason {
     pub calls: usize,
     pub effective: u64,
 }
@@ -450,7 +450,7 @@ impl ContextSummary {
     /// sum overflows (a poisoned counter saturated a component) the rows
     /// cannot add up — the whole breakdown is dropped (no bands, no reason
     /// rows) and only the headline survives.
-    pub fn finalize(&mut self) {
+    pub(crate) fn finalize(&mut self) {
         let total = self
             .bands
             .iter()
@@ -478,7 +478,7 @@ impl ContextSummary {
         clippy::cast_precision_loss,
         reason = "Display-only ratio of u64 token counts."
     )]
-    pub fn cached_share(&self) -> f64 {
+    pub(crate) fn cached_share(&self) -> f64 {
         if self.context_tokens == 0 {
             0.0
         } else {
@@ -488,7 +488,7 @@ impl ContextSummary {
 
     /// Element-wise sum — the Total tab adds provider summaries because the
     /// expiry threshold is per provider and the bands are shared.
-    pub fn merged<'item>(parts: impl IntoIterator<Item = &'item Self>) -> Option<Self> {
+    pub(crate) fn merged<'item>(parts: impl IntoIterator<Item = &'item Self>) -> Option<Self> {
         let mut out: Option<Self> = None;
         for part in parts {
             let acc = out.get_or_insert_with(|| Self {
@@ -542,7 +542,7 @@ impl ContextSummary {
 }
 
 #[derive(Debug, Clone)]
-pub struct Summary {
+pub(crate) struct Summary {
     pub provider: Provider,
     pub period_days: u16,
     pub period_start: Date,
@@ -581,7 +581,7 @@ pub struct Summary {
 }
 
 #[derive(Debug, Clone)]
-pub struct AppSummary {
+pub(crate) struct AppSummary {
     pub generated_at: OffsetDateTime,
     pub period_days: u16,
     pub load_duration_ms: u64,

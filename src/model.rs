@@ -9,7 +9,7 @@ pub(crate) use events::*;
 pub(crate) use summary::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Provider {
+pub(crate) enum Provider {
     Combined,
     Claude,
     Codex,
@@ -20,7 +20,7 @@ pub enum Provider {
 }
 
 impl Provider {
-    pub const fn label(self) -> &'static str {
+    pub(crate) const fn label(self) -> &'static str {
         match self {
             Self::Combined => "Total",
             Self::Claude => "Claude",
@@ -34,7 +34,7 @@ impl Provider {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SourceKind {
+pub(crate) enum SourceKind {
     Main,
     Subagent,
     /// A harness's always-on helper (the claude-mem observer). Its calls are
@@ -47,7 +47,7 @@ pub enum SourceKind {
 /// ephemeral cache-write counters are subsets of total cache creation.
 /// Do not add these subset counters again when calculating volume.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TokenUsage {
+pub(crate) struct TokenUsage {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub reasoning_output_tokens: u64,
@@ -62,14 +62,14 @@ impl TokenUsage {
     // All arithmetic saturates: token counts come from untrusted log files,
     // and a poisoned value must degrade to a pinned number, never wrap or
     // panic the whole dashboard.
-    pub const fn token_volume(&self) -> u64 {
+    pub(crate) const fn token_volume(&self) -> u64 {
         self.input_tokens
             .saturating_add(self.output_tokens)
             .saturating_add(self.cache_creation_input_tokens)
             .saturating_add(self.cache_read_input_tokens)
     }
 
-    pub fn add_assign(&mut self, other: &Self) {
+    pub(crate) fn add_assign(&mut self, other: &Self) {
         let add = |target: &mut u64, value: u64| *target = target.saturating_add(value);
         add(&mut self.input_tokens, other.input_tokens);
         add(&mut self.output_tokens, other.output_tokens);

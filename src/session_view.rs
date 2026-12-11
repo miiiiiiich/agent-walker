@@ -16,7 +16,7 @@ use crate::model::Collection;
 use crate::printed;
 
 #[derive(Debug, clap::Args)]
-pub struct SessionArgs {
+pub(crate) struct SessionArgs {
     /// The session's id, as the agent's own logs name it.
     pub id: String,
     /// Output as JSON: what this command shows, as raw numbers (experimental).

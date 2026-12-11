@@ -29,7 +29,7 @@ use turns::{TurnState, is_human_turn};
 /// tokens and cost; kept whole, they inflated sessions and active days.
 const BACKGROUND_DIR_MARKER: &str = "claude-mem-observer";
 
-pub fn collect(
+pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     use_cache: bool,

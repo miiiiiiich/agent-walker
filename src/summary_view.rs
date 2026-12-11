@@ -16,7 +16,7 @@ use crate::printed;
 use crate::share::{ShareCard, card_svg};
 
 #[derive(Debug, clap::Args)]
-pub struct SummaryArgs {
+pub(crate) struct SummaryArgs {
     /// Output as JSON: the codename, the numbers and the card's SVG (experimental).
     #[arg(long)]
     pub json: bool,

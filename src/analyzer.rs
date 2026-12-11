@@ -34,7 +34,7 @@ pub(crate) use self::session::{SessionReport, session_report};
     clippy::too_many_lines,
     reason = "Flat assembly of the Summary struct; splitting adds indirection without logic."
 )]
-pub fn summarize(
+pub(crate) fn summarize(
     collection: &Collection,
     now: OffsetDateTime,
     period_days: u16,

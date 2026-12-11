@@ -68,7 +68,7 @@ fn cache_file(dir: &Path, cache_name: &str) -> PathBuf {
     dir.join(format!("{cache_name}.bin"))
 }
 
-pub fn sweep_cache_dir() {
+pub(crate) fn sweep_cache_dir() {
     if let Ok(dir) = paths::cache_dir() {
         sweep(&dir, SystemTime::now());
     }
@@ -158,7 +158,7 @@ fn store_cache(path: &Path, cache: &CacheFile) {
 }
 
 /// Preserve input file order so downstream deduplication stays deterministic.
-pub fn parse_files_cached(
+pub(crate) fn parse_files_cached(
     cache_name: Option<&str>,
     files: &[PathBuf],
     local_offset: UtcOffset,

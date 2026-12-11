@@ -8,7 +8,7 @@ use agent_walker::{Args, run};
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    init_tracing(args.verbose);
+    init_tracing(args.verbose());
     run(&args)
 }
 

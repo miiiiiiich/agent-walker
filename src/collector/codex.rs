@@ -37,7 +37,7 @@ use turns::{
 };
 use usage::{UsageContext, collect_usage_event, collect_usage_record, session_model};
 
-pub fn collect(
+pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     use_cache: bool,
