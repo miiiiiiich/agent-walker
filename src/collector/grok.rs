@@ -420,7 +420,6 @@ fn u64_field(value: &Value, key: &str) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
     use std::time::Duration;
 
     use tempfile::TempDir;

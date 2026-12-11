@@ -322,8 +322,7 @@ mod tests {
 
     use super::*;
     use crate::model::{
-        CostTally, ModelDailyStat, ModesSummary, Orchestration, Provider, ScanStats, Summary,
-        TokenUsage,
+        CostTally, ModelDailyStat, ModesSummary, Orchestration, Provider, ScanStats, TokenUsage,
     };
 
     fn provider_summary(provider: Provider, model: &str, volume: u64) -> Summary {
