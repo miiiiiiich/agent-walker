@@ -283,7 +283,7 @@ impl SessionState {
         }
     }
 
-    fn read_exit(&mut self, value: &Value, line: &Line, events: &mut FileEvents) {
+    fn read_exit(&mut self, value: &Value, line: &Line<'_>, events: &mut FileEvents) {
         // A shutdown the analyzer cannot place in time must not advance the
         // baseline either — otherwise the usage up to it would be subtracted by
         // the NEXT valid shutdown and lost forever, instead of being recovered
@@ -636,7 +636,7 @@ fn summaries(per_file: &[(PathBuf, Option<FileEvents>)]) -> impl Iterator<Item =
 
 fn collect_turn_duration(
     value: &Value,
-    line: &Line,
+    line: &Line<'_>,
     turn_starts: &mut HashMap<String, OffsetDateTime>,
     events: &mut FileEvents,
 ) {
@@ -671,7 +671,7 @@ fn turn_id(value: &Value) -> Option<String> {
 
 fn collect_credit_delta(
     value: &Value,
-    line: &Line,
+    line: &Line<'_>,
     last_nano_aiu: &mut u64,
     credit_index: &mut usize,
     events: &mut FileEvents,
@@ -716,7 +716,7 @@ fn collect_credit_delta(
     *credit_index = credit_index.saturating_add(1);
 }
 
-fn collect_tool_event(value: &Value, line: &Line, events: &mut FileEvents) {
+fn collect_tool_event(value: &Value, line: &Line<'_>, events: &mut FileEvents) {
     let Some(data) = value.get("data") else {
         return;
     };

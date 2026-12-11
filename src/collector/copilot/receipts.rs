@@ -41,7 +41,7 @@ impl Receipts {
     pub(super) fn collect(
         &mut self,
         value: &Value,
-        line: &Line,
+        line: &Line<'_>,
         project: Option<&str>,
         events: &mut FileEvents,
     ) {
