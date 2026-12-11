@@ -84,7 +84,7 @@ where
     impl<'de, V: Deserialize<'de>> Visitor<'de> for Bounded<V> {
         type Value = HashMap<String, V>;
 
-        fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             write!(
                 formatter,
                 "an object of at most {MAX_TABLE_ENTRIES} entries"

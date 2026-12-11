@@ -91,7 +91,11 @@ impl Store {
     /// Charges the text and blob bytes of `row`'s first `columns` values,
     /// before the caller copies them out; an error once the store's budget is
     /// spent, after which the caller stops reading (`spent`).
-    pub(in crate::collector) fn charge(&self, row: &Row, columns: usize) -> rusqlite::Result<()> {
+    pub(in crate::collector) fn charge(
+        &self,
+        row: &Row<'_>,
+        columns: usize,
+    ) -> rusqlite::Result<()> {
         let mut bytes = 0_u64;
         for index in 0..columns {
             if let ValueRef::Text(value) | ValueRef::Blob(value) = row.get_ref(index)? {

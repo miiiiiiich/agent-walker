@@ -42,7 +42,7 @@ pub(super) fn discount_forks<'log>(
         .iter()
         .map(|(&session, calls)| (session, calls.iter().filter_map(|call| call.key).collect()))
         .collect();
-    let mut discounts: Vec<Discount> = Vec::new();
+    let mut discounts: Vec<Discount<'_>> = Vec::new();
     for (&start, sessions) in &by_start {
         for &fork in sessions {
             let (Some(fork_keys), Some(fork_calls)) = (keys.get(fork), transcripts.get(fork))
@@ -173,13 +173,13 @@ fn within(base: &CostStateRow, inheritable: &BTreeMap<String, TokenUsage>) -> bo
 /// its total: a sibling's own calls follow the copies they share, while the
 /// calls of a parent the fork did not copy come before them. Subagent calls
 /// are never copied, so they say nothing.
-fn made_after_shared(calls: &[Call], base: &CostStateRow, fork_keys: &HashSet<&str>) -> usize {
+fn made_after_shared(calls: &[Call<'_>], base: &CostStateRow, fork_keys: &HashSet<&str>) -> usize {
     let copyable = || {
         calls
             .iter()
             .filter(|call| call.source_kind != SourceKind::Subagent)
     };
-    let shared = |call: &&Call| call.key.is_some_and(|key| fork_keys.contains(key));
+    let shared = |call: &&Call<'_>| call.key.is_some_and(|key| fork_keys.contains(key));
     let Some(last_shared) = copyable()
         .filter(shared)
         .filter_map(|call| call.timestamp)

@@ -238,7 +238,7 @@ mod tests {
     fn absent_and_sessionless_shapes() {
         let mut summary = sample_summary();
         summary.context = None;
-        assert_eq!(context_lines(&summary, 100), Vec::<Line>::new());
+        assert_eq!(context_lines(&summary, 100), Vec::<Line<'_>>::new());
 
         let mut sessionless = sample_summary();
         if let Some(context) = sessionless.context.as_mut() {

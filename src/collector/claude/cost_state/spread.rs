@@ -173,11 +173,11 @@ pub(super) fn subtract(usage: &mut TokenUsage, carried: &TokenUsage) {
 fn spread_session(
     session: &str,
     runs: &[&CostStateRow],
-    calls: Vec<Call>,
+    calls: Vec<Call<'_>>,
     local_offset: UtcOffset,
     buckets: &mut Buckets,
 ) {
-    let mut per_run: Vec<Vec<Call>> = runs.iter().map(|_| Vec::new()).collect();
+    let mut per_run: Vec<Vec<Call<'_>>> = runs.iter().map(|_| Vec::new()).collect();
     let Some(last) = runs.len().checked_sub(1) else {
         return;
     };
@@ -201,12 +201,12 @@ fn spread_session(
 fn spread_run(
     session: &str,
     total: &CostStateRow,
-    calls: &[Call],
+    calls: &[Call<'_>],
     local_offset: UtcOffset,
     buckets: &mut Buckets,
 ) {
     let mut counted: HashMap<&str, TokenUsage> = HashMap::new();
-    let mut slots: BTreeMap<Slot, (u64, OffsetDateTime, &Call)> = BTreeMap::new();
+    let mut slots: BTreeMap<Slot, (u64, OffsetDateTime, &Call<'_>)> = BTreeMap::new();
     for call in calls {
         counted
             .entry(call.model())
