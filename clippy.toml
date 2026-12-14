@@ -44,3 +44,6 @@ disallowed-methods = [
 ]
 # Only the order of item kinds inside a module is checked, not enum variants, struct fields, impl items or trait items.
 source-item-ordering = ["module"]
+# Complexity is capped by nesting depth, which clippy recommends over its
+# cognitive_complexity. The depth counts enclosing impls and functions too.
+excessive-nesting-threshold = 5

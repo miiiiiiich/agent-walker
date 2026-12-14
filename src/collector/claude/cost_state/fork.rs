@@ -117,10 +117,11 @@ pub(super) fn discount_forks<'log>(
                     reason = "`holding` took these indices from the same rows, and no row is added or removed before this."
                 )]
                 let row = &mut rows[index];
-                for (model, usage) in &mut row.models {
-                    if let Some(carried) = discount.carried.get(model) {
-                        subtract(usage, carried);
-                    }
+                let carried_usage = row.models.iter_mut().filter_map(|(model, usage)| {
+                    discount.carried.get(model).map(|carried| (usage, carried))
+                });
+                for (usage, carried) in carried_usage {
+                    subtract(usage, carried);
                 }
             }
         }
