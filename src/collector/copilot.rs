@@ -354,15 +354,16 @@ impl SessionState {
             let counts = usage.token_volume() > 0;
             if moved {
                 if self.truncated {
-                    let counted = key.clone().filter(|_| counts);
-                    self.first_exits.entry(model.clone()).or_insert_with(|| {
-                        counted.map(|counted_key| truncation::FirstExit {
-                            at,
-                            counters: current,
-                            mark,
-                            key: counted_key,
-                        })
-                    });
+                    let first_exit =
+                        key.clone()
+                            .filter(|_| counts)
+                            .map(|counted_key| truncation::FirstExit {
+                                at,
+                                counters: current,
+                                mark,
+                                key: counted_key,
+                            });
+                    self.first_exits.entry(model.clone()).or_insert(first_exit);
                 }
                 // The latest time, not the last read: a clock moved back
                 // dated a later exit before one covering a row.

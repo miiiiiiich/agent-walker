@@ -256,22 +256,7 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
                     fast: false,
                 });
 
-                for (tool, weight) in CLAUDE_TOOLS {
-                    let calls = rng.range(0, (weight / 2).saturating_add(2));
-                    for _ in 0..calls {
-                        let subagent = (tool == "Task")
-                            .then(|| usize::try_from(rng.range(0, 3)).unwrap_or(0))
-                            .and_then(|index| SUBAGENTS.get(index))
-                            .map(|&name| name.to_owned());
-                        collection.tool_events.push(ToolEvent {
-                            timestamp: Some(timestamp),
-                            session_id: Some(session_id.clone()),
-                            tool_name: tool.to_owned(),
-                            subagent_type: subagent,
-                            source_kind: SourceKind::Main,
-                        });
-                    }
-                }
+                push_claude_tool_calls(&mut collection, rng, timestamp, &session_id);
 
                 let turns = rng.range(2, 7);
                 for _ in 0..turns {
@@ -312,6 +297,30 @@ fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collectio
     collection.stats.tool_events = collection.tool_events.len();
     collection.stats.duration_events = collection.duration_events.len();
     collection
+}
+
+fn push_claude_tool_calls(
+    collection: &mut Collection,
+    rng: &mut Rng,
+    timestamp: OffsetDateTime,
+    session_id: &str,
+) {
+    for (tool, weight) in CLAUDE_TOOLS {
+        let calls = rng.range(0, (weight / 2).saturating_add(2));
+        for _ in 0..calls {
+            let subagent = (tool == "Task")
+                .then(|| usize::try_from(rng.range(0, 3)).unwrap_or(0))
+                .and_then(|index| SUBAGENTS.get(index))
+                .map(|&name| name.to_owned());
+            collection.tool_events.push(ToolEvent {
+                timestamp: Some(timestamp),
+                session_id: Some(session_id.to_owned()),
+                tool_name: tool.to_owned(),
+                subagent_type: subagent,
+                source_kind: SourceKind::Main,
+            });
+        }
+    }
 }
 
 fn pick_codex_model(rng: &mut Rng, progress: f64) -> &'static str {

@@ -231,74 +231,14 @@ fn parse_file(path: &Path, root: &Path, local_offset: UtcOffset) -> Option<FileE
             project = project_from_cwd(cwd);
         }
         if source_kind == SourceKind::Main {
-            if is_interrupt_marker(&value) {
-                // Clear an interrupted turn before timestamp validation; an undated
-                // marker must also prevent a completed-duration event.
-                turn = TurnState::default();
-            } else if let Some(timestamp) = timestamp {
-                if is_human_turn(&value) {
-                    let key = string_field(&value, "uuid");
-                    let replayed = key
-                        .as_ref()
-                        .is_some_and(|uuid| !seen_prompts.insert(uuid.clone()));
-                    if !replayed {
-                        // The gap from the previous turn's last activity to
-                        // this prompt is the human's pace — only while the
-                        // turn is still open (a cutoff means they were away).
-                        if let (Some(_), Some(end)) = (turn.start, turn.last_activity)
-                            && timestamp > end
-                            && elapsed(end, timestamp) <= Duration::minutes(30)
-                        {
-                            let gap_ms =
-                                u64::try_from(elapsed(end, timestamp).whole_milliseconds())
-                                    .unwrap_or(0);
-                            events.pace_events.push(KeyedPaceEvent {
-                                key: key.as_ref().map(|uuid| format!("claude-pace:{uuid}")),
-                                event: PaceEvent {
-                                    timestamp: Some(timestamp),
-                                    gap_ms,
-                                },
-                            });
-                        }
-                        turn.flush(&mut events);
-                        turn = TurnState::opened_at(&value, timestamp, key);
-                    }
-                } else if let Some(previous) = turn.last_activity {
-                    if elapsed(previous, timestamp) > Duration::minutes(30) {
-                        // A long silence means the turn ended and the session
-                        // was resumed later (compaction, scheduled appends);
-                        // close the turn at the last real activity instead of
-                        // spanning days. A question left open that long ended
-                        // the turn when it was asked (`flush` charges the
-                        // tail as waiting), and its late answer is a fresh
-                        // human input: the next turn starts there.
-                        turn.flush(&mut events);
-                        turn = turn.after_cutoff();
-                        turn.open_from(&value, timestamp, &mut seen_prompts);
-                    } else if turn.charge_answer(&value, timestamp) {
-                        turn.last_activity = Some(previous.max(timestamp));
-                    } else {
-                        let is_assistant =
-                            value.get("type").and_then(Value::as_str) == Some("assistant");
-                        turn.responded |= is_assistant;
-                        // An assistant row while a question is still open
-                        // (a replay, or a parallel tool call answered first)
-                        // is inside the human's wait, not the model's time.
-                        if is_assistant && timestamp > previous && turn.pending_questions.is_empty()
-                        {
-                            let gap =
-                                u64::try_from(elapsed(previous, timestamp).whole_milliseconds())
-                                    .unwrap_or(0);
-                            turn.model_ms = turn.model_ms.saturating_add(gap);
-                        }
-                        turn.note_questions(&value, timestamp, &mut seen_questions);
-                        turn.open_if_generated(&value, timestamp, &mut seen_prompts);
-                        turn.last_activity = Some(previous.max(timestamp));
-                    }
-                } else {
-                    turn.open_from(&value, timestamp, &mut seen_prompts);
-                }
-            }
+            turn = track_turn(
+                turn,
+                &value,
+                timestamp,
+                &mut seen_prompts,
+                &mut seen_questions,
+                &mut events,
+            );
         }
         parse_line(
             &value,
@@ -318,6 +258,81 @@ fn parse_file(path: &Path, root: &Path, local_offset: UtcOffset) -> Option<FileE
     turn.flush(&mut events);
     events.compress_touches(local_offset);
     Some(events)
+}
+
+fn track_turn(
+    mut turn: TurnState,
+    value: &Value,
+    timestamp: Option<OffsetDateTime>,
+    seen_prompts: &mut HashSet<String>,
+    seen_questions: &mut HashSet<String>,
+    events: &mut FileEvents,
+) -> TurnState {
+    if is_interrupt_marker(value) {
+        // Clear an interrupted turn before timestamp validation; an undated
+        // marker must also prevent a completed-duration event.
+        turn = TurnState::default();
+    } else if let Some(timestamp) = timestamp {
+        if is_human_turn(value) {
+            let key = string_field(value, "uuid");
+            let replayed = key
+                .as_ref()
+                .is_some_and(|uuid| !seen_prompts.insert(uuid.clone()));
+            if !replayed {
+                // The gap from the previous turn's last activity to
+                // this prompt is the human's pace — only while the
+                // turn is still open (a cutoff means they were away).
+                if let (Some(_), Some(end)) = (turn.start, turn.last_activity)
+                    && timestamp > end
+                    && elapsed(end, timestamp) <= Duration::minutes(30)
+                {
+                    let gap_ms =
+                        u64::try_from(elapsed(end, timestamp).whole_milliseconds()).unwrap_or(0);
+                    events.pace_events.push(KeyedPaceEvent {
+                        key: key.as_ref().map(|uuid| format!("claude-pace:{uuid}")),
+                        event: PaceEvent {
+                            timestamp: Some(timestamp),
+                            gap_ms,
+                        },
+                    });
+                }
+                turn.flush(events);
+                turn = TurnState::opened_at(value, timestamp, key);
+            }
+        } else if let Some(previous) = turn.last_activity {
+            if elapsed(previous, timestamp) > Duration::minutes(30) {
+                // A long silence means the turn ended and the session
+                // was resumed later (compaction, scheduled appends);
+                // close the turn at the last real activity instead of
+                // spanning days. A question left open that long ended
+                // the turn when it was asked (`flush` charges the
+                // tail as waiting), and its late answer is a fresh
+                // human input: the next turn starts there.
+                turn.flush(events);
+                turn = turn.after_cutoff();
+                turn.open_from(value, timestamp, seen_prompts);
+            } else if turn.charge_answer(value, timestamp) {
+                turn.last_activity = Some(previous.max(timestamp));
+            } else {
+                let is_assistant = value.get("type").and_then(Value::as_str) == Some("assistant");
+                turn.responded |= is_assistant;
+                // An assistant row while a question is still open
+                // (a replay, or a parallel tool call answered first)
+                // is inside the human's wait, not the model's time.
+                if is_assistant && timestamp > previous && turn.pending_questions.is_empty() {
+                    let gap = u64::try_from(elapsed(previous, timestamp).whole_milliseconds())
+                        .unwrap_or(0);
+                    turn.model_ms = turn.model_ms.saturating_add(gap);
+                }
+                turn.note_questions(value, timestamp, seen_questions);
+                turn.open_if_generated(value, timestamp, seen_prompts);
+                turn.last_activity = Some(previous.max(timestamp));
+            }
+        } else {
+            turn.open_from(value, timestamp, seen_prompts);
+        }
+    }
+    turn
 }
 
 fn parse_timestamp(value: Option<&Value>) -> Option<OffsetDateTime> {
