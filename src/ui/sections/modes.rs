@@ -111,7 +111,7 @@ fn mix_line(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ModesSummary, Summary};
+    use crate::model::ModesSummary;
     use crate::share::fixtures::sample_summary;
 
     fn summary_with_permissions(permissions: Vec<(String, usize)>) -> Summary {
