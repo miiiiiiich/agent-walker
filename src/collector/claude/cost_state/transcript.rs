@@ -43,7 +43,7 @@ pub(super) fn transcripts<'log>(
     per_file: &'log [(PathBuf, Option<FileEvents>)],
     sessions: &HashSet<&'log str>,
 ) -> HashMap<&'log str, Vec<Call<'log>>> {
-    let mut calls: HashMap<&str, Vec<Call>> = HashMap::new();
+    let mut calls: HashMap<&str, Vec<Call<'_>>> = HashMap::new();
     let mut seen: HashMap<(&str, &str), usize> = HashMap::new();
     for (_, events) in per_file {
         let Some(events) = events else {

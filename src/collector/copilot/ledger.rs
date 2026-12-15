@@ -392,13 +392,13 @@ pub(super) fn read_call_ledger(
     Some(ledger)
 }
 
-fn ident_column(row: &rusqlite::Row, index: usize) -> rusqlite::Result<String> {
+fn ident_column(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<String> {
     ident_string(row.get(index)?).ok_or_else(|| {
         rusqlite::Error::InvalidColumnType(index, "identifier".to_owned(), Type::Text)
     })
 }
 
-fn call_row(row: &rusqlite::Row) -> rusqlite::Result<CallRow> {
+fn call_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CallRow> {
     Ok(CallRow {
         id: row.get(0)?,
         session_id: ident_column(row, 1)?,
@@ -481,7 +481,7 @@ pub(super) mod tests {
         }
     }
 
-    pub(in crate::collector::copilot) fn write_store(root: &Path, calls: &[Call]) {
+    pub(in crate::collector::copilot) fn write_store(root: &Path, calls: &[Call<'_>]) {
         fs::create_dir_all(root).expect("test root should be created");
         let conn = Connection::open(root.join("session-store.db")).expect("store should open");
         conn.execute_batch(
