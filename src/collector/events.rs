@@ -10,7 +10,7 @@ use crate::model::{
 use crate::timestamp::local_date;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct FileEvents {
+pub(crate) struct FileEvents {
     pub usage_events: Vec<KeyedUsageEvent>,
     pub tool_events: Vec<KeyedToolEvent>,
     pub session_touches: Vec<SessionTouch>,
@@ -35,50 +35,50 @@ pub struct FileEvents {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedUsageEvent {
+pub(crate) struct KeyedUsageEvent {
     pub key: Option<String>,
     pub event: UsageEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedToolEvent {
+pub(crate) struct KeyedToolEvent {
     pub key: Option<String>,
     pub event: ToolEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedRateLimitSample {
+pub(crate) struct KeyedRateLimitSample {
     pub key: Option<String>,
     pub event: RateLimitSample,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedCreditSample {
+pub(crate) struct KeyedCreditSample {
     pub key: Option<String>,
     pub event: CreditSample,
 }
 
 /// Grok keys durations by `prompt_id` because fork copies replay the parent's turns.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedDurationEvent {
+pub(crate) struct KeyedDurationEvent {
     pub key: Option<String>,
     pub event: DurationEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedEffortEvent {
+pub(crate) struct KeyedEffortEvent {
     pub key: Option<String>,
     pub event: EffortEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedPermissionEvent {
+pub(crate) struct KeyedPermissionEvent {
     pub key: Option<String>,
     pub event: PermissionEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedInterruptEvent {
+pub(crate) struct KeyedInterruptEvent {
     pub key: Option<String>,
     pub event: InterruptEvent,
 }
@@ -86,7 +86,7 @@ pub struct KeyedInterruptEvent {
 /// Pace event keyed by the prompt (Claude uuid / Codex session + time) so
 /// replayed prompt rows don't count twice.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedPaceEvent {
+pub(crate) struct KeyedPaceEvent {
     pub key: Option<String>,
     pub event: PaceEvent,
 }
@@ -95,7 +95,7 @@ pub struct KeyedPaceEvent {
 /// disagree (a streaming fragment without the thinking block yet), so
 /// duplicates merge with OR semantics instead of being dropped.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct KeyedModeEvent {
+pub(crate) struct KeyedModeEvent {
     pub key: Option<String>,
     pub event: ModeEvent,
 }
@@ -106,7 +106,7 @@ impl FileEvents {
     ///
     /// Bucketing uses the local-offset date to match the analyzer, which buckets
     /// concurrency / longest-session / daily-sessions by local day.
-    pub fn compress_touches(&mut self, local_offset: UtcOffset) {
+    pub(crate) fn compress_touches(&mut self, local_offset: UtcOffset) {
         if self.session_touches.len() <= 2 {
             return;
         }

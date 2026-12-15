@@ -32,7 +32,7 @@ struct DirMeta {
 /// include them; unique tools and activity remain marked as subagent work.
 /// Forks preserve `prompt_id` while rewriting timestamps (GH-36); deduplication
 /// keeps the earliest timestamp.
-pub fn collect(
+pub(crate) fn collect(
     root: &Path,
     _mtime_floor: Option<SystemTime>,
     use_cache: bool,

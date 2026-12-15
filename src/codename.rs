@@ -41,7 +41,7 @@ const FLOOR_MIN_DAYS: usize = 3;
 const OPS_DOMINANCE_PT: f64 = 15.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Rank {
+pub(crate) enum Rank {
     SS,
     S,
     A,
@@ -53,7 +53,7 @@ pub enum Rank {
 }
 
 impl Rank {
-    pub const fn letters(self) -> Option<&'static str> {
+    pub(crate) const fn letters(self) -> Option<&'static str> {
         match self {
             Self::SS => Some("SS"),
             Self::S => Some("S"),
@@ -66,7 +66,7 @@ impl Rank {
         }
     }
 
-    pub const fn color_rgb(self) -> Option<(u8, u8, u8)> {
+    pub(crate) const fn color_rgb(self) -> Option<(u8, u8, u8)> {
         match self {
             Self::SS => Some((0xa6, 0x78, 0xf0)), // 濃紫 (大徳)
             Self::S => Some((0xc9, 0xb3, 0xee)),  // 薄紫 (小徳)
@@ -82,7 +82,7 @@ impl Rank {
     /// [`Self::color_rgb`] adjusted for rendering on the dark surfaces: the
     /// ink-black E sinks below the surrounding chrome there, so both the card
     /// badge and the TUI nameplate draw it with this lifted shade.
-    pub const fn display_rgb(self) -> Option<(u8, u8, u8)> {
+    pub(crate) const fn display_rgb(self) -> Option<(u8, u8, u8)> {
         match self {
             Self::E => Some((0x7a, 0x80, 0x88)),
             Self::SS | Self::S | Self::A | Self::B | Self::C | Self::D | Self::Unranked => {
@@ -93,7 +93,7 @@ impl Rank {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Codename {
+pub(crate) struct Codename {
     pub ops: &'static str,
     /// The animal already encodes the step, so surfaces show rank letters without a step counter.
     pub animal: &'static str,
@@ -101,14 +101,14 @@ pub struct Codename {
 }
 
 impl Codename {
-    pub fn title(&self) -> String {
+    pub(crate) fn title(&self) -> String {
         format!("{} {}", self.ops, self.animal)
     }
 }
 
 /// Public entry: derive the codename for a summary. Computed on demand at
 /// display time, never stored, so the analyzer stays free of vanity logic.
-pub fn for_summary(summary: &Summary) -> Codename {
+pub(crate) fn for_summary(summary: &Summary) -> Codename {
     let ops = ops(&summary.hourly_usage);
     let tokens_per_day =
         summary.recent_window_volume as f64 / f64::from(summary.period_days.max(1));

@@ -8,7 +8,7 @@ use super::raster::{render_pixmap, render_png};
 use crate::owned_file;
 use crate::paths;
 
-pub fn default_save_path() -> PathBuf {
+pub(crate) fn default_save_path() -> PathBuf {
     paths::downloads_dir()
         .unwrap_or_default()
         .join("agent-walker.png")
@@ -17,13 +17,13 @@ pub fn default_save_path() -> PathBuf {
 /// The TUI saves to a fixed name in Downloads without asking, so whatever sits
 /// at that name is replaced rather than written through. `--share <path>`
 /// keeps plain overwrite semantics: the user named that path.
-pub fn save(card: &ShareCard, path: &Path) -> Result<()> {
+pub(crate) fn save(card: &ShareCard, path: &Path) -> Result<()> {
     owned_file::write_replacing(path, &render_png(card)?, owned_file::SHARED_MODE)
         .with_context(|| format!("write card to {}", path.display()))
 }
 
 /// The card is opaque, so premultiplied RGBA equals straight RGBA.
-pub fn copy_image(card: &ShareCard) -> Result<()> {
+pub(crate) fn copy_image(card: &ShareCard) -> Result<()> {
     let pixmap = render_pixmap(card)?;
     let image = arboard::ImageData {
         width: pixmap.width() as usize,

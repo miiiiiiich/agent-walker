@@ -193,7 +193,7 @@ pub(super) fn refresh_pricing() {
     }
 }
 
-pub fn spawn_pricing_refresh() -> JoinHandle<()> {
+pub(crate) fn spawn_pricing_refresh() -> JoinHandle<()> {
     thread::spawn(refresh_pricing)
 }
 

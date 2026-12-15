@@ -10,7 +10,7 @@ use crate::session_view::SessionArgs;
 use crate::summary_view::SummaryArgs;
 
 /// Fix the TUI window because day charts allocate one column per day.
-pub const ANALYSIS_WINDOW_DAYS: u16 = 30;
+pub(crate) const ANALYSIS_WINDOW_DAYS: u16 = 30;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -23,19 +23,19 @@ pub const ANALYSIS_WINDOW_DAYS: u16 = 30;
 )]
 pub struct Args {
     #[command(subcommand)]
-    pub command: Option<Command>,
+    pub(crate) command: Option<Command>,
 
     /// Ignore the per-file parse cache and rescan everything.
     #[arg(long, global = true)]
-    pub no_cache: bool,
+    pub(crate) no_cache: bool,
 
     /// Render the shareable stats card to a PNG path and print the caption.
     #[arg(long, value_name = "PATH")]
-    pub share: Option<PathBuf>,
+    pub(crate) share: Option<PathBuf>,
 
     /// Export the summary and dated events as one JSON document (experimental).
     #[arg(long, conflicts_with_all = ["share", "render"])]
-    pub json: bool,
+    pub(crate) json: bool,
 
     /// Analysis window in days (with --json only).
     #[arg(
@@ -45,7 +45,7 @@ pub struct Args {
         requires = "json",
         value_parser = clap::value_parser!(u16).range(1..)
     )]
-    pub days: u16,
+    pub(crate) days: u16,
 
     /// Render the TUI of every provider tab as plain text at the given
     /// terminal width and exit.
@@ -56,14 +56,21 @@ pub struct Args {
         num_args = 0..=1,
         default_missing_value = "140"
     )]
-    pub render: Option<u16>,
+    pub(crate) render: Option<u16>,
 
     #[arg(short, long, global = true)]
-    pub verbose: bool,
+    pub(crate) verbose: bool,
+}
+
+impl Args {
+    /// Whether `-v` asked for debug logging; the binaries set up tracing from it.
+    pub const fn verbose(&self) -> bool {
+        self.verbose
+    }
 }
 
 #[derive(Debug, Subcommand)]
-pub enum Command {
+pub(crate) enum Command {
     /// Print the last 30 days' codename and numbers, and exit.
     Summary(SummaryArgs),
     /// Print how one session went, and exit.
@@ -73,7 +80,7 @@ pub enum Command {
 }
 
 #[derive(Debug, Clone)]
-pub struct Config {
+pub(crate) struct Config {
     pub demo: bool,
     pub claude_dir: PathBuf,
     pub codex_dir: PathBuf,

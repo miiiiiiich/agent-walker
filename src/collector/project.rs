@@ -3,7 +3,7 @@ use crate::paths;
 /// Normalize Windows separators so native and npm/Node cwds share one project key.
 /// Render a home-directory cwd as "~" so the project label is not empty.
 /// `None` for a path too long to be one (`ident::path`).
-pub fn project_from_cwd(cwd: &str) -> Option<String> {
+pub(crate) fn project_from_cwd(cwd: &str) -> Option<String> {
     let cwd = super::ident::path(cwd)?;
     let home = paths::home_dir()
         .ok()
