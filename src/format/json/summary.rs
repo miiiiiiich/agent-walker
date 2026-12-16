@@ -17,11 +17,11 @@ use crate::ui::art_rows;
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct SummaryDto {
-    pub(in crate::format::json) codename: CodenameDto,
-    pub(in crate::format::json) tokens: TotalTokensDto,
-    pub(in crate::format::json) cost: CostDto,
-    pub(in crate::format::json) sessions: usize,
-    pub(in crate::format::json) active_days: usize,
+    codename: CodenameDto,
+    tokens: TotalTokensDto,
+    cost: CostDto,
+    sessions: usize,
+    active_days: usize,
     streak: StreakDto,
     daily: Vec<DailyDto>,
     hourly_profile: Vec<HourDto>,
@@ -30,40 +30,17 @@ pub(in crate::format::json) struct SummaryDto {
     tools: Vec<ToolDto>,
     subagents: Vec<SubagentDto>,
     skills: Vec<SkillDto>,
-    pub(in crate::format::json) turn_length: TurnLengthDto,
-    pub(in crate::format::json) working_time: Option<WorkingTimeDto>,
-    pub(in crate::format::json) context: Option<ContextDto>,
-    pub(in crate::format::json) parallel: ParallelDto,
+    turn_length: TurnLengthDto,
+    working_time: Option<WorkingTimeDto>,
+    context: Option<ContextDto>,
+    parallel: ParallelDto,
     modes: Option<ModesDto>,
     limits: Option<LimitsDto>,
     credits: Option<CreditsDto>,
     signal: SignalDto,
 }
 
-/// The names the session document lists, with the one number it shows for each.
-pub(in crate::format::json) struct SessionNames {
-    pub(in crate::format::json) tools: Vec<(String, usize)>,
-    pub(in crate::format::json) subagents: Vec<(String, usize)>,
-    pub(in crate::format::json) skills: Vec<String>,
-}
-
 impl SummaryDto {
-    pub(in crate::format::json) fn names(&self) -> SessionNames {
-        SessionNames {
-            tools: self
-                .tools
-                .iter()
-                .map(|tool| (tool.name.clone(), tool.calls))
-                .collect(),
-            subagents: self
-                .subagents
-                .iter()
-                .map(|agent| (agent.name.clone(), agent.calls))
-                .collect(),
-            skills: self.skills.iter().map(|skill| skill.name.clone()).collect(),
-        }
-    }
-
     #[expect(
         clippy::too_many_lines,
         reason = "Flat mapping of the output contract's named fields."
@@ -214,8 +191,8 @@ impl CodenameDto {
 /// tens of thousands of rows that can each be summed from what they already hold.
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-pub(in crate::format::json) struct TotalTokensDto {
-    pub(in crate::format::json) total: u64,
+struct TotalTokensDto {
+    total: u64,
     #[serde(flatten)]
     tokens: TokensDto,
 }
@@ -223,12 +200,12 @@ pub(in crate::format::json) struct TotalTokensDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct CostDto {
-    pub(in crate::format::json) estimated_usd: Option<f64>,
-    pub(in crate::format::json) unpriced_tokens: u64,
+    pub(super) estimated_usd: Option<f64>,
+    unpriced_tokens: u64,
 }
 
 impl CostDto {
-    fn new(summary: &Summary) -> Self {
+    pub(super) fn new(summary: &Summary) -> Self {
         let mut estimated = CostTally::default();
         for model in &summary.models {
             estimated.add(&model.estimated);

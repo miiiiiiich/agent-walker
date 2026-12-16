@@ -8,11 +8,27 @@ use crate::model::{
 use super::ymd;
 
 #[derive(Serialize)]
+pub(super) struct TurnStats {
+    turns: usize,
+    p50_ms: Option<u64>,
+    p90_ms: Option<u64>,
+}
+
+impl TurnStats {
+    pub(super) fn new(duration: Option<&DurationSummary>) -> Self {
+        Self {
+            turns: duration.map_or(0, |duration| duration.count),
+            p50_ms: duration.map(|duration| duration.p50_ms),
+            p90_ms: duration.map(|duration| duration.p90_ms),
+        }
+    }
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct TurnLengthDto {
-    pub(in crate::format::json) turns: usize,
-    pub(in crate::format::json) p50_ms: Option<u64>,
-    pub(in crate::format::json) p90_ms: Option<u64>,
+    #[serde(flatten)]
+    stats: TurnStats,
     p95_ms: Option<u64>,
     max_ms: Option<u64>,
     interrupted: usize,
@@ -22,8 +38,8 @@ pub(in crate::format::json) struct TurnLengthDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct CountDto {
-    pub(in crate::format::json) label: String,
-    pub(in crate::format::json) turns: usize,
+    pub(super) label: String,
+    pub(super) turns: usize,
 }
 
 impl TurnLengthDto {
@@ -32,9 +48,7 @@ impl TurnLengthDto {
         interrupted: usize,
     ) -> Self {
         Self {
-            turns: duration.map_or(0, |duration| duration.count),
-            p50_ms: duration.map(|duration| duration.p50_ms),
-            p90_ms: duration.map(|duration| duration.p90_ms),
+            stats: TurnStats::new(duration),
             p95_ms: duration.map(|duration| duration.p95_ms),
             max_ms: duration.map(|duration| duration.max_ms),
             interrupted,
@@ -53,15 +67,15 @@ impl TurnLengthDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct WorkingTimeDto {
-    pub(in crate::format::json) active_ms: u64,
-    pub(in crate::format::json) human_wait_ms: u64,
+    active_ms: u64,
+    human_wait_ms: u64,
     turns: usize,
     context_tokens_per_minute: Option<u64>,
-    pub(in crate::format::json) tokens_per_minute: Option<u64>,
-    pub(in crate::format::json) model_share: Option<f64>,
-    pub(in crate::format::json) measured_ms: u64,
+    tokens_per_minute: Option<u64>,
+    model_share: Option<f64>,
+    measured_ms: u64,
     peak_day: Option<ActiveDayDto>,
-    pub(in crate::format::json) pace: Option<PaceDto>,
+    pace: Option<PaceDto>,
     daily: Vec<ActiveDayDto>,
 }
 
@@ -85,6 +99,18 @@ pub(in crate::format::json) struct PaceDto {
     mean_ms: u64,
 }
 
+impl PaceDto {
+    pub(super) fn new(time: &ActiveTimeSummary) -> Option<Self> {
+        time.pace_percentiles()
+            .zip(time.pace_mean_ms())
+            .map(|((p50_ms, p90_ms), mean_ms)| Self {
+                p50_ms,
+                p90_ms,
+                mean_ms,
+            })
+    }
+}
+
 impl WorkingTimeDto {
     pub(in crate::format::json) fn new(time: &ActiveTimeSummary) -> Self {
         Self {
@@ -98,13 +124,7 @@ impl WorkingTimeDto {
             peak_day: time
                 .peak_day()
                 .map(|(date, active_ms)| ActiveDayDto { date, active_ms }),
-            pace: time.pace_percentiles().zip(time.pace_mean_ms()).map(
-                |((p50_ms, p90_ms), mean_ms)| PaceDto {
-                    p50_ms,
-                    p90_ms,
-                    mean_ms,
-                },
-            ),
+            pace: PaceDto::new(time),
             daily: time
                 .daily_active_ms
                 .iter()
@@ -120,11 +140,11 @@ pub(in crate::format::json) struct ContextDto {
     calls: usize,
     context_tokens: u64,
     cached_tokens: u64,
-    pub(in crate::format::json) cached_share: f64,
+    cached_share: f64,
     effective_tokens: u64,
     bands: Vec<BandDto>,
-    pub(in crate::format::json) expired: Option<ReasonDto>,
-    pub(in crate::format::json) cold_start: Option<ReasonDto>,
+    expired: Option<ReasonDto>,
+    cold_start: Option<ReasonDto>,
     uncached: ReasonDto,
     other_effective_tokens: u64,
 }
@@ -140,7 +160,7 @@ struct BandDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct ReasonDto {
-    pub(in crate::format::json) calls: usize,
+    calls: usize,
     effective_tokens: u64,
 }
 
@@ -159,7 +179,7 @@ impl ContextDto {
             calls: context.calls,
             context_tokens: context.context_tokens,
             cached_tokens: context.cached_tokens,
-            cached_share: context.cached_share().clamp(0.0, 1.0),
+            cached_share: cached_share(context),
             effective_tokens: context.effective_tokens,
             bands: context
                 .bands
@@ -181,9 +201,9 @@ impl ContextDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(in crate::format::json) struct ParallelDto {
-    pub(in crate::format::json) avg_concurrency: f64,
-    pub(in crate::format::json) peak_concurrency: usize,
-    pub(in crate::format::json) four_plus_share: Option<f64>,
+    avg_concurrency: f64,
+    peak_concurrency: usize,
+    four_plus_share: Option<f64>,
     time_by_level: Vec<LevelDto>,
 }
 
@@ -210,4 +230,8 @@ impl ParallelDto {
                 .collect(),
         }
     }
+}
+
+pub(super) fn cached_share(context: &ContextSummary) -> f64 {
+    context.cached_share().clamp(0.0, 1.0)
 }

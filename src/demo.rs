@@ -3,17 +3,12 @@ use std::path::PathBuf;
 
 use time::{Duration, OffsetDateTime, Time, Weekday};
 
-use crate::analyzer::summarize;
-#[cfg(test)]
-use crate::app::ANALYSIS_WINDOW_DAYS;
-use crate::app::{Config, finish_combined};
 #[cfg(test)]
 use crate::model::CreditSample;
 use crate::model::{
-    AppSummary, Billing, Collection, DurationEvent, EffortEvent, ModeEvent, PaceEvent, Provider,
+    Billing, Collection, DurationEvent, EffortEvent, ModeEvent, PaceEvent, Provider,
     RateLimitSample, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
 };
-use crate::timestamp::now_local;
 
 const PROJECTS: [&str; 6] = [
     "acme/web-app",
@@ -522,45 +517,10 @@ pub(crate) fn copilot_collection_for_tests(now: OffsetDateTime, days: u16) -> Co
     copilot_collection(now, days, &mut rng)
 }
 
-#[cfg(test)]
-pub(crate) fn demo_report(config: &Config) -> AppSummary {
-    demo_report_with_collections(config, ANALYSIS_WINDOW_DAYS).0
-}
-
-pub(crate) fn demo_report_with_collections(
-    config: &Config,
-    days: u16,
-) -> (AppSummary, Vec<Collection>) {
-    let now = now_local(config.local_offset);
+pub(crate) fn demo_collections(now: OffsetDateTime, days: u16) -> Vec<Collection> {
     let mut rng = Rng(0x5EED_CAFE_F00D_0001);
-
-    let collections = vec![
+    vec![
         claude_collection(now, days, &mut rng),
         codex_collection(now, days, &mut rng),
-    ];
-
-    let providers = collections
-        .iter()
-        .map(|collection| summarize(collection, now, days, config.local_offset))
-        .collect::<Vec<_>>();
-    let combined = finish_combined(
-        summarize(
-            &Collection::combined(PathBuf::from("demo data"), &collections),
-            now,
-            days,
-            config.local_offset,
-        ),
-        &providers,
-    );
-
-    (
-        AppSummary {
-            generated_at: now,
-            period_days: days,
-            load_duration_ms: 0,
-            combined,
-            providers,
-        },
-        collections,
-    )
+    ]
 }

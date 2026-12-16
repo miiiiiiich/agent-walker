@@ -5,7 +5,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use time::UtcOffset;
 
-use crate::paths;
+use super::collect::Sources;
 use crate::session_view::SessionArgs;
 use crate::summary_view::SummaryArgs;
 
@@ -81,35 +81,41 @@ pub(crate) enum Command {
 
 #[derive(Debug, Clone)]
 pub(crate) struct Config {
-    pub demo: bool,
-    pub claude_dir: PathBuf,
-    pub codex_dir: PathBuf,
-    /// Home-resolution failure is nonfatal because Antigravity is optional.
-    pub agy_dir: Option<PathBuf>,
-    pub grok_dir: Option<PathBuf>,
-    pub copilot_dir: Option<PathBuf>,
-    pub opencode_dir: Option<PathBuf>,
-    pub use_cache: bool,
-    pub local_offset: UtcOffset,
+    pub(super) sources: Option<Sources>,
+    pub(super) use_cache: bool,
+    pub(super) refresh_prices: bool,
+    pub(super) local_offset: UtcOffset,
 }
 
-pub(super) fn default_claude_dir() -> Result<PathBuf> {
-    Ok(paths::claude_home()?.join("projects"))
+impl Config {
+    pub(super) fn from_args(args: &Args) -> Result<Self> {
+        // The local offset must be resolved before any worker threads start.
+        let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
+        Ok(Self {
+            sources: if demo_enabled() {
+                None
+            } else {
+                Some(Sources::resolve()?)
+            },
+            use_cache: !args.no_cache,
+            // The badge only uses token volume and hours, so it needs no network fetch.
+            refresh_prices: !matches!(args.command, Some(Command::Badge)),
+            local_offset,
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) const fn demo() -> Self {
+        Self {
+            sources: None,
+            use_cache: false,
+            refresh_prices: false,
+            local_offset: UtcOffset::UTC,
+        }
+    }
 }
 
-pub(super) fn default_codex_dir() -> Result<PathBuf> {
-    Ok(paths::codex_home()?.join("sessions"))
-}
-
-pub(super) fn default_agy_dir() -> Result<PathBuf> {
-    paths::agy_home()
-}
-
-pub(super) fn default_opencode_dir() -> Result<PathBuf> {
-    paths::opencode_home()
-}
-
-pub(super) fn demo_enabled() -> bool {
+fn demo_enabled() -> bool {
     let Some(value) = env::var_os("AGENT_WALKER_DEMO") else {
         return false;
     };

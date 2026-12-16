@@ -6,8 +6,8 @@ use crate::model::DurationSummary;
 use crate::timestamp::to_local;
 
 use super::SCHEMA_VERSION;
-use super::panels::PaceDto;
-use super::summary::{SessionNames, SummaryDto, ratio};
+use super::panels::{PaceDto, TurnStats, cached_share};
+use super::summary::{CostDto, ratio};
 
 /// What `session` shows, under the same names as in the full export.
 #[derive(Serialize)]
@@ -43,13 +43,6 @@ struct TotalDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-struct CostDto {
-    estimated_usd: Option<f64>,
-    unpriced_tokens: u64,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "snake_case")]
 struct WorkingTimeDto {
     active_ms: u64,
     human_wait_ms: u64,
@@ -75,9 +68,8 @@ struct CallsDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct TurnLengthDto {
-    turns: usize,
-    p50_ms: Option<u64>,
-    p90_ms: Option<u64>,
+    #[serde(flatten)]
+    stats: TurnStats,
     max_ms: Option<u64>,
     long_from_ms: u64,
     long_turns: usize,
@@ -115,12 +107,6 @@ impl SessionDocDto {
             turn_lengths_ms,
             models,
         } = report;
-        let full = SummaryDto::new(summary, offset);
-        let SessionNames {
-            tools,
-            subagents,
-            skills,
-        } = full.names();
         let duration = summary.completion_duration.as_ref();
         Self {
             schema_version: SCHEMA_VERSION,
@@ -130,44 +116,53 @@ impl SessionDocDto {
                 last_at: to_local(*last_at, offset).unwrap_or(*last_at),
             },
             total: TotalDto {
-                cost: CostDto {
-                    estimated_usd: full.cost.estimated_usd,
-                    unpriced_tokens: full.cost.unpriced_tokens,
-                },
-                working_time: full.working_time.map(|working| WorkingTimeDto {
+                cost: CostDto::new(summary),
+                working_time: summary.active_time.as_ref().map(|working| WorkingTimeDto {
                     active_ms: working.active_ms,
                     human_wait_ms: working.human_wait_ms,
-                    model_share: working.model_share,
+                    model_share: working.model_share(),
                     measured_ms: working.measured_ms,
-                    pace: working.pace,
+                    pace: PaceDto::new(working),
                 }),
                 turn_length: TurnLengthDto {
-                    turns: duration.map_or(0, |duration| duration.count),
-                    p50_ms: duration.map(|duration| duration.p50_ms),
-                    p90_ms: duration.map(|duration| duration.p90_ms),
+                    stats: TurnStats::new(duration),
                     max_ms: duration.map(|duration| duration.max_ms),
                     long_from_ms: LONG_TURN_MS,
                     long_turns: duration.map_or(0, DurationSummary::long_turns),
                     lengths_ms: turn_lengths_ms.clone(),
                 },
-                context: full.context.map(|context| ContextDto {
-                    cached_share: context.cached_share,
-                    expired: context.expired.map(|reason| CallsDto {
+                context: summary.context.as_ref().map(|context| ContextDto {
+                    cached_share: cached_share(context),
+                    expired: context.expired.as_ref().map(|reason| CallsDto {
                         calls: reason.calls,
                     }),
-                    cold_start: context.cold_start.map(|reason| CallsDto {
+                    cold_start: context.cold_start.as_ref().map(|reason| CallsDto {
                         calls: reason.calls,
                     }),
                 }),
-                tools: tools
-                    .into_iter()
-                    .map(|(name, calls)| NameCallsDto { name, calls })
+                tools: summary
+                    .tools
+                    .iter()
+                    .map(|tool| NameCallsDto {
+                        name: tool.name.clone(),
+                        calls: tool.calls,
+                    })
                     .collect(),
-                subagents: subagents
-                    .into_iter()
-                    .map(|(name, calls)| NameCallsDto { name, calls })
+                subagents: summary
+                    .agents
+                    .iter()
+                    .map(|agent| NameCallsDto {
+                        name: agent.name.clone(),
+                        calls: agent.calls,
+                    })
                     .collect(),
-                skills: skills.into_iter().map(|name| NameDto { name }).collect(),
+                skills: summary
+                    .skills
+                    .iter()
+                    .map(|skill| NameDto {
+                        name: skill.name.clone(),
+                    })
+                    .collect(),
                 models: models
                     .iter()
                     .map(|model| ModelDto {
