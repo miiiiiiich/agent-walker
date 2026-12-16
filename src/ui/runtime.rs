@@ -60,18 +60,11 @@ pub(crate) fn render_report_tab(
 
 pub(crate) fn run(config: Config) -> Result<()> {
     let report = load_report(&config)?;
-    // First-run guidance: an empty dashboard should explain itself.
-    let status = if report.combined.scan_stats.files_seen == 0 {
-        "no agent logs found · looked under ~/.claude and ~/.codex (CLAUDE_CONFIG_DIR / CODEX_HOME relocate them)"
-            .to_owned()
-    } else {
-        String::new()
-    };
     let mut state = UiState {
         config,
         report,
         tab_index: 0,
-        status,
+        status: String::new(),
         scroll: 0,
         max_scroll: Cell::new(0),
         share: None,
@@ -148,6 +141,60 @@ fn run_loop(
                 Event::Resize(_, _) => break,
                 _ => {}
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crossterm::event::{KeyCode, KeyModifiers};
+    use ratatui::buffer::Cell as BufferCell;
+
+    use super::*;
+
+    fn state() -> UiState {
+        let config = Config::demo();
+        UiState {
+            report: load_report(&config).unwrap(),
+            config,
+            tab_index: 0,
+            status: String::new(),
+            scroll: 0,
+            max_scroll: Cell::new(0),
+            share: None,
+        }
+    }
+
+    #[test]
+    fn reload_preserves_the_provider_and_total() {
+        let mut state = state();
+        state.report.providers.reverse();
+        let provider = state.current_summary().provider;
+        handle_key(&mut state, KeyCode::Char('r'), KeyModifiers::NONE);
+        assert_eq!(state.current_summary().provider, provider);
+        state.report.providers.clear();
+        state.tab_index = 0;
+        handle_key(&mut state, KeyCode::Char('r'), KeyModifiers::NONE);
+        assert_eq!(state.tab_index, state.report.providers.len());
+    }
+
+    #[test]
+    fn status_and_shortcuts_are_visible_on_narrow_terminals() {
+        let mut state = state();
+        state.report.combined.scan_stats.files_seen = 0;
+        for width in [32, 80, 140] {
+            let mut terminal = Terminal::new(TestBackend::new(width, 44)).unwrap();
+            terminal.draw(|frame| draw(frame, &state)).unwrap();
+            let text: String = terminal
+                .backend()
+                .buffer()
+                .content
+                .iter()
+                .map(BufferCell::symbol)
+                .collect();
+            assert!(text.contains("no agent logs found"));
+            assert!(text.contains("CODEX_HOME"));
+            assert!(text.contains("quit"));
         }
     }
 }

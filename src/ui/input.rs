@@ -43,8 +43,17 @@ pub(super) fn handle_key(state: &mut UiState, code: KeyCode, modifiers: KeyModif
         }
         KeyCode::Char('r') => match load_report(&state.config) {
             Ok(report) => {
+                let selected = state.current_summary().provider;
+                state.tab_index = report
+                    .providers
+                    .iter()
+                    .position(|summary| summary.provider == selected)
+                    .unwrap_or(report.providers.len());
+                if selected != report.combined.provider && state.tab_index == report.providers.len()
+                {
+                    state.scroll = 0;
+                }
                 state.report = report;
-                state.tab_index = state.tab_index.min(state.tab_count().saturating_sub(1));
                 state.status = String::new();
             }
             Err(error) => {

@@ -1,5 +1,5 @@
 use ratatui::prelude::*;
-use ratatui::widgets::{Block, Paragraph};
+use ratatui::widgets::{Block, Paragraph, Wrap};
 
 use crate::format::format_count;
 use crate::model::Summary;
@@ -23,9 +23,26 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &UiState) {
 
     let summary = state.current_summary();
     let width = padded.width;
-    let [header, body, footer] = Layout::vertical([
+    let status = if !state.status.is_empty() {
+        &state.status
+    } else if state.report.combined.scan_stats.files_seen == 0 {
+        "no agent logs found · check ~/.claude and ~/.codex (CLAUDE_CONFIG_DIR / CODEX_HOME)"
+    } else {
+        ""
+    };
+    let status_height = if status.is_empty() {
+        0
+    } else if Line::raw(status).width() <= usize::from(width) {
+        1
+    } else if width >= 60 {
+        2
+    } else {
+        4
+    };
+    let [header, body, message, footer] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Min(4),
+        Constraint::Length(status_height),
         Constraint::Length(1),
     ])
     .areas(padded);
@@ -34,6 +51,12 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &UiState) {
     let lines = page::page_lines(summary, width);
     let scroll = clamp_scroll(state, lines.len(), body.height);
     frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), body);
+    frame.render_widget(
+        Paragraph::new(status)
+            .style(Style::default().fg(HOT))
+            .wrap(Wrap { trim: true }),
+        message,
+    );
     draw_footer(frame, footer, state, summary);
 
     if state.share.is_some() {
@@ -67,20 +90,23 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &UiState, summary: &Sum
         Span::styled(" quit", Style::default().fg(DIM)),
     ]);
     let keys = Line::from(key_spans);
+    if keys.width() > usize::from(area.width) {
+        frame.render_widget(
+            Paragraph::new("q quit  r reload  s share").style(Style::default().fg(MUTED)),
+            area,
+        );
+        return;
+    }
 
-    let scan = if state.status.is_empty() {
-        Line::from(Span::styled(
-            format!(
-                "{} files · {} lines · loaded in {}ms",
-                format_count(summary.scan_stats.files_seen),
-                format_count(summary.scan_stats.lines_seen),
-                state.report.load_duration_ms
-            ),
-            Style::default().fg(DIM),
-        ))
-    } else {
-        Line::from(Span::styled(state.status.clone(), Style::default().fg(HOT)))
-    };
+    let scan = Line::from(Span::styled(
+        format!(
+            "{} files · {} lines · loaded in {}ms",
+            format_count(summary.scan_stats.files_seen),
+            format_count(summary.scan_stats.lines_seen),
+            state.report.load_duration_ms
+        ),
+        Style::default().fg(DIM),
+    ));
 
     frame.render_widget(Paragraph::new(keys.clone()), area);
     if keys.width().saturating_add(scan.width()).saturating_add(3) <= usize::from(area.width) {

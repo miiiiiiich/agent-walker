@@ -45,19 +45,9 @@ pub(crate) fn collect(
 ) -> Collection {
     let mut collection = Collection::new(Provider::Codex, root.to_path_buf());
 
-    // Codex *moves* (not copies) a session's JSONL from `sessions/` to the
-    // sibling `archived_sessions/` when the desktop app archives it, so a
-    // sessions-only scan silently drops archived history. Scan both. Resolve the
-    // sibling from the canonical path so a relative root (e.g. `.`) still finds
-    // `../archived_sessions`, falling back to the raw parent when the path can't
-    // be canonicalized (root missing).
-    let archived = root
-        .canonicalize()
-        .ok()
-        .as_deref()
-        .unwrap_or(root)
-        .parent()
-        .map(|parent| parent.join("archived_sessions"));
+    // A linked sessions directory may live on a different disk. Codex moves
+    // archived logs under CODEX_HOME, never next to the link target.
+    let archived = root.parent().map(|parent| parent.join("archived_sessions"));
 
     // Parse one physical file per plain file name (docs/codex.md) so Codex
     // durations (emitted without keys) and session touches are not
@@ -365,6 +355,27 @@ mod tests {
         assert_eq!(collection.tool_events[0].tool_name, "exec_command");
         assert_eq!(collection.duration_events.len(), 1);
         assert_eq!(collection.duration_events[0].duration_ms, 12_345);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_sessions_still_use_the_home_archive() {
+        use std::os::unix::fs::symlink;
+
+        let home = TempDir::new().unwrap();
+        let disk = TempDir::new().unwrap();
+        let sessions = home.path().join("sessions");
+        fs::create_dir_all(disk.path().join("sessions")).unwrap();
+        symlink(disk.path().join("sessions"), &sessions).unwrap();
+        let archive = home.path().join("archived_sessions");
+        fs::create_dir_all(&archive).unwrap();
+        fs::write(archive.join("rollout.jsonl"), "{}").unwrap();
+        assert_eq!(
+            collect(&sessions, None, false, UtcOffset::UTC)
+                .stats
+                .files_seen,
+            1
+        );
     }
 
     #[test]

@@ -71,13 +71,40 @@ fn walk(
             continue;
         }
         if let Some(floor) = mtime_floor
-            && entry
-                .metadata()
+            && fs::metadata(&path)
                 .and_then(|metadata| metadata.modified())
                 .is_ok_and(|modified| modified < floor)
         {
             continue;
         }
         files.push(path);
+    }
+}
+
+#[cfg(unix)]
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::symlink;
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn linked_logs_use_the_target_modification_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("target");
+        let link = dir.path().join("session.jsonl");
+        fs::write(&log, "").unwrap();
+        symlink(&log, &link).unwrap();
+        let floor =
+            fs::symlink_metadata(&link).unwrap().modified().unwrap() + Duration::from_secs(1);
+        fs::File::options()
+            .write(true)
+            .open(log)
+            .unwrap()
+            .set_modified(floor + Duration::from_secs(1))
+            .unwrap();
+        let files = list_files(dir.path(), "jsonl", Some(floor), &mut ScanStats::default());
+        assert_eq!(files, [link]);
     }
 }
