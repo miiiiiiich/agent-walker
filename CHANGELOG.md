@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## [0.23.2] - 2026-12-17
+
+### Fixed
+
+- Relative log paths no longer reuse cached totals from another working directory.
+  Agent Walker rebuilds the cache on the first run after this update.
+- Linked logs are included when the target file is recent, even if the symlink is old.
+- Codex archives under `CODEX_HOME` are included when `sessions` is a symlink.
+- Pressing `r` keeps the selected tab when usage changes reorder the tabs.
+  If the selected provider disappears, the dashboard switches to Total.
+- Narrow terminals show both the missing-log hint and keyboard shortcuts.
+
+### Changed
+
+- The `session` command skips dashboard calculations it does not use.
+
 ## [0.23.1] - 2026-12-10
 
 ### Fixed
@@ -516,6 +532,7 @@ First public release, with the codename system and the shareable stats card.
 
 Initial npm packaging.
 
+[0.23.2]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/miiiiiiich/agent-walker/compare/v0.22.2...v0.23.0
 [0.22.2]: https://github.com/miiiiiiich/agent-walker/compare/v0.22.1...v0.22.2
