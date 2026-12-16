@@ -1,57 +1,72 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::SystemTime;
 
 use anyhow::{Result, anyhow};
 use time::UtcOffset;
 
-use super::Config;
 use crate::collector::{agy, claude, codex, copilot, grok, opencode};
 use crate::model::Collection;
+use crate::paths;
 
 type Collector = fn(&Path, Option<SystemTime>, bool, UtcOffset) -> Collection;
 
-pub(super) fn collect_all(
-    config: &Config,
-    mtime_floor: Option<SystemTime>,
-) -> Result<Vec<Collection>> {
-    let workers: &[(&str, Option<&Path>, Collector)] = &[
-        ("Codex", Some(&config.codex_dir), codex::collect),
-        ("Antigravity", config.agy_dir.as_deref(), agy::collect),
-        (
-            "OpenCode",
-            config.opencode_dir.as_deref(),
-            opencode::collect,
-        ),
-        ("Copilot", config.copilot_dir.as_deref(), copilot::collect),
-        ("Grok", config.grok_dir.as_deref(), grok::collect),
-    ];
-    thread::scope(|scope| {
-        let mut handles = Vec::new();
-        for &(name, root, collect) in workers {
-            if let Some(root) = root {
-                let handle = scope.spawn(move || {
-                    collect(root, mtime_floor, config.use_cache, config.local_offset)
-                });
-                handles.push((name, handle));
+#[derive(Debug, Clone)]
+pub(super) struct Sources {
+    claude_dir: PathBuf,
+    workers: Vec<(&'static str, Option<PathBuf>, Collector)>,
+}
+
+impl Sources {
+    pub(super) fn resolve() -> Result<Self> {
+        Ok(Self {
+            claude_dir: paths::claude_home()?.join("projects"),
+            workers: vec![
+                (
+                    "Codex",
+                    Some(paths::codex_home()?.join("sessions")),
+                    codex::collect,
+                ),
+                ("Antigravity", paths::agy_home().ok(), agy::collect),
+                ("OpenCode", paths::opencode_home().ok(), opencode::collect),
+                ("Copilot", paths::copilot_home().ok(), copilot::collect),
+                ("Grok", paths::grok_home().ok(), grok::collect),
+            ],
+        })
+    }
+
+    pub(super) fn collect_all(
+        &self,
+        mtime_floor: Option<SystemTime>,
+        use_cache: bool,
+        local_offset: UtcOffset,
+    ) -> Result<Vec<Collection>> {
+        thread::scope(|scope| {
+            let mut handles = Vec::new();
+            for (name, root, collect) in &self.workers {
+                if let Some(root) = root {
+                    let handle =
+                        scope.spawn(move || collect(root, mtime_floor, use_cache, local_offset));
+                    handles.push((name, handle));
+                }
             }
-        }
-        let mut collections = vec![claude::collect(
-            &config.claude_dir,
-            mtime_floor,
-            config.use_cache,
-            config.local_offset,
-        )];
-        // Join every worker before propagating a panic so scope cannot rethrow a second one.
-        let results: Vec<_> = handles
-            .into_iter()
-            .map(|(name, handle)| joined(handle.join(), name))
-            .collect();
-        for result in results {
-            collections.push(result?);
-        }
-        Ok(collections)
-    })
+            let mut collections = vec![claude::collect(
+                &self.claude_dir,
+                mtime_floor,
+                use_cache,
+                local_offset,
+            )];
+            // Join every worker before propagating a panic so scope cannot rethrow a second one.
+            let results: Vec<_> = handles
+                .into_iter()
+                .map(|(name, handle)| joined(handle.join(), name))
+                .collect();
+            for result in results {
+                collections.push(result?);
+            }
+            Ok(collections)
+        })
+    }
 }
 
 #[expect(

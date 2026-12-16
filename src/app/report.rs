@@ -1,12 +1,10 @@
 use std::path::PathBuf;
-use std::thread::JoinHandle;
 use std::time::{Duration as StdDuration, Instant, SystemTime};
 
 use anyhow::Result;
 use rayon::prelude::*;
 use time::OffsetDateTime;
 
-use super::collect::collect_all;
 use super::{ANALYSIS_WINDOW_DAYS, Config};
 use crate::analyzer::summarize;
 use crate::collector::sweep_cache_dir;
@@ -17,16 +15,6 @@ use crate::timestamp::now_local;
 
 pub(crate) fn load_report(config: &Config) -> Result<AppSummary> {
     Ok(load_report_with_collections(config, ANALYSIS_WINDOW_DAYS)?.0)
-}
-
-pub(super) fn load_report_with_collections(
-    config: &Config,
-    days: u16,
-) -> Result<(AppSummary, Vec<Collection>)> {
-    // CONTEXT uses prices during aggregation, so collection overlaps refresh
-    // but every summary waits for the same completed pricing refresh.
-    let pricing_refresh = spawn_pricing_refresh();
-    load_report_inner(config, days, Some(pricing_refresh))
 }
 
 /// Fill in the Total-tab fields that are sums over the provider summaries
@@ -78,14 +66,13 @@ fn history_days(days: u16) -> u64 {
     u64::from(days).saturating_mul(2).saturating_add(1)
 }
 
-fn load_report_inner(
+pub(super) fn load_report_with_collections(
     config: &Config,
     days: u16,
-    pricing_refresh: Option<JoinHandle<()>>,
 ) -> Result<(AppSummary, Vec<Collection>)> {
     let started = Instant::now();
-    let (now, collections) = load_collections(config, days, pricing_refresh)?;
-    let root = if config.demo {
+    let (now, collections) = load_collections(config, days)?;
+    let root = if config.sources.is_none() {
         "demo data"
     } else {
         "combined local agent logs"
@@ -116,7 +103,7 @@ fn load_report_inner(
         AppSummary {
             generated_at: now,
             period_days: days,
-            load_duration_ms: if config.demo {
+            load_duration_ms: if config.sources.is_none() {
                 0
             } else {
                 u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
@@ -128,25 +115,13 @@ fn load_report_inner(
     ))
 }
 
-pub(super) fn load_session_collections(
-    config: &Config,
-) -> Result<(OffsetDateTime, Vec<Collection>)> {
-    load_collections(config, ANALYSIS_WINDOW_DAYS, Some(spawn_pricing_refresh()))
-}
-
-pub(crate) fn load_report_without_refresh(config: &Config) -> Result<AppSummary> {
-    Ok(load_report_inner(config, ANALYSIS_WINDOW_DAYS, None)?.0)
-}
-
-fn load_collections(
+pub(super) fn load_collections(
     config: &Config,
     days: u16,
-    pricing_refresh: Option<JoinHandle<()>>,
 ) -> Result<(OffsetDateTime, Vec<Collection>)> {
+    let pricing_refresh = config.refresh_prices.then(spawn_pricing_refresh);
     let now = now_local(config.local_offset);
-    let collections = if config.demo {
-        demo_collections(now, days)
-    } else {
+    let collections = if let Some(sources) = &config.sources {
         let mtime_floor = SystemTime::now().checked_sub(StdDuration::from_secs(
             history_days(days).saturating_mul(86_400),
         ));
@@ -154,7 +129,9 @@ fn load_collections(
         if config.use_cache {
             sweep_cache_dir();
         }
-        collect_all(config, mtime_floor)?
+        sources.collect_all(mtime_floor, config.use_cache, config.local_offset)?
+    } else {
+        demo_collections(now, days)
     };
     // Every summary, including a single session, must price against the same snapshot.
     if let Some(refresh) = pricing_refresh {

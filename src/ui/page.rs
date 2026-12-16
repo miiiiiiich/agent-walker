@@ -232,13 +232,11 @@ fn centre_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use time::macros::date;
 
     use super::*;
     use crate::analyzer::summarize;
-    use crate::app::{Config, load_report_without_refresh};
+    use crate::app::{Config, load_report};
     use crate::demo::copilot_collection_for_tests;
     use crate::model::{
         CreditsHistory, LimitDay, LimitsHistory, ModesSummary, SkillStat, TokenUsage,
@@ -387,18 +385,7 @@ mod tests {
     /// fixtures that compile but never fire, such as a pick rate rounding to zero.
     #[test]
     fn demo_report_renders_v09_sections() {
-        let config = Config {
-            demo: true,
-            claude_dir: PathBuf::new(),
-            codex_dir: PathBuf::new(),
-            agy_dir: None,
-            copilot_dir: None,
-            grok_dir: None,
-            opencode_dir: None,
-            use_cache: false,
-            local_offset: time::UtcOffset::UTC,
-        };
-        let report = load_report_without_refresh(&config).unwrap();
+        let report = load_report(&Config::demo()).unwrap();
 
         let claude = report
             .providers

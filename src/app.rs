@@ -6,11 +6,9 @@ use std::fs;
 use std::io::{self, BufWriter};
 
 use anyhow::{Context as _, Result};
-use time::UtcOffset;
 
 use crate::codename::for_summary;
 use crate::format::write_json;
-use crate::paths;
 use crate::printed;
 use crate::session_view;
 use crate::share::{ShareCard, profile_badge_markdown, render_png};
@@ -23,30 +21,14 @@ use crate::ui;
     reason = "lib.rs hands Args to the binaries, so it is public here too. useless_attribute: clippy does not list pub_use among the lints a use item may carry."
 )]
 pub use config::Args;
+use config::Command;
 pub(crate) use config::{ANALYSIS_WINDOW_DAYS, Config};
-use config::{
-    Command, default_agy_dir, default_claude_dir, default_codex_dir, default_opencode_dir,
-    demo_enabled,
-};
 
-pub(crate) use report::{load_report, load_report_without_refresh};
-use report::{load_report_with_collections, load_session_collections};
+pub(crate) use report::load_report;
+use report::{load_collections, load_report_with_collections};
 
 pub fn run(args: &Args) -> Result<()> {
-    // Must be read before any worker threads exist; `time` refuses to probe
-    // the environment for the local offset once the process is multithreaded.
-    let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
-    let config = Config {
-        demo: demo_enabled(),
-        claude_dir: default_claude_dir()?,
-        codex_dir: default_codex_dir()?,
-        agy_dir: default_agy_dir().ok(),
-        copilot_dir: paths::copilot_home().ok(),
-        grok_dir: paths::grok_home().ok(),
-        opencode_dir: default_opencode_dir().ok(),
-        use_cache: !args.no_cache,
-        local_offset,
-    };
+    let config = Config::from_args(args)?;
 
     if let Some(path) = &args.share {
         let report = load_report(&config)?;
@@ -63,16 +45,14 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     if matches!(&args.command, Some(Command::Badge)) {
-        // The codename reads token volume and hours, never prices, so the
-        // badge skips the price refresh (a network fetch) the others wait for.
-        let report = load_report_without_refresh(&config)?;
+        let report = load_report(&config)?;
         let codename = for_summary(&report.combined);
         let line = profile_badge_markdown(&codename)?;
         return printed::print_text(&format!("{line}\n"));
     }
 
     if let Some(Command::Session(session)) = &args.command {
-        let (now, collections) = load_session_collections(&config)?;
+        let (now, collections) = load_collections(&config, ANALYSIS_WINDOW_DAYS)?;
         return session_view::run(
             session,
             &collections,
