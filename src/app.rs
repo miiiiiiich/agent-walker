@@ -59,7 +59,7 @@ pub fn run(args: &Args) -> Result<()> {
 
     if let Some(Command::Summary(summary)) = &args.command {
         let report = load_report(&config)?;
-        return summary_view::run(summary, &report, config.local_offset);
+        return summary_view::run(summary, &report);
     }
 
     if matches!(&args.command, Some(Command::Badge)) {

@@ -213,10 +213,9 @@ pub(crate) fn write_json(
 pub(crate) fn write_json_summary(
     writer: &mut impl Write,
     report: &AppSummary,
-    offset: UtcOffset,
     card_svg: &str,
 ) -> Result<()> {
-    write_dto(writer, &BriefDto::new(report, offset, card_svg))
+    write_dto(writer, &BriefDto::new(report, card_svg))
 }
 
 pub(crate) fn write_json_session(

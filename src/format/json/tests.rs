@@ -460,7 +460,7 @@ fn export_escapes_hostile_names_without_changing_values() {
 
 fn summary_json() -> Value {
     let mut bytes = Vec::new();
-    write_json_summary(&mut bytes, &report(), offset!(+09:00), "<svg/>").unwrap();
+    write_json_summary(&mut bytes, &report(), "<svg/>").unwrap();
     serde_json::from_slice(&bytes).unwrap()
 }
 

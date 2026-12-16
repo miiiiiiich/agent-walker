@@ -1,9 +1,9 @@
+use crate::codename::for_summary;
 use serde::Serialize;
-use time::UtcOffset;
 
 use crate::model::AppSummary;
 
-use super::summary::{CodenameDto, SummaryDto};
+use super::summary::{CodenameDto, CostDto as ExportCost};
 use super::{SCHEMA_VERSION, WindowDto};
 
 /// Only what the summary shows, under the same names as in the full export. A
@@ -74,41 +74,38 @@ struct TurnLengthDto {
 }
 
 impl<'svg> BriefDto<'svg> {
-    pub(in crate::format::json) fn new(
-        report: &AppSummary,
-        offset: UtcOffset,
-        card_svg: &'svg str,
-    ) -> Self {
-        let total = SummaryDto::new(&report.combined, offset);
+    pub(in crate::format::json) fn new(report: &AppSummary, card_svg: &'svg str) -> Self {
+        let total = &report.combined;
+        let duration = total.completion_duration.as_ref();
         Self {
             schema_version: SCHEMA_VERSION,
             window: WindowDto::new(report),
             total: TotalDto {
-                codename: total.codename,
+                codename: CodenameDto::new(&for_summary(total)),
                 tokens: TokensDto {
-                    total: total.tokens.total,
+                    total: total.total_usage.token_volume(),
                 },
                 cost: CostDto {
-                    estimated_usd: total.cost.estimated_usd,
+                    estimated_usd: ExportCost::new(total).estimated_usd,
                 },
                 sessions: total.sessions,
                 active_days: total.active_days,
-                working_time: total.working_time.map(|working| WorkingTimeDto {
+                working_time: total.active_time.as_ref().map(|working| WorkingTimeDto {
                     active_ms: working.active_ms,
-                    tokens_per_minute: working.tokens_per_minute,
+                    tokens_per_minute: working.tokens_per_minute(),
                 }),
-                context: total.context.map(|context| ContextDto {
-                    cached_share: context.cached_share,
+                context: total.context.as_ref().map(|context| ContextDto {
+                    cached_share: context.cached_share().clamp(0.0, 1.0),
                 }),
                 parallel: ParallelDto {
-                    avg_concurrency: total.parallel.avg_concurrency,
-                    peak_concurrency: total.parallel.peak_concurrency,
-                    four_plus_share: total.parallel.four_plus_share,
+                    avg_concurrency: total.orchestration.avg_concurrency,
+                    peak_concurrency: total.orchestration.peak_concurrency,
+                    four_plus_share: total.orchestration.four_plus_share(),
                 },
                 turn_length: TurnLengthDto {
-                    turns: total.turn_length.turns,
-                    p50_ms: total.turn_length.p50_ms,
-                    p90_ms: total.turn_length.p90_ms,
+                    turns: duration.map_or(0, |duration| duration.count),
+                    p50_ms: duration.map(|duration| duration.p50_ms),
+                    p90_ms: duration.map(|duration| duration.p90_ms),
                 },
             },
             card_svg,
