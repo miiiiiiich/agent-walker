@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -14,7 +15,7 @@ use crate::paths;
 
 /// Parsing, attribution, or encoding changes require a version bump so cached
 /// events are never read with old semantics.
-const CACHE_VERSION: u32 = 26;
+const CACHE_VERSION: u32 = 27;
 
 /// Far above what months of heavy use encode to; bounds what a crafted or
 /// runaway file can make a load read into memory.
@@ -37,6 +38,8 @@ struct CacheFile {
     /// mismatch here invalidates the whole cache, same as a version bump.
     #[serde(default)]
     offset_seconds: i32,
+    // The same relative paths can name different logs in another working directory.
+    relative_base: Option<PathBuf>,
     entries: HashMap<PathBuf, CacheEntry>,
 }
 
@@ -175,7 +178,18 @@ fn parse_files_with_cache(
     parse: impl Fn(&Path) -> Option<FileEvents> + Sync,
 ) -> Vec<(PathBuf, Option<FileEvents>)> {
     let offset_seconds = local_offset.whole_seconds();
-    let loaded = cache_file.and_then(|path| load_cache(path, offset_seconds));
+    let (cache_file, relative_base) =
+        if cache_file.is_some() && files.iter().any(|path| path.is_relative()) {
+            match env::current_dir() {
+                Ok(dir) => (cache_file, Some(dir)),
+                Err(_) => (None, None),
+            }
+        } else {
+            (cache_file, None)
+        };
+    let loaded = cache_file
+        .and_then(|path| load_cache(path, offset_seconds))
+        .filter(|cache| cache.relative_base == relative_base);
     let reusable = loaded.is_some();
     let cache = loaded.unwrap_or_default();
 
@@ -213,6 +227,7 @@ fn parse_files_with_cache(
     let mut next = CacheFile {
         version: CACHE_VERSION,
         offset_seconds,
+        relative_base,
         entries: HashMap::with_capacity(storable),
     };
     let mut results = Vec::with_capacity(parsed.len());
@@ -243,6 +258,7 @@ mod tests {
         CacheFile {
             version,
             offset_seconds,
+            relative_base: None,
             entries: HashMap::new(),
         }
     }
@@ -339,6 +355,30 @@ mod tests {
     }
 
     #[test]
+    fn relative_logs_do_not_reuse_another_working_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("test.bin");
+        let files = [PathBuf::from("Cargo.toml")];
+        let read = || {
+            parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, |_| {
+                Some(FileEvents::default())
+            })
+        };
+        read();
+        let mut other = load_cache(&cache, 0).unwrap();
+        other.relative_base = Some(dir.path().to_path_buf());
+        store_cache(&cache, &other);
+        read();
+        assert_eq!(
+            load_cache(&cache, 0).unwrap().relative_base,
+            Some(env::current_dir().unwrap())
+        );
+        parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, |_| {
+            panic!("expected a cache hit")
+        });
+    }
+
+    #[test]
     fn unchanged_runs_do_not_rewrite_the_cache() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -399,7 +439,7 @@ mod tests {
     #[test]
     fn length_prefixes_past_the_input_are_rejected() {
         let huge = postcard::to_stdvec(&u64::MAX).unwrap();
-        // Version and offset; the trailing zero is the entry count.
+        // Version, offset and relative base; the trailing zero is the entry count.
         let mut header = encoded(&cache_with(CACHE_VERSION, 0));
         assert_eq!(header.pop(), Some(0));
         let one_entry = [header.clone(), vec![1]].concat();
