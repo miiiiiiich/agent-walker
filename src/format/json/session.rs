@@ -6,7 +6,7 @@ use crate::model::DurationSummary;
 use crate::timestamp::to_local;
 
 use super::SCHEMA_VERSION;
-use super::panels::PaceDto;
+use super::panels::{PaceDto, TurnStats, cached_share};
 use super::summary::{CostDto, ratio};
 
 /// What `session` shows, under the same names as in the full export.
@@ -68,9 +68,8 @@ struct CallsDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct TurnLengthDto {
-    turns: usize,
-    p50_ms: Option<u64>,
-    p90_ms: Option<u64>,
+    #[serde(flatten)]
+    stats: TurnStats,
     max_ms: Option<u64>,
     long_from_ms: u64,
     long_turns: usize,
@@ -126,16 +125,14 @@ impl SessionDocDto {
                     pace: PaceDto::new(working),
                 }),
                 turn_length: TurnLengthDto {
-                    turns: duration.map_or(0, |duration| duration.count),
-                    p50_ms: duration.map(|duration| duration.p50_ms),
-                    p90_ms: duration.map(|duration| duration.p90_ms),
+                    stats: TurnStats::new(duration),
                     max_ms: duration.map(|duration| duration.max_ms),
                     long_from_ms: LONG_TURN_MS,
                     long_turns: duration.map_or(0, DurationSummary::long_turns),
                     lengths_ms: turn_lengths_ms.clone(),
                 },
                 context: summary.context.as_ref().map(|context| ContextDto {
-                    cached_share: context.cached_share().clamp(0.0, 1.0),
+                    cached_share: cached_share(context),
                     expired: context.expired.as_ref().map(|reason| CallsDto {
                         calls: reason.calls,
                     }),

@@ -8,11 +8,27 @@ use crate::model::{
 use super::ymd;
 
 #[derive(Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(in crate::format::json) struct TurnLengthDto {
+pub(super) struct TurnStats {
     turns: usize,
     p50_ms: Option<u64>,
     p90_ms: Option<u64>,
+}
+
+impl TurnStats {
+    pub(super) fn new(duration: Option<&DurationSummary>) -> Self {
+        Self {
+            turns: duration.map_or(0, |duration| duration.count),
+            p50_ms: duration.map(|duration| duration.p50_ms),
+            p90_ms: duration.map(|duration| duration.p90_ms),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(in crate::format::json) struct TurnLengthDto {
+    #[serde(flatten)]
+    stats: TurnStats,
     p95_ms: Option<u64>,
     max_ms: Option<u64>,
     interrupted: usize,
@@ -32,9 +48,7 @@ impl TurnLengthDto {
         interrupted: usize,
     ) -> Self {
         Self {
-            turns: duration.map_or(0, |duration| duration.count),
-            p50_ms: duration.map(|duration| duration.p50_ms),
-            p90_ms: duration.map(|duration| duration.p90_ms),
+            stats: TurnStats::new(duration),
             p95_ms: duration.map(|duration| duration.p95_ms),
             max_ms: duration.map(|duration| duration.max_ms),
             interrupted,
@@ -165,7 +179,7 @@ impl ContextDto {
             calls: context.calls,
             context_tokens: context.context_tokens,
             cached_tokens: context.cached_tokens,
-            cached_share: context.cached_share().clamp(0.0, 1.0),
+            cached_share: cached_share(context),
             effective_tokens: context.effective_tokens,
             bands: context
                 .bands
@@ -216,4 +230,8 @@ impl ParallelDto {
                 .collect(),
         }
     }
+}
+
+pub(super) fn cached_share(context: &ContextSummary) -> f64 {
+    context.cached_share().clamp(0.0, 1.0)
 }
