@@ -238,8 +238,8 @@ mod tests {
 
     use super::*;
     use crate::analyzer::summarize;
-    use crate::app::Config;
-    use crate::demo::{copilot_collection_for_tests, demo_report};
+    use crate::app::{Config, load_report_without_refresh};
+    use crate::demo::copilot_collection_for_tests;
     use crate::model::{
         CreditsHistory, LimitDay, LimitsHistory, ModesSummary, SkillStat, TokenUsage,
     };
@@ -398,7 +398,7 @@ mod tests {
             use_cache: false,
             local_offset: time::UtcOffset::UTC,
         };
-        let report = demo_report(&config);
+        let report = load_report_without_refresh(&config).unwrap();
 
         let claude = report
             .providers
