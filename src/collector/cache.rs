@@ -29,8 +29,9 @@ struct FileStamp {
     size: u64,
 }
 
+// Decode owned events, but borrow them when writing the same format.
 #[derive(Serialize, Deserialize, Default)]
-struct CacheFile {
+struct CacheFile<T = FileEvents> {
     version: u32,
     /// Local UTC offset (seconds) the cached events were compressed under.
     /// `compress_touches` buckets touches by local day, so a cache built in a
@@ -40,14 +41,14 @@ struct CacheFile {
     offset_seconds: i32,
     // The same relative paths can name different logs in another working directory.
     relative_base: Option<PathBuf>,
-    entries: HashMap<PathBuf, CacheEntry>,
+    entries: HashMap<PathBuf, CacheEntry<T>>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct CacheEntry {
+struct CacheEntry<T> {
     mtime_ns: u128,
     size: u64,
-    events: FileEvents,
+    events: T,
 }
 
 fn file_stamp(path: &Path) -> Option<FileStamp> {
@@ -140,7 +141,7 @@ fn decode(bytes: &[u8]) -> Option<CacheFile> {
     }
 }
 
-fn store_cache(path: &Path, cache: &CacheFile) {
+fn store_cache(path: &Path, cache: &CacheFile<impl Serialize>) {
     let Some(parent) = path.parent() else {
         return;
     };
@@ -191,18 +192,25 @@ fn parse_files_with_cache(
         .and_then(|path| load_cache(path, offset_seconds))
         .filter(|cache| cache.relative_base == relative_base);
     let reusable = loaded.is_some();
-    let cache = loaded.unwrap_or_default();
+    let mut cache = loaded.unwrap_or_default();
+    let cached_count = cache.entries.len();
+    // Take ownership before the parallel pass so hits need no event copies.
+    let entries: Vec<_> = files
+        .iter()
+        .map(|path| cache.entries.remove(path))
+        .collect();
 
     let parsed: Vec<(PathBuf, Option<FileEvents>, Option<FileStamp>, bool)> = files
         .par_iter()
-        .map(|path| {
-            let stamp = file_stamp(path);
+        .zip(entries)
+        .map(|(path, entry)| {
+            let stamp = cache_file.and_then(|_| file_stamp(path));
             if let Some(stamp) = stamp
-                && let Some(entry) = cache.entries.get(path)
+                && let Some(entry) = entry
                 && entry.mtime_ns == stamp.mtime_ns
                 && entry.size == stamp.size
             {
-                return (path.clone(), Some(entry.events.clone()), Some(stamp), true);
+                return (path.clone(), Some(entry.events), Some(stamp), true);
             }
             (path.clone(), parse(path), stamp, false)
         })
@@ -215,37 +223,32 @@ fn parse_files_with_cache(
         .filter(|(_, events, stamp, _)| events.is_some() && stamp.is_some())
         .count();
     let hits = parsed.iter().filter(|(_, _, _, hit)| *hit).count();
-    let unchanged = reusable && hits == storable && storable == cache.entries.len();
-
-    let Some(cache_file) = cache_file.filter(|_| !unchanged) else {
-        return parsed
-            .into_iter()
-            .map(|(path, events, _, _)| (path, events))
-            .collect();
-    };
-
-    let mut next = CacheFile {
-        version: CACHE_VERSION,
-        offset_seconds,
-        relative_base,
-        entries: HashMap::with_capacity(storable),
-    };
-    let mut results = Vec::with_capacity(parsed.len());
-    for (path, events, stamp, _) in parsed {
-        if let (Some(events), Some(stamp)) = (&events, stamp) {
-            next.entries.insert(
-                path.clone(),
-                CacheEntry {
-                    mtime_ns: stamp.mtime_ns,
-                    size: stamp.size,
-                    events: events.clone(),
-                },
-            );
+    let unchanged = reusable && hits == storable && storable == cached_count;
+    if let Some(cache_file) = cache_file.filter(|_| !unchanged) {
+        let mut next = CacheFile {
+            version: CACHE_VERSION,
+            offset_seconds,
+            relative_base,
+            entries: HashMap::with_capacity(storable),
+        };
+        for (path, events, stamp, _) in &parsed {
+            if let (Some(events), Some(stamp)) = (events, stamp) {
+                next.entries.insert(
+                    path.clone(),
+                    CacheEntry {
+                        mtime_ns: stamp.mtime_ns,
+                        size: stamp.size,
+                        events,
+                    },
+                );
+            }
         }
-        results.push((path, events));
+        store_cache(cache_file, &next);
     }
-    store_cache(cache_file, &next);
-    results
+    parsed
+        .into_iter()
+        .map(|(path, events, _, _)| (path, events))
+        .collect()
 }
 
 #[cfg(test)]
@@ -376,6 +379,36 @@ mod tests {
         parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, |_| {
             panic!("expected a cache hit")
         });
+    }
+
+    #[test]
+    fn cache_rebuild_keeps_hits_in_order_and_prunes_missing_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("test.bin");
+        let files = ["a", "b", "c"].map(|name| dir.path().join(name));
+        for path in &files {
+            fs::write(path, "one").unwrap();
+        }
+        let read = |paths: &[PathBuf], lines_seen| {
+            parse_files_with_cache(Some(&cache), paths, UtcOffset::UTC, |_| {
+                Some(FileEvents {
+                    lines_seen,
+                    ..FileEvents::default()
+                })
+            })
+        };
+        read(&files, 1);
+        let [unchanged, removed, changed] = files;
+        fs::write(&changed, "one\ntwo").unwrap();
+        let remaining = [changed, unchanged];
+        let result = read(&remaining, 2);
+        assert!(result.iter().map(|(path, _)| path).eq(&remaining));
+        let saved = load_cache(&cache, 0).unwrap();
+        assert!(!saved.entries.contains_key(&removed));
+        for ((path, events), expected) in result.iter().zip([2, 1]) {
+            assert_eq!(events.as_ref().unwrap().lines_seen, expected);
+            assert_eq!(saved.entries.get(path).unwrap().events.lines_seen, expected);
+        }
     }
 
     #[test]
