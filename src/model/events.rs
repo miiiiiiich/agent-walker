@@ -157,6 +157,8 @@ pub(crate) struct Collection {
     pub provider: Provider,
     pub root: PathBuf,
     pub usage_events: Vec<UsageEvent>,
+    /// Event index and alternate model ID, consumed after the pricing refresh.
+    pub model_fallbacks: Vec<(usize, String)>,
     pub tool_events: Vec<ToolEvent>,
     pub session_touches: Vec<SessionTouch>,
     pub duration_events: Vec<DurationEvent>,
@@ -176,6 +178,7 @@ impl Collection {
             provider,
             root,
             usage_events: Vec::new(),
+            model_fallbacks: Vec::new(),
             tool_events: Vec::new(),
             session_touches: Vec::new(),
             duration_events: Vec::new(),
