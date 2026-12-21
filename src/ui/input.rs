@@ -42,6 +42,11 @@ pub(super) fn handle_key(state: &mut UiState, code: KeyCode, modifiers: KeyModif
             }
         }
         KeyCode::Char('r') => match load_report(&state.config) {
+            Ok(report) if state.is_weekly() => {
+                state.tab_index = report.providers.len().saturating_add(1);
+                state.report = report;
+                state.status.clear();
+            }
             Ok(report) => {
                 let selected = state.current_summary().provider;
                 state.tab_index = report

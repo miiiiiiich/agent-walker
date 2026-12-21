@@ -17,10 +17,10 @@ use std::iter;
 use time::{Date, Duration, OffsetDateTime, UtcOffset};
 
 use crate::model::{
-    Collection, DailySessions, DailyStat, ModelDailyStat, SkillStat, SourceKind, Summary,
+    Collection, DailySessions, DailyStat, ModelDailyStat, Provider, SkillStat, SourceKind, Summary,
     TokenUsage, ToolStat,
 };
-use crate::timestamp::{local_date, to_local};
+use crate::timestamp::to_local;
 
 use self::aggregates::Aggregates;
 pub(crate) use self::concurrency::session_day_bounds;
@@ -163,19 +163,39 @@ pub(crate) fn summarize(
         duration::completion_duration_summary(collection, period_start, period_end, local_offset);
     let interrupted =
         duration::interrupted_count(collection, period_start, period_end, local_offset);
-    let orchestration =
-        concurrency::orchestration(collection, period_start, period_end, local_offset);
+    let bounds = session_day_bounds(collection, period_start, period_end, local_offset);
+    let mut weeks = aggregates.weeks;
+    if aggregates.weekly {
+        for (index, week) in weeks.iter_mut().enumerate() {
+            week.sessions = u64::try_from(
+                aggregates
+                    .period_sessions
+                    .values()
+                    .filter(|seen| seen.get(index) == Some(&true))
+                    .count(),
+            )
+            .unwrap_or(0);
+            let spans = bounds.iter().filter_map(|((_, date), span)| {
+                (aggregates::week_index(*date, period_end) == Some(index)).then_some(*span)
+            });
+            week.parallel = concurrency::from_spans(spans).avg_concurrency;
+        }
+    }
+    let orchestration = concurrency::from_spans(bounds.into_values());
     let (longest_streak_days, current_streak_days) =
         streak::streaks(&aggregates.active_dates, period_start, period_end);
 
     // Use the requested window for codename volume so its rate stays comparable across spans.
     let mut recent_window_volume = 0_u64;
     let mut recent_active_days = HashSet::new();
+    let mut recent_hourly = BTreeMap::new();
+    let weekly_start = period_end.saturating_sub(Duration::days(13));
     let mut skill_map: BTreeMap<String, TokenUsage> = BTreeMap::new();
     for event in &collection.usage_events {
-        let Some(date) = event.timestamp.and_then(|ts| local_date(ts, local_offset)) else {
+        let Some(local) = event.timestamp.and_then(|ts| to_local(ts, local_offset)) else {
             continue;
         };
+        let date = local.date();
         if date < period_start || date > period_end {
             continue;
         }
@@ -186,6 +206,12 @@ pub(crate) fn summarize(
         recent_window_volume = recent_window_volume.saturating_add(volume);
         if event.source_kind != SourceKind::Background {
             recent_active_days.insert(date);
+            if date >= weekly_start {
+                let hours = recent_hourly.entry(date).or_insert([0_u64; 24]);
+                if let Some(hour) = hours.get_mut(usize::from(local.hour())) {
+                    *hour = hour.saturating_add(volume);
+                }
+            }
         }
         if let Some(skill) = &event.attribution_skill {
             skill_map
@@ -252,6 +278,8 @@ pub(crate) fn summarize(
         current_streak_days,
         most_active_day,
         hourly_usage: aggregates.hourly_usage,
+        recent_hourly,
+        weeks,
         busiest_hour,
         favorite_model,
         longest_session,
@@ -274,6 +302,7 @@ fn build_aggregates(
         .checked_sub(Duration::days(i64::from(period_days)))
         .unwrap_or(Date::MIN);
     let mut aggregates = Aggregates {
+        weekly: collection.provider == Provider::Combined && period_days >= 14,
         daily_usage: init_daily_usage(period_start, period_end, period_days),
         ..Aggregates::default()
     };
@@ -321,7 +350,7 @@ mod tests {
     use crate::codename::{Rank, for_summary};
     use crate::cost::tests::install_test_pricing;
     use crate::model::{
-        Billing, CreditSample, DurationEvent, InterruptEvent, ModeEvent, PaceEvent, Provider,
+        Billing, CreditSample, DurationEvent, InterruptEvent, ModeEvent, PaceEvent,
         RateLimitSample, SessionTouch, ToolEvent, UsageEvent, UsageGranularity,
     };
 
@@ -651,7 +680,7 @@ mod v09_tests {
     use super::*;
     use crate::model::LimitDay;
     use crate::model::{
-        Billing, CreditSample, DurationEvent, EffortEvent, ModeEvent, PermissionEvent, Provider,
+        Billing, CreditSample, DurationEvent, EffortEvent, ModeEvent, PermissionEvent,
         RateLimitSample, UsageEvent, UsageGranularity,
     };
 

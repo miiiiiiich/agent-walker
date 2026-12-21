@@ -48,7 +48,11 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &UiState) {
     .areas(padded);
 
     frame.render_widget(Paragraph::new(hero::header_line(state, width)), header);
-    let lines = page::page_lines(summary, width);
+    let lines = if state.is_weekly() {
+        super::weekly::lines(&state.report, width)
+    } else {
+        page::page_lines(summary, width)
+    };
     let scroll = clamp_scroll(state, lines.len(), body.height);
     frame.render_widget(Paragraph::new(lines).scroll((scroll, 0)), body);
     frame.render_widget(
@@ -75,7 +79,7 @@ fn clamp_scroll(state: &UiState, content_lines: usize, viewport_height: u16) -> 
 fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &UiState, summary: &Summary) {
     let mut key_spans = vec![
         Span::styled("←→", Style::default().fg(MUTED)),
-        Span::styled(" provider   ", Style::default().fg(DIM)),
+        Span::styled(" tabs   ", Style::default().fg(DIM)),
     ];
     if state.max_scroll.get() > 0 {
         key_spans.push(Span::styled("↑↓", Style::default().fg(MUTED)));
@@ -83,7 +87,14 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &UiState, summary: &Sum
     }
     key_spans.extend([
         Span::styled("s", Style::default().fg(MUTED)),
-        Span::styled(" share   ", Style::default().fg(DIM)),
+        Span::styled(
+            if state.is_weekly() {
+                " share Total   "
+            } else {
+                " share   "
+            },
+            Style::default().fg(DIM),
+        ),
         Span::styled("r", Style::default().fg(MUTED)),
         Span::styled(" reload   ", Style::default().fg(DIM)),
         Span::styled("q", Style::default().fg(MUTED)),
@@ -92,7 +103,12 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &UiState, summary: &Sum
     let keys = Line::from(key_spans);
     if keys.width() > usize::from(area.width) {
         frame.render_widget(
-            Paragraph::new("q quit  r reload  s share").style(Style::default().fg(MUTED)),
+            Paragraph::new(if area.width >= 34 {
+                "←→ tabs  r reload  q quit  s share"
+            } else {
+                "←→ r reload s share q quit"
+            })
+            .style(Style::default().fg(MUTED)),
             area,
         );
         return;
