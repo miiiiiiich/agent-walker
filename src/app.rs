@@ -75,8 +75,13 @@ pub fn run(args: &Args) -> Result<()> {
 
     if let Some(width) = args.render {
         let report = load_report(&config)?;
-        for tab_index in 0..=report.providers.len() {
-            let tab = ui::render_report_tab(&config, &report, width.max(40), 44, tab_index)?;
+        for tab_index in 0..=report.providers.len().saturating_add(1) {
+            let height = if tab_index > report.providers.len() {
+                68
+            } else {
+                44
+            };
+            let tab = ui::render_report_tab(&config, &report, width.max(40), height, tab_index)?;
             printed::print_text(&format!("{tab}\n"))?;
         }
         return Ok(());

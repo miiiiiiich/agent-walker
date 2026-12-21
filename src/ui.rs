@@ -11,6 +11,7 @@ mod sections;
 mod state;
 mod theme;
 mod utils;
+mod weekly;
 
 pub(crate) use badge::{art_rows, codename_badge_lines};
 pub(crate) use page::join_columns;

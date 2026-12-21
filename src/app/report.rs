@@ -142,6 +142,7 @@ pub(super) fn load_collections(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use time::macros::date;
 
     use super::*;
@@ -186,6 +187,8 @@ mod tests {
             longest_streak_days: 0,
             current_streak_days: 0,
             most_active_day: None,
+            recent_hourly: BTreeMap::new(),
+            weeks: Default::default(),
             hourly_usage: [0; 24],
             busiest_hour: None,
             favorite_model: None,

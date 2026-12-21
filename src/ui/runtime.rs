@@ -32,7 +32,7 @@ pub(crate) fn render_report_tab(
 ) -> Result<String> {
     let state = UiState {
         config: config.clone(),
-        tab_index: tab_index.min(report.providers.len()),
+        tab_index: tab_index.min(report.providers.len().saturating_add(1)),
         report: report.clone(),
         status: String::new(),
         scroll: 0,
@@ -163,6 +163,23 @@ mod tests {
             max_scroll: Cell::new(0),
             share: None,
         }
+    }
+
+    #[test]
+    fn weekly_follows_total_and_survives_reload() {
+        let mut state = state();
+        state.report.providers.clear();
+        state.previous_tab();
+        assert!(state.is_weekly());
+        handle_key(&mut state, KeyCode::Char('r'), KeyModifiers::NONE);
+        assert!(state.is_weekly());
+        assert_eq!(state.tabs().last().unwrap().0, "Weekly");
+        state.previous_tab();
+        assert_eq!(state.tab_index, state.report.providers.len());
+        state.next_tab();
+        assert!(state.is_weekly());
+        state.next_tab();
+        assert_eq!(state.tab_index, 0);
     }
 
     #[test]

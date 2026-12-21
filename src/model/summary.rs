@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::num::NonZeroU128;
 use std::path::PathBuf;
 
@@ -541,8 +542,17 @@ impl ContextSummary {
     }
 }
 
+#[derive(Debug, Clone, Default)]
+pub(crate) struct WeekStats {
+    pub sessions: u64,
+    pub parallel: f64,
+    pub subagent_tokens: u64,
+    pub skills: BTreeMap<String, u64>,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Summary {
+    pub weeks: [WeekStats; 2],
     pub provider: Provider,
     pub period_days: u16,
     pub period_start: Date,
@@ -570,6 +580,7 @@ pub(crate) struct Summary {
     pub current_streak_days: usize,
     pub most_active_day: Option<DailyStat>,
     pub hourly_usage: [u64; 24],
+    pub recent_hourly: BTreeMap<Date, [u64; 24]>,
     pub busiest_hour: Option<(u8, u64)>,
     pub favorite_model: Option<String>,
     pub longest_session: Option<SessionSpan>,

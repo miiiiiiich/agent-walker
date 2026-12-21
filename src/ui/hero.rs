@@ -16,7 +16,19 @@ pub(super) fn header_line(state: &UiState, width: u16) -> Line<'static> {
                 .add_modifier(Modifier::BOLD),
         ),
     ];
-    if width >= 84 {
+    let tabs = state.tabs();
+    let tab_width = tabs
+        .iter()
+        .map(|(label, _)| label.len().saturating_add(4))
+        .sum::<usize>();
+    let compact = tab_width > usize::from(width);
+    let only_selected =
+        compact && tab_width.saturating_sub(tabs.len().saturating_mul(2)) > usize::from(width);
+    let available = usize::from(width).saturating_sub(tab_width);
+    if available < 14 {
+        spans.clear();
+    }
+    if width >= 84 && available >= 32 && !state.is_weekly() {
         spans.push(Span::styled(
             format!("  last {} days", state.report.period_days),
             Style::default().fg(theme::MUTED),
@@ -24,8 +36,11 @@ pub(super) fn header_line(state: &UiState, width: u16) -> Line<'static> {
         spans.push(Span::raw("  "));
     }
 
-    for (index, (label, color)) in state.tabs().into_iter().enumerate() {
-        spans.push(Span::raw("   "));
+    for (index, (label, color)) in tabs.into_iter().enumerate() {
+        if only_selected && index != state.tab_index {
+            continue;
+        }
+        spans.push(Span::raw(if compact { " " } else { "   " }));
         if index == state.tab_index {
             spans.push(Span::styled("▍", Style::default().fg(color)));
             spans.push(Span::styled(

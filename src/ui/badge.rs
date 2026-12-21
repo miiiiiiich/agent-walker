@@ -1,6 +1,8 @@
 //! Source PNGs are pre-thresholded to black/white so faint gray frame artifacts
 //! do not fill the box when downscaled.
 
+use std::iter::repeat_n;
+
 use ratatui::prelude::*;
 
 use super::theme;
@@ -369,6 +371,10 @@ pub(crate) fn art_rows(animal: &str) -> Vec<&'static str> {
 }
 
 pub(crate) fn codename_badge_lines(codename: &Codename) -> Vec<Line<'static>> {
+    badge_with_height(codename, 0)
+}
+
+pub(super) fn badge_with_height(codename: &Codename, height: usize) -> Vec<Line<'static>> {
     let color = ops_color(codename.ops);
     let icon = art_rows(codename.animal);
 
@@ -387,12 +393,15 @@ pub(crate) fn codename_badge_lines(codename: &Codename) -> Vec<Line<'static>> {
             ),
         ]),
     ];
+    let padding = height.saturating_sub(icon.len());
+    lines.extend(repeat_n(Line::default(), padding / 2));
     for row in icon {
         lines.push(Line::from(Span::styled(
             row.to_owned(),
             Style::default().fg(color),
         )));
     }
+    lines.extend(repeat_n(Line::default(), padding.div_ceil(2)));
     if let (Some(letters), Some((red, green, blue))) =
         (codename.rank.letters(), codename.rank.display_rgb())
     {

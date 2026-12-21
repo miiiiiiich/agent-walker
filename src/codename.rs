@@ -109,10 +109,23 @@ impl Codename {
 /// Public entry: derive the codename for a summary. Computed on demand at
 /// display time, never stored, so the analyzer stays free of vanity logic.
 pub(crate) fn for_summary(summary: &Summary) -> Codename {
-    let ops = ops(&summary.hourly_usage);
-    let tokens_per_day =
-        summary.recent_window_volume as f64 / f64::from(summary.period_days.max(1));
-    if summary.recent_window_active_days < FLOOR_MIN_DAYS {
+    for_window(
+        summary.recent_window_volume,
+        summary.period_days,
+        summary.recent_window_active_days,
+        &summary.hourly_usage,
+    )
+}
+
+pub(crate) fn for_window(
+    volume: u64,
+    days: u16,
+    active_days: usize,
+    hourly: &[u64; 24],
+) -> Codename {
+    let ops = ops(hourly);
+    let tokens_per_day = volume as f64 / f64::from(days.max(1));
+    if active_days < FLOOR_MIN_DAYS {
         return unranked(ops);
     }
     let Some((position, &(rank, band_min, animals))) = LADDER

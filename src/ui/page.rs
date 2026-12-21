@@ -214,7 +214,7 @@ pub(crate) fn join_columns(
         .collect()
 }
 
-fn centre_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
+pub(super) fn centre_lines(lines: Vec<Line<'static>>, width: usize) -> Vec<Line<'static>> {
     lines
         .into_iter()
         .map(|line| {

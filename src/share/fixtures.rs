@@ -1,4 +1,7 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+use time::macros::date;
 
 use crate::model::{
     ActiveTimeSummary, ContextBand, ContextReason, ContextSummary, CostTally, DurationBucket,
@@ -13,8 +16,6 @@ const SAMPLE_ESTIMATE: CostTally = CostTally {
 };
 
 pub(crate) fn sample_summary() -> Summary {
-    use time::macros::date;
-
     let usage = TokenUsage {
         input_tokens: 1_000_000,
         output_tokens: 500_000,
@@ -67,6 +68,8 @@ pub(crate) fn sample_summary() -> Summary {
         longest_streak_days: 5,
         current_streak_days: 3,
         most_active_day: None,
+        recent_hourly: BTreeMap::new(),
+        weeks: Default::default(),
         hourly_usage: hourly,
         busiest_hour: Some((16, 1_000_000)),
         favorite_model: None,

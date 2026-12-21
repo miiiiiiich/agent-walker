@@ -5,7 +5,7 @@ use time::{Date, UtcOffset};
 use crate::cost;
 use crate::model::{
     AgentStat, CostTally, ModelStat, ProjectStat, SessionTouch, SourceKind, TokenUsage, ToolEvent,
-    UsageEvent, UsageGranularity,
+    UsageEvent, UsageGranularity, WeekStats,
 };
 use crate::timestamp::{local_date, to_local};
 
@@ -19,7 +19,9 @@ pub(super) struct Aggregates {
     pub(super) agent_map: HashMap<String, AgentAccumulator>,
     pub(super) tool_map: HashMap<String, usize>,
     pub(super) project_map: HashMap<String, ProjectAccumulator>,
-    pub(super) period_sessions: HashSet<String>,
+    pub(super) period_sessions: HashMap<String, [bool; 2]>,
+    pub(super) weeks: [WeekStats; 2],
+    pub(super) weekly: bool,
     pub(super) daily_session_ids: BTreeMap<Date, HashSet<String>>,
     pub(super) active_dates: BTreeSet<Date>,
     pub(super) hourly_usage: [u64; 24],
@@ -27,6 +29,16 @@ pub(super) struct Aggregates {
 }
 
 impl Aggregates {
+    fn record_session(&mut self, id: &str, date: Date, end: Date) {
+        let seen = self.period_sessions.entry(id.to_owned()).or_default();
+        if self.weekly
+            && let Some(index) = week_index(date, end)
+            && let Some(flag) = seen.get_mut(index)
+        {
+            *flag = true;
+        }
+    }
+
     pub(super) fn add_usage_event(
         &mut self,
         event: &UsageEvent,
@@ -64,7 +76,7 @@ impl Aggregates {
                 *hourly = hourly.saturating_add(event.usage.token_volume());
             }
             if let Some(session_id) = &event.session_id {
-                self.period_sessions.insert(session_id.clone());
+                self.record_session(session_id, date, period_end);
             }
         }
 
@@ -91,7 +103,24 @@ impl Aggregates {
                 .add(&event.usage);
         }
 
-        if event.source_kind == SourceKind::Subagent || event.attribution_agent.is_some() {
+        let subagent =
+            event.source_kind == SourceKind::Subagent || event.attribution_agent.is_some();
+        if self.weekly
+            && let Some(index) = week_index(date, period_end)
+            && let Some(week) = self.weeks.get_mut(index)
+        {
+            let volume = event.usage.token_volume();
+            if subagent {
+                week.subagent_tokens = week.subagent_tokens.saturating_add(volume);
+            }
+            if let Some(name) = &event.attribution_skill
+                && volume > 0
+            {
+                let tokens = week.skills.entry(name.clone()).or_default();
+                *tokens = tokens.saturating_add(volume);
+            }
+        }
+        if subagent {
             let agent_name = event
                 .attribution_agent
                 .clone()
@@ -122,7 +151,7 @@ impl Aggregates {
         let count = self.tool_map.entry(event.tool_name.clone()).or_default();
         *count = count.saturating_add(1);
         if let Some(session_id) = &event.session_id {
-            self.period_sessions.insert(session_id.clone());
+            self.record_session(session_id, date, period_end);
         }
         if event.tool_name == "Agent"
             && let Some(subagent_type) = &event.subagent_type
@@ -152,7 +181,7 @@ impl Aggregates {
             return;
         }
         self.active_dates.insert(date);
-        self.period_sessions.insert(touch.session_id.clone());
+        self.record_session(&touch.session_id, date, period_end);
         self.daily_session_ids
             .entry(date)
             .or_default()
@@ -224,5 +253,13 @@ impl AgentAccumulator {
             usage: self.usage,
             calls: self.calls,
         }
+    }
+}
+
+pub(super) const fn week_index(date: Date, end: Date) -> Option<usize> {
+    match end.to_julian_day().saturating_sub(date.to_julian_day()) {
+        0..=6 => Some(0),
+        7..=13 => Some(1),
+        _ => None,
     }
 }

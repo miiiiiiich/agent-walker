@@ -32,10 +32,7 @@ pub(crate) fn session_day_bounds(
     bounds
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "avg_concurrency is a display-only weighted mean, never fed back into integer math."
-)]
+#[cfg(test)]
 pub(super) fn orchestration(
     collection: &Collection,
     period_start: Date,
@@ -44,8 +41,19 @@ pub(super) fn orchestration(
 ) -> Orchestration {
     let bounds = session_day_bounds(collection, period_start, period_end, local_offset);
 
-    let mut events: Vec<(OffsetDateTime, i32)> = Vec::with_capacity(bounds.len().saturating_mul(2));
-    for (start, end) in bounds.into_values() {
+    from_spans(bounds.into_values())
+}
+
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "avg_concurrency is a display-only weighted mean, never fed back into integer math."
+)]
+pub(super) fn from_spans(
+    spans: impl Iterator<Item = (OffsetDateTime, OffsetDateTime)>,
+) -> Orchestration {
+    let mut events: Vec<(OffsetDateTime, i32)> =
+        Vec::with_capacity(spans.size_hint().0.saturating_mul(2));
+    for (start, end) in spans {
         if end <= start {
             continue;
         }

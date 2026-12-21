@@ -33,7 +33,11 @@ impl ShareModal {
 
 impl UiState {
     pub(super) const fn tab_count(&self) -> usize {
-        self.report.providers.len().saturating_add(1)
+        self.report.providers.len().saturating_add(2)
+    }
+
+    pub(super) const fn is_weekly(&self) -> bool {
+        self.tab_index > self.report.providers.len()
     }
 
     pub(super) fn tabs(&self) -> Vec<(&'static str, Color)> {
@@ -52,6 +56,7 @@ impl UiState {
             Provider::Combined.label(),
             theme::provider_color(Provider::Combined),
         ));
+        tabs.push(("Weekly", theme::TEAL));
         tabs
     }
 
