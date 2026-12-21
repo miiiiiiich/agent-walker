@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Fixed incomplete API cost estimates for Antigravity models such as Gemini Neon. When the display name has no listed price, Agent Walker now checks the model ID recorded in the response.
+- Fixed missing cost estimates for renamed Antigravity models like Gemini Neon.
 
 ## [0.24.0] - 2026-12-21
 
