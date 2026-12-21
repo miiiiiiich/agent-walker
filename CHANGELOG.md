@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The new Weekly tab compares the last seven days, including today, with the previous seven.
+- The new Weekly tab compares the seven full days ending yesterday with the previous seven.
   See both codenames, compare token usage, work time and estimated API cost, and explore changes by agent, weekday, model and skill.
 
 ## [0.23.3] - 2026-12-17
