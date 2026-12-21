@@ -53,11 +53,6 @@ impl Breakdown {
         }
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Only the display delta uses rounded cents."
-    )]
     pub(super) fn cost_line(&self, width: u16) -> Line<'static> {
         let [left, right] = self.costs.map(|cost| match cost.usd() {
             Some(value) if cost.is_complete() => format_usd(value),
@@ -65,9 +60,7 @@ impl Breakdown {
             None => "—".into(),
         });
         let delta = if self.costs.iter().all(CostTally::is_complete) {
-            let [recent, earlier] = self
-                .costs
-                .map(|cost| (cost.priced_usd * 100.0).round() as u64);
+            let [recent, earlier] = self.costs.map(|cost| cost.priced_usd);
             change(recent, earlier)
         } else {
             "—".into()
@@ -206,6 +199,19 @@ mod tests {
             model_label("claude-sonnet-4.6"),
             model_label("claude-sonnet-4.5")
         );
+    }
+
+    #[test]
+    fn cost_change_uses_unrounded_estimates() {
+        let breakdown = Breakdown {
+            costs: [0.012, 0.006].map(|priced_usd| CostTally {
+                priced_usd,
+                unpriced_volume: 0,
+            }),
+            models: Ranking::new(),
+            skills: Ranking::new(),
+        };
+        assert!(breakdown.cost_line(76).to_string().contains("+100%"));
     }
 
     #[test]

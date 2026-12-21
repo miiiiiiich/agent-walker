@@ -212,6 +212,7 @@ mod tests {
             assert!(text.contains("no agent logs found"));
             assert!(text.contains("CODEX_HOME"));
             assert!(text.contains("quit"));
+            assert!(text.contains("s share"));
         }
     }
 }

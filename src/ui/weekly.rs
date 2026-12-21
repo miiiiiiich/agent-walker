@@ -97,15 +97,11 @@ impl Week {
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "Rounded display percentage only."
-)]
-fn change(last: u64, previous: u64) -> String {
-    if previous == 0 {
+fn change(last: f64, previous: f64) -> String {
+    if previous == 0.0 {
         return "—".into();
     }
-    let percent = (last as f64 / previous as f64 - 1.0) * 100.0;
+    let percent = (last / previous - 1.0) * 100.0;
     if percent.abs() < 0.5 {
         "0%".into()
     } else {
@@ -113,6 +109,10 @@ fn change(last: u64, previous: u64) -> String {
     }
 }
 
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "Rounded display percentage only."
+)]
 fn comparison(
     width: u16,
     label: &str,
@@ -120,7 +120,7 @@ fn comparison(
     earlier: u64,
     display: fn(u64) -> String,
 ) -> Line<'static> {
-    let delta = change(recent, earlier);
+    let delta = change(recent as f64, earlier as f64);
     let left = display(recent);
     let right = display(earlier);
     metric(width, label, &left, &right, &delta)
@@ -244,27 +244,24 @@ pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
     let current = last.tokens(total);
     let prior = previous.tokens(total);
     let work = breakdown::work_style(total, width, [current, prior]);
-    if current == 0 && prior == 0 {
-        if !work.is_empty() {
-            out.push(legend(width));
-            out.extend(work);
-        }
+    let has_tokens = current > 0 || prior > 0;
+    let work_time = total.active_time.as_ref().and_then(|time| {
+        let recent = last.active_ms(time);
+        let earlier = previous.active_ms(time);
+        (recent > 0 || earlier > 0)
+            .then(|| comparison(width, "Work time", recent, earlier, format_hours))
+    });
+    if !has_tokens && work_time.is_none() && work.is_empty() {
         return out;
     }
     out.push(legend(width));
-    out.push(comparison(width, "Tokens", current, prior, format_tokens));
-    if let Some(time) = &total.active_time {
-        let recent = last.active_ms(time);
-        let earlier = previous.active_ms(time);
-        if recent > 0 || earlier > 0 {
-            out.push(comparison(
-                width,
-                "Work time",
-                recent,
-                earlier,
-                format_hours,
-            ));
-        }
+    if has_tokens {
+        out.push(comparison(width, "Tokens", current, prior, format_tokens));
+    }
+    out.extend(work_time);
+    if !has_tokens {
+        out.extend(work);
+        return out;
     }
     let breakdown = breakdown::Breakdown::new(total, &last, &previous);
     out.push(breakdown.cost_line(width));
@@ -295,9 +292,6 @@ pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
             scale,
         ));
     }
-    out.push(Line::default());
-    out.extend(work);
-    out.extend(daily_lines(total, &last, &previous, width));
     if let Some((delta, provider, recent, earlier)) = shifts.into_iter().max_by_key(|shift| shift.0)
         && delta > 0
         && current > 0
@@ -313,6 +307,9 @@ pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
             .fg(TEAL),
         );
     }
+    out.push(Line::default());
+    out.extend(work);
+    out.extend(daily_lines(total, &last, &previous, width));
     breakdown.append_rankings(&mut out, width);
     out
 }
@@ -478,6 +475,26 @@ mod tests {
     }
 
     #[test]
+    fn duration_only_weeks_show_work_time() {
+        let mut report = load_report(&Config::demo()).unwrap();
+        let total = &mut report.combined;
+        total.daily.clear();
+        total.model_daily.clear();
+        total.weeks = Default::default();
+        total.active_time = Some(ActiveTimeSummary {
+            daily_active_ms: vec![(total.period_end, 3_600_000)],
+            ..ActiveTimeSummary::default()
+        });
+        let rows = lines(&report, 76);
+        assert!(rows.iter().any(|line| line.to_string().contains("1h 00m")));
+        assert!(
+            !rows
+                .iter()
+                .any(|line| line.to_string().contains("API cost"))
+        );
+    }
+
+    #[test]
     fn session_only_weeks_still_show_work_style() {
         let mut report = load_report(&Config::demo()).unwrap();
         report.combined.daily.clear();
@@ -545,7 +562,7 @@ mod tests {
                 .join(" ")
                 .contains("14 Tokens +100% 7")
         );
-        assert_eq!(change(100, 0), "—");
-        assert_eq!(change(0, 100), "-100%");
+        assert_eq!(change(100.0, 0.0), "—");
+        assert_eq!(change(0.0, 100.0), "-100%");
     }
 }
