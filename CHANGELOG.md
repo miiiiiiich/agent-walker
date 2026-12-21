@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-21
+
+### Added
+
+- The new Weekly tab compares the seven full days ending yesterday with the previous seven.
+  See both codenames, compare token usage, work time and estimated API cost, and explore changes by agent, weekday, model and skill.
+
 ## [0.23.3] - 2026-12-17
 
 ### Changed
@@ -539,6 +546,7 @@ First public release, with the codename system and the shareable stats card.
 
 Initial npm packaging.
 
+[0.24.0]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.3...v0.24.0
 [0.23.3]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.2...v0.23.3
 [0.23.2]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.1...v0.23.2
 [0.23.1]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.0...v0.23.1
