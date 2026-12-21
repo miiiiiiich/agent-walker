@@ -1,5 +1,7 @@
 mod breakdown;
 
+use std::cmp::Reverse;
+
 use ratatui::prelude::*;
 use time::{Date, Duration};
 
@@ -221,11 +223,11 @@ fn legend(width: u16) -> Line<'static> {
 
 pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
     let total = &report.combined;
-    let last = Week::ending(total.period_end);
-    let previous = Week::ending(total.period_end.saturating_sub(Duration::weeks(1)));
+    let last = Week::ending(total.period_end.saturating_sub(Duration::DAY));
+    let previous = Week::ending(last.end.saturating_sub(Duration::weeks(1)));
     let mut out = vec![
         Line::default(),
-        section_title("WEEKLY REVIEW", "rolling 7 days"),
+        section_title("WEEKLY REVIEW", "7 full days"),
     ];
     let left = last.badge(total, "Last", GOLD, width);
     let right = previous.badge(total, "Previous", MUTED, width);
@@ -267,7 +269,7 @@ pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
     out.push(breakdown.cost_line(width));
     out.push(Line::default());
     out.push(section_title("AGENTS", "tokens"));
-    let shifts: Vec<_> = report
+    let mut shifts: Vec<_> = report
         .providers
         .iter()
         .map(|summary| {
@@ -277,6 +279,9 @@ pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
         })
         .filter(|(_, _, recent, earlier)| *recent > 0 || *earlier > 0)
         .collect();
+    shifts.sort_by_key(|&(_, provider, recent, earlier)| {
+        (Reverse(recent.saturating_add(earlier)), provider.label())
+    });
     let scale = shifts
         .iter()
         .map(|&(_, _, recent, earlier)| recent.max(earlier))
@@ -408,6 +413,7 @@ mod tests {
 
         let now = datetime!(2027-01-03 14:00 UTC);
         let offset: UtcOffset = offset!(+09:00);
+        let yesterday = now.saturating_sub(Duration::DAY);
         let mut logs = Collection::combined(PathBuf::new(), &demo_collections(now, 30));
         for event in &mut logs.usage_events {
             if event
@@ -420,7 +426,7 @@ mod tests {
         if let Some(event) = logs.usage_events.iter_mut().find(|event| {
             event
                 .timestamp
-                .is_some_and(|ts| ts > now.saturating_sub(Duration::days(3)) && ts <= now)
+                .is_some_and(|ts| ts > now.saturating_sub(Duration::days(3)) && ts <= yesterday)
         }) {
             event.source_kind = SourceKind::Subagent;
         }
@@ -429,7 +435,7 @@ mod tests {
         for (stats, end) in total
             .weeks
             .iter()
-            .zip([now, now.saturating_sub(Duration::weeks(1))])
+            .zip([yesterday, yesterday.saturating_sub(Duration::weeks(1))])
         {
             let expected = summarize(&logs, end, 7, offset);
             let week = Week::ending(expected.period_end);
@@ -482,7 +488,7 @@ mod tests {
         total.model_daily.clear();
         total.weeks = Default::default();
         total.active_time = Some(ActiveTimeSummary {
-            daily_active_ms: vec![(total.period_end, 3_600_000)],
+            daily_active_ms: vec![(total.period_end.saturating_sub(Duration::DAY), 3_600_000)],
             ..ActiveTimeSummary::default()
         });
         let rows = lines(&report, 76);
@@ -495,6 +501,18 @@ mod tests {
                 .iter()
                 .any(|line| line.to_string().contains("API cost"))
         );
+    }
+
+    #[test]
+    fn todays_usage_does_not_change_the_weekly_review() {
+        let mut report = load_report(&Config::demo()).unwrap();
+        let before = lines(&report, 80);
+        let total = &mut report.combined;
+        let day = total.daily.last_mut().unwrap();
+        assert_eq!(day.date, total.period_end);
+        day.usage.input_tokens = u64::MAX;
+        report.providers.reverse();
+        assert_eq!(lines(&report, 80), before);
     }
 
     #[test]
@@ -538,15 +556,15 @@ mod tests {
     fn weeks_cross_years_without_overlapping() {
         let mut report = load_report(&Config::demo()).unwrap();
         let total = &mut report.combined;
-        total.period_end = date!(2027 - 01 - 03);
+        total.period_end = date!(2027 - 01 - 04);
         for (index, day) in total.daily.iter_mut().rev().enumerate() {
             day.date = total
                 .period_end
                 .saturating_sub(Duration::days(i64::try_from(index).unwrap()));
             day.usage = TokenUsage {
                 input_tokens: match index {
-                    0..=6 => 2,
-                    7..=13 => 1,
+                    1..=7 => 2,
+                    8..=14 => 1,
                     _ => 100,
                 },
                 ..Default::default()

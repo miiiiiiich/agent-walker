@@ -256,10 +256,10 @@ impl AgentAccumulator {
     }
 }
 
-pub(super) const fn week_index(date: Date, end: Date) -> Option<usize> {
-    match end.to_julian_day().saturating_sub(date.to_julian_day()) {
-        0..=6 => Some(0),
-        7..=13 => Some(1),
+pub(super) const fn week_index(date: Date, today: Date) -> Option<usize> {
+    match today.to_julian_day().saturating_sub(date.to_julian_day()) {
+        1..=7 => Some(0),
+        8..=14 => Some(1),
         _ => None,
     }
 }

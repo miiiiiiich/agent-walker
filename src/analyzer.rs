@@ -189,7 +189,6 @@ pub(crate) fn summarize(
     let mut recent_window_volume = 0_u64;
     let mut recent_active_days = HashSet::new();
     let mut recent_hourly = BTreeMap::new();
-    let weekly_start = period_end.saturating_sub(Duration::days(13));
     let mut skill_map: BTreeMap<String, TokenUsage> = BTreeMap::new();
     for event in &collection.usage_events {
         let Some(local) = event.timestamp.and_then(|ts| to_local(ts, local_offset)) else {
@@ -206,7 +205,7 @@ pub(crate) fn summarize(
         recent_window_volume = recent_window_volume.saturating_add(volume);
         if event.source_kind != SourceKind::Background {
             recent_active_days.insert(date);
-            if date >= weekly_start {
+            if aggregates.weekly && aggregates::week_index(date, period_end).is_some() {
                 let hours = recent_hourly.entry(date).or_insert([0_u64; 24]);
                 if let Some(hour) = hours.get_mut(usize::from(local.hour())) {
                     *hour = hour.saturating_add(volume);
@@ -302,7 +301,7 @@ fn build_aggregates(
         .checked_sub(Duration::days(i64::from(period_days)))
         .unwrap_or(Date::MIN);
     let mut aggregates = Aggregates {
-        weekly: collection.provider == Provider::Combined && period_days >= 14,
+        weekly: collection.provider == Provider::Combined && period_days >= 15,
         daily_usage: init_daily_usage(period_start, period_end, period_days),
         ..Aggregates::default()
     };
