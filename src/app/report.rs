@@ -7,7 +7,7 @@ use time::OffsetDateTime;
 
 use super::{ANALYSIS_WINDOW_DAYS, Config};
 use crate::analyzer::summarize;
-use crate::collector::sweep_cache_dir;
+use crate::collector::{agy, sweep_cache_dir};
 use crate::cost::spawn_pricing_refresh;
 use crate::demo::demo_collections;
 use crate::model::{ActiveTimeSummary, AppSummary, Collection, ContextSummary, Summary};
@@ -121,7 +121,7 @@ pub(super) fn load_collections(
 ) -> Result<(OffsetDateTime, Vec<Collection>)> {
     let pricing_refresh = config.refresh_prices.then(spawn_pricing_refresh);
     let now = now_local(config.local_offset);
-    let collections = if let Some(sources) = &config.sources {
+    let mut collections = if let Some(sources) = &config.sources {
         let mtime_floor = SystemTime::now().checked_sub(StdDuration::from_secs(
             history_days(days).saturating_mul(86_400),
         ));
@@ -136,6 +136,9 @@ pub(super) fn load_collections(
     // Every summary, including a single session, must price against the same snapshot.
     if let Some(refresh) = pricing_refresh {
         _ = refresh.join();
+    }
+    for collection in &mut collections {
+        agy::resolve_models(collection);
     }
     Ok((now, collections))
 }

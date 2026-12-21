@@ -67,9 +67,30 @@ pub(crate) fn collect(
                 session_id: event.session_id.clone()?,
             })
         }));
+    let offset = collection.usage_events.len();
+    collection.model_fallbacks = usage
+        .fallbacks
+        .into_iter()
+        .map(|(i, id)| (offset.saturating_add(i), id))
+        .collect();
     collection.usage_events.extend(usage.events);
     collection.stats.usage_events = collection.usage_events.len();
     collection
+}
+
+// The pricing refresh runs concurrently with collection. Resolving earlier
+// could give two calls to the same model different names on a cold start.
+pub(crate) fn resolve_models(collection: &mut Collection) {
+    use crate::cost::{has_listed_price, pricing_for};
+
+    for (index, served) in collection.model_fallbacks.drain(..) {
+        if let Some(event) = collection.usage_events.get_mut(index)
+            && event.model.as_deref().and_then(pricing_for).is_none()
+            && has_listed_price(&served)
+        {
+            event.model = Some(served);
+        }
+    }
 }
 
 /// Log and history lines are parsed per file, without the conversation DBs,

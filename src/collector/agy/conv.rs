@@ -35,6 +35,7 @@ pub(in crate::collector::agy) use trajectory::Subagent;
 
 pub(super) struct Usage {
     pub(super) events: Vec<UsageEvent>,
+    pub(super) fallbacks: Vec<(usize, String)>,
     pub(super) subagents: HashMap<String, Subagent>,
 }
 
@@ -54,22 +55,28 @@ enum TimeSource {
 #[derive(Default)]
 struct Generations {
     index: HashMap<String, usize>,
-    rows: Vec<(TimeSource, UsageEvent)>,
+    rows: Vec<(TimeSource, UsageEvent, Option<String>)>,
 }
 
 impl Generations {
-    fn offer(&mut self, key: String, source: TimeSource, event: UsageEvent) {
+    fn offer(&mut self, generation: Generation) {
+        let Generation {
+            key,
+            source,
+            event,
+            fallback,
+        } = generation;
         match self.index.entry(key) {
             Entry::Occupied(slot) => {
                 if let Some(row) = self.rows.get_mut(*slot.get())
                     && source > row.0
                 {
-                    *row = (source, event);
+                    *row = (source, event, fallback);
                 }
             }
             Entry::Vacant(slot) => {
                 slot.insert(self.rows.len());
-                self.rows.push((source, event));
+                self.rows.push((source, event, fallback));
             }
         }
     }
@@ -85,6 +92,7 @@ struct Generation {
     key: String,
     source: TimeSource,
     event: UsageEvent,
+    fallback: Option<String>,
 }
 
 struct Conversation<'log> {
@@ -144,19 +152,30 @@ pub(super) fn collect_usage(
     // Apply the window only after every copy has been weighed: filtering per row
     // lets an out-of-window copy (dated from its conversation start) claim the
     // id and shadow an in-window copy from the other store.
+    let mut fallbacks = Vec::new();
     let events = generations
         .rows
         .into_iter()
-        .map(|(_, event)| attributed(event, &subagents))
-        .filter(|event| {
+        .filter(|(_, event, _)| {
             !floor.is_some_and(|floor| {
                 event
                     .timestamp
                     .is_some_and(|ts| ts.unix_timestamp_nanos() / 1_000_000 < i128::from(floor))
             })
         })
+        .enumerate()
+        .map(|(i, (_, event, fallback))| {
+            if let Some(id) = fallback {
+                fallbacks.push((i, id));
+            }
+            attributed(event, &subagents)
+        })
         .collect();
-    Usage { events, subagents }
+    Usage {
+        events,
+        fallbacks,
+        subagents,
+    }
 }
 
 /// Attributed once every copy is read, by the conversation a row leaves
@@ -254,10 +273,7 @@ fn parse_db(
     };
     for (idx, blob) in &blobs {
         match parse_gen(blob, *idx, &conversation, local_offset) {
-            ParseGen::Event(generation) => {
-                let Generation { key, source, event } = *generation;
-                generations.offer(key, source, event);
-            }
+            ParseGen::Event(generation) => generations.offer(*generation),
             ParseGen::Empty => {}
             ParseGen::Drift => stats.parse_errors = stats.parse_errors.saturating_add(1),
         }
@@ -319,13 +335,21 @@ fn parse_gen(
     // version-mismatched codename like "gemini-3-flash-a". Rows without it
     // fall back to #19, reconciled with the selected model so a routing tag
     // doesn't split one model into several unpriced labels.
-    let model = string_field(chat_model, 21)
-        .and_then(display_name_label)
-        .or_else(|| {
-            string_field(chat_model, 19)
-                .filter(|served| !served.trim().is_empty())
-                .map(|served| served_model_label(served, &conversation.selected_models).to_owned())
-        });
+    let display = string_field(chat_model, 21).and_then(display_name_label);
+    let served = string_field(chat_model, 19).filter(|id| !id.trim().is_empty());
+    // "Gemini Neon" dropped the version, while #19 kept "gemini-4-neon".
+    let fallback = served
+        .filter(|id| {
+            display.is_some()
+                && display.as_deref() != Some(*id)
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte))
+        })
+        .map(str::to_owned);
+    let model = display.or_else(|| {
+        served.map(|id| served_model_label(id, &conversation.selected_models).to_owned())
+    });
 
     let usage = TokenUsage {
         input_tokens: input,
@@ -349,7 +373,12 @@ fn parse_gen(
         granularity: UsageGranularity::Call,
         billing: Billing::default(),
     };
-    ParseGen::Event(Box::new(Generation { key, source, event }))
+    ParseGen::Event(Box::new(Generation {
+        key,
+        source,
+        event,
+        fallback,
+    }))
 }
 
 /// Keyed by response id, not matched by position: some conversations hold
@@ -542,6 +571,47 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn only_an_unpriced_display_can_switch_to_a_listed_served_id() {
+        use crate::collector::agy;
+        use crate::cost::tests::install_test_pricing;
+        let temp = tempfile::TempDir::new().expect("tempdir");
+        let dir = temp.path().join(agy::CLI_STORE).join("conversations");
+        fs::create_dir_all(&dir).expect("conversation dir");
+        let row = |display: &str, served: &str, id: &str| {
+            let blob = served_only_gen_blob(served, id, None);
+            let mut chat = message_field(&blob, 1).expect("generation").to_vec();
+            chat.extend(lenf(21, display.as_bytes()));
+            lenf(1, &chat)
+        };
+        write_conversation(
+            &dir.join("c.db"),
+            &[
+                row("Gemini 3.5 Flash", "gemini-4-neon", "a"),
+                row("Gemini Neon (High)", "gemini-4-neon", "b"),
+                row("Gemini Unknown", "gemini-default", "c"),
+                row("Gemini Unknown", "openai", "d"),
+            ],
+        );
+        let mut collection = agy::collect(temp.path(), None, false, UtcOffset::UTC);
+        install_test_pricing();
+        agy::resolve_models(&mut collection);
+        let labels: Vec<_> = collection
+            .usage_events
+            .iter()
+            .filter_map(|event| event.model.as_deref())
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                "gemini-3.5-flash",
+                "gemini-4-neon",
+                "gemini-unknown",
+                "gemini-unknown"
+            ]
+        );
+    }
+
+    #[test]
     fn rows_with_and_without_a_display_name_share_one_label() {
         let mut with_name = served_only_gen_blob("gemini-3.8-flash-tiered", "r1", None);
         let chat = message_field(&with_name, 1).expect("generation").to_vec();
@@ -600,7 +670,7 @@ pub(super) mod tests {
             let ParseGen::Event(generation) = parse(&blob) else {
                 panic!("expected event");
             };
-            generations.offer(generation.key, generation.source, generation.event);
+            generations.offer(*generation);
         }
         assert_eq!(generations.rows.len(), 1);
     }

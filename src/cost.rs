@@ -173,7 +173,7 @@ impl Snapshot {
     /// resolve exactly first.
     fn match_name(&self, model_name: &str) -> Option<ModelPricing> {
         let mut name = normalize(model_name);
-        if name == "codex" || name == "openai" || name == "codex-auto-review" {
+        if uses_codex_default(&name) {
             CODEX_DEFAULT_MODEL.clone_into(&mut name);
         }
         if let Some(pricing) = lookup(self, &name) {
@@ -254,6 +254,21 @@ pub(crate) fn normalize(model_name: &str) -> String {
         normalized.push_str(word);
     }
     normalized
+}
+
+fn uses_codex_default(name: &str) -> bool {
+    matches!(name, "codex" | "openai" | "codex-auto-review")
+}
+
+/// A served ID must have its own listing. Provider aliases such as
+/// "openai" would otherwise borrow the Codex default rate.
+pub(crate) fn has_listed_price(id: &str) -> bool {
+    !uses_codex_default(&id.to_ascii_lowercase())
+        && loaded().read().is_ok_and(|current| {
+            current
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.models.contains_key(id))
+        })
 }
 
 /// Base rates, the ones every request pays below any long-context threshold.
@@ -513,6 +528,8 @@ pub(crate) mod tests {
                 // Off the real rates, which equal gpt-6.1-sol's: the
                 // provider-only test must tell the two apart.
                 ("gpt-6.2-sol".to_owned(), flat(openai(2.5, 12.0, 0.25))),
+                ("openai".to_owned(), flat(openai(1.0, 2.0, 0.1))),
+                ("gemini-4-neon".to_owned(), flat(openai(3.0, 15.0, 0.15))),
                 ("gemini-3.5-flash".to_owned(), flat(openai(1.5, 9.0, 0.15))),
                 (
                     "tiny-input".to_owned(),
