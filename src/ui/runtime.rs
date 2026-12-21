@@ -213,6 +213,7 @@ mod tests {
             assert!(text.contains("CODEX_HOME"));
             assert!(text.contains("quit"));
             assert!(text.contains("s share"));
+            assert!(text.contains("←→"));
         }
     }
 }

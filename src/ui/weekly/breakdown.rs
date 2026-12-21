@@ -55,11 +55,12 @@ impl Breakdown {
 
     pub(super) fn cost_line(&self, width: u16) -> Line<'static> {
         let [left, right] = self.costs.map(|cost| match cost.usd() {
+            Some(value) if cost.is_complete() && value > 0.0 && value < 0.01 => "<$0.01".into(),
             Some(value) if cost.is_complete() => format_usd(value),
             Some(value) => format!("{}+", format_usd(value)),
             None => "—".into(),
         });
-        let delta = if self.costs.iter().all(CostTally::is_complete) {
+        let delta = if left != right && self.costs.iter().all(CostTally::is_complete) {
             let [recent, earlier] = self.costs.map(|cost| cost.priced_usd);
             change(recent, earlier)
         } else {
@@ -211,7 +212,9 @@ mod tests {
             models: Ranking::new(),
             skills: Ranking::new(),
         };
-        assert!(breakdown.cost_line(76).to_string().contains("+100%"));
+        let row = breakdown.cost_line(76).to_string();
+        assert!(row.contains("+100%"));
+        assert!(row.contains("<$0.01"));
     }
 
     #[test]

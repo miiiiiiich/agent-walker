@@ -486,7 +486,10 @@ mod tests {
             ..ActiveTimeSummary::default()
         });
         let rows = lines(&report, 76);
-        assert!(rows.iter().any(|line| line.to_string().contains("1h 00m")));
+        assert!(rows.iter().any(|line| {
+            let text = line.to_string();
+            text.contains("Work time") && text.contains("1h 00m")
+        }));
         assert!(
             !rows
                 .iter()

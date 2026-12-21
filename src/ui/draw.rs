@@ -106,7 +106,7 @@ fn draw_footer(frame: &mut Frame<'_>, area: Rect, state: &UiState, summary: &Sum
             Paragraph::new(if area.width >= 34 {
                 "←→ tabs  r reload  q quit  s share"
             } else {
-                "q quit  r reload  s share"
+                "←→ r reload s share q quit"
             })
             .style(Style::default().fg(MUTED)),
             area,
