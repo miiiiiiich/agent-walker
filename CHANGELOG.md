@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## [0.24.1] - 2026-12-21
+
+### Fixed
+
+- Fixed incomplete API cost estimates for Antigravity models such as Gemini Neon. When the display name has no listed price, Agent Walker now checks the model ID recorded in the response.
+
 ## [0.24.0] - 2026-12-21
 
 ### Added
@@ -546,6 +552,7 @@ First public release, with the codename system and the shareable stats card.
 
 Initial npm packaging.
 
+[0.24.1]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.3...v0.24.0
 [0.23.3]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.2...v0.23.3
 [0.23.2]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.1...v0.23.2
