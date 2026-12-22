@@ -13,6 +13,13 @@ use crate::codename::{self, Codename};
 use crate::format::{format_hours, format_tokens};
 use crate::model::{ActiveTimeSummary, AppSummary, DailyStat, Summary};
 
+struct Metric {
+    label: &'static str,
+    left: String,
+    right: String,
+    delta: String,
+}
+
 struct Week {
     start: Date,
     end: Date,
@@ -116,34 +123,77 @@ fn change(last: f64, previous: f64) -> String {
     reason = "Rounded display percentage only."
 )]
 fn comparison(
-    width: u16,
-    label: &str,
+    label: &'static str,
     recent: u64,
     earlier: u64,
     display: fn(u64) -> String,
-) -> Line<'static> {
-    let delta = change(recent as f64, earlier as f64);
-    let left = display(recent);
-    let right = display(earlier);
-    metric(width, label, &left, &right, &delta)
+) -> Metric {
+    Metric {
+        label,
+        left: display(recent),
+        right: display(earlier),
+        delta: change(recent as f64, earlier as f64),
+    }
 }
 
-fn metric(width: u16, label: &str, left: &str, right: &str, delta: &str) -> Line<'static> {
-    let half = usize::from(width) / 2;
-    let gap_for = |text: &str| half.saturating_sub(text.len().div_ceil(2));
-    let with_delta = format!("{label}  {delta}");
-    let longest = left.chars().count().max(right.chars().count());
-    let label = if delta != "—" && gap_for(&with_delta) >= longest.saturating_add(2) {
-        with_delta
-    } else {
-        label.to_owned()
+fn overview(width: u16, rows: &[Metric]) -> Vec<Line<'static>> {
+    let widest = |field: fn(&Metric) -> &str| {
+        rows.iter()
+            .map(|row| field(row).chars().count())
+            .max()
+            .unwrap_or(0)
     };
-    let gap = gap_for(&label).max(longest);
-    Line::from(vec![
-        format!("{left:^gap$}").fg(GOLD).bold(),
-        label.fg(TEXT),
-        format!("{right:^gap$}").fg(MUTED).bold(),
-    ])
+    let left = widest(|row| &row.left).max("Last".len());
+    let right = widest(|row| &row.right).max("Previous".len());
+    let label = widest(|row| row.label);
+    let room = usize::from(width).saturating_sub(left.saturating_add(right).saturating_add(label));
+    if room < 2 {
+        let right = usize::from(width)
+            .saturating_sub(left)
+            .max(right.saturating_add(1));
+        let values = |last: &str, previous: &str| {
+            Line::from(vec![
+                format!("{last:>left$}").fg(GOLD),
+                format!("{previous:>right$}").fg(MUTED),
+            ])
+        };
+        let mut lines = vec![values("Last", "Previous")];
+        for row in rows {
+            lines.push(Line::from(row.label).fg(TEXT));
+            lines.push(values(&row.left, &row.right).bold());
+        }
+        return lines;
+    }
+    let delta = widest(|row| &row.delta);
+    let change = if room >= delta.saturating_add(3) {
+        delta.saturating_add(1)
+    } else {
+        0
+    };
+    let gap = room.saturating_sub(change).saturating_add(1) / 3;
+    let inset = room
+        .saturating_sub(change)
+        .saturating_sub(gap.saturating_mul(2))
+        / 2;
+    let render = |last: &str, name: &str, diff: &str, previous: &str| {
+        let diff = if change == 0 || diff == "—" {
+            ""
+        } else {
+            diff
+        };
+        let value = |span: Span<'static>| if name.is_empty() { span } else { span.bold() };
+        Line::from(vec![
+            value(format!("{:inset$}{last:>left$}", "").fg(GOLD)),
+            format!("{:gap$}{name:<label$}{diff:>change$}{:gap$}", "", "").fg(TEXT),
+            value(format!("{previous:>right$}").fg(MUTED)),
+        ])
+    };
+    let mut lines = vec![render("Last", "", "", "Previous")];
+    lines.extend(
+        rows.iter()
+            .map(|row| render(&row.left, row.label, &row.delta, &row.right)),
+    );
+    lines
 }
 
 fn bars(
@@ -213,14 +263,6 @@ fn chart(
     row
 }
 
-fn legend(width: u16) -> Line<'static> {
-    let half = usize::from(width) / 2;
-    Line::from(vec![
-        format!("{:^half$}", "Last").fg(GOLD),
-        format!("{:^half$}", "Previous").fg(MUTED),
-    ])
-}
-
 pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
     let total = &report.combined;
     let last = Week::ending(total.period_end.saturating_sub(Duration::DAY));
@@ -250,23 +292,25 @@ pub(super) fn lines(report: &AppSummary, width: u16) -> Vec<Line<'static>> {
     let work_time = total.active_time.as_ref().and_then(|time| {
         let recent = last.active_ms(time);
         let earlier = previous.active_ms(time);
-        (recent > 0 || earlier > 0)
-            .then(|| comparison(width, "Work time", recent, earlier, format_hours))
+        (recent > 0 || earlier > 0).then(|| comparison("Work time", recent, earlier, format_hours))
     });
     if !has_tokens && work_time.is_none() && work.is_empty() {
         return out;
     }
-    out.push(legend(width));
+    let mut rows = Vec::new();
     if has_tokens {
-        out.push(comparison(width, "Tokens", current, prior, format_tokens));
+        rows.push(comparison("Tokens", current, prior, format_tokens));
     }
-    out.extend(work_time);
-    if !has_tokens {
+    rows.extend(work_time);
+    let breakdown = has_tokens.then(|| breakdown::Breakdown::new(total, &last, &previous));
+    if let Some(data) = &breakdown {
+        rows.push(data.cost_metric());
+    }
+    out.extend(overview(width, &rows));
+    let Some(breakdown) = breakdown else {
         out.extend(work);
         return out;
-    }
-    let breakdown = breakdown::Breakdown::new(total, &last, &previous);
-    out.push(breakdown.cost_line(width));
+    };
     out.push(Line::default());
     out.push(section_title("AGENTS", "tokens"));
     let mut shifts: Vec<_> = report
@@ -386,9 +430,68 @@ mod tests {
     }
 
     #[test]
+    fn overview_keeps_columns_when_a_delta_is_missing() {
+        let rows = [
+            Metric {
+                label: "Tokens",
+                left: "4.4B".into(),
+                right: "4.9B".into(),
+                delta: "-10%".into(),
+            },
+            Metric {
+                label: "Work time",
+                left: "84h 38m".into(),
+                right: "110h 47m".into(),
+                delta: "+2%".into(),
+            },
+            Metric {
+                label: "Est. API cost",
+                left: "$2,384+".into(),
+                right: "$3,154".into(),
+                delta: "—".into(),
+            },
+        ];
+        for width in 16..30 {
+            let lines = overview(width, &rows);
+            assert_eq!(lines.len(), 7);
+            assert!(lines.iter().all(|line| line.width() <= usize::from(width)));
+        }
+        for width in 30..=120 {
+            let lines = overview(width, &rows);
+            let [header, tokens, work, cost] = lines.as_slice() else {
+                panic!("expected four rows")
+            };
+            for row in &lines {
+                assert_eq!(row.width(), header.width());
+                assert!(row.width() <= usize::from(width));
+            }
+            assert_eq!(
+                header.to_string().find("Last"),
+                tokens.to_string().find("4.4B")
+            );
+            assert_eq!(
+                tokens.to_string().find("Tokens"),
+                work.to_string().find("Work time")
+            );
+            assert_eq!(
+                tokens.to_string().find("Tokens"),
+                cost.to_string().find("Est. API cost")
+            );
+            assert_eq!(tokens.to_string().find('%'), work.to_string().find('%'));
+            assert_eq!(tokens.to_string().contains('%'), width >= 35);
+            assert!(!cost.to_string().contains('%'));
+            assert!(header.to_string().ends_with("Previous"));
+            assert!(work.to_string().ends_with("110h 47m"));
+            assert!(cost.to_string().ends_with("$3,154"));
+        }
+    }
+
+    #[test]
     fn bar_values_follow_the_legend_and_fit_the_available_width() {
         assert_eq!(
-            legend(36)
+            overview(36, &[])
+                .first()
+                .unwrap()
                 .to_string()
                 .split_whitespace()
                 .collect::<Vec<_>>(),

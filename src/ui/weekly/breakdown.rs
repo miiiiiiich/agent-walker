@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use ratatui::prelude::*;
 
-use super::{TEXT, Week, change, chart, metric, section_title};
+use super::{Metric, TEXT, Week, change, chart, section_title};
 use crate::format::{format_tokens, format_usd, short_model_name};
 use crate::model::{CostTally, Summary};
 
@@ -53,7 +53,7 @@ impl Breakdown {
         }
     }
 
-    pub(super) fn cost_line(&self, width: u16) -> Line<'static> {
+    pub(super) fn cost_metric(&self) -> Metric {
         let [left, right] = self.costs.map(|cost| match cost.usd() {
             Some(value) if cost.is_complete() && value > 0.0 && value < 0.01 => "<$0.01".into(),
             Some(value) if cost.is_complete() => format_usd(value),
@@ -66,7 +66,12 @@ impl Breakdown {
         } else {
             "—".into()
         };
-        metric(width, "Est. API cost", &left, &right, &delta)
+        Metric {
+            label: "Est. API cost",
+            left,
+            right,
+            delta,
+        }
     }
 
     pub(super) fn append_rankings(self, out: &mut Vec<Line<'static>>, width: u16) {
@@ -212,9 +217,9 @@ mod tests {
             models: Ranking::new(),
             skills: Ranking::new(),
         };
-        let row = breakdown.cost_line(76).to_string();
-        assert!(row.contains("+100%"));
-        assert!(row.contains("<$0.01"));
+        let row = breakdown.cost_metric();
+        assert_eq!(row.delta, "+100%");
+        assert_eq!(row.right, "<$0.01");
     }
 
     #[test]
@@ -233,10 +238,10 @@ mod tests {
             models: Ranking::new(),
             skills: Ranking::new(),
         };
-        let row = breakdown.cost_line(76).to_string();
-        assert!(row.contains("$42.00+"));
-        assert!(row.contains('—'));
-        assert!(!row.contains('%'));
+        let row = breakdown.cost_metric();
+        assert_eq!(row.left, "$42.00+");
+        assert_eq!(row.right, "—");
+        assert!(!row.delta.contains('%'));
     }
 
     #[test]
