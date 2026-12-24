@@ -26,7 +26,7 @@ bunx agent-walker
 
 More than each agent's `status` or `usage` command tells you.
 
-Every section reads the same window: the last 30 days.
+Every section reads the last 30 days. The Weekly tab compares the seven full days ending yesterday with the seven before.
 
 | Question | Section |
 |---|---|
@@ -43,6 +43,7 @@ Every section reads the same window: the last 30 days.
 | How close you got to the plan limit (Codex) | LIMITS |
 | How many AI credits you spent (Copilot) | CREDITS |
 | Your favourite model, best day, peak hour, longest session, streak | SIGNAL |
+| How your week compares with the one before | Weekly tab |
 
 ## Share
 
