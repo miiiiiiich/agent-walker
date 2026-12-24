@@ -10,47 +10,78 @@ use crate::model::{
     RateLimitSample, SessionTouch, SourceKind, TokenUsage, ToolEvent, UsageEvent, UsageGranularity,
 };
 
-const PROJECTS: [&str; 6] = [
-    "acme/web-app",
-    "acme/api",
-    "acme/mobile",
-    "oss/agent-walker",
-    "side/blog",
-    "lab/experiments",
+const PROJECTS: [(&str, u64); 6] = [
+    ("acme/web-app", 40),
+    ("acme/api", 25),
+    ("acme/mobile", 15),
+    ("oss/agent-walker", 10),
+    ("side/blog", 6),
+    ("lab/experiments", 4),
 ];
 
 const CLAUDE_TOOLS: [(&str, u64); 8] = [
-    ("Bash", 30),
-    ("Read", 26),
-    ("Edit", 22),
-    ("Write", 7),
-    ("Grep", 9),
-    ("Glob", 3),
-    ("Task", 6),
-    ("WebSearch", 2),
+    ("Bash", 40),
+    ("Read", 24),
+    ("Edit", 18),
+    ("Write", 6),
+    ("WebSearch", 4),
+    ("WebFetch", 3),
+    ("Skill", 3),
+    ("ToolSearch", 2),
 ];
 
-const SUBAGENTS: [&str; 3] = ["Explore", "general-purpose", "code-reviewer"];
-
-const SKILLS: [&str; 6] = [
-    "sk:review",
-    "sk:release",
-    "orc:inbox",
-    "deep-research",
-    "loop",
-    "ref:api",
+/// Each subagent runs on the model it is usually given.
+const SUBAGENTS: [((&str, &str), u64); 3] = [
+    (("Explore", "claude-haiku-5-5"), 45),
+    (("general-purpose", "claude-sonnet-5-6"), 30),
+    (("code-reviewer", "claude-opus-5-6"), 25),
 ];
 
-const CODEX_TOOLS: [(&str, u64); 4] = [
-    ("shell", 55),
-    ("apply_patch", 30),
-    ("update_plan", 10),
-    ("web_search", 5),
+const SKILLS: [(&str, u64); 6] = [
+    ("sk:review", 30),
+    ("sk:release", 25),
+    ("orc:inbox", 20),
+    ("deep-research", 12),
+    ("loop", 8),
+    ("ref:api", 5),
 ];
 
-const HOUR_WEIGHTS: [u64; 24] = [
-    4, 2, 1, 0, 0, 0, 0, 1, 2, 4, 6, 7, 8, 8, 9, 10, 12, 10, 8, 7, 8, 9, 8, 6,
+const CODEX_TOOLS: [(&str, u64); 6] = [
+    ("rg", 28),
+    ("sed", 22),
+    ("apply_patch", 20),
+    ("git", 14),
+    ("cat", 10),
+    ("python3", 6),
 ];
+
+const HOUR_WEIGHTS: [(u8, u64); 21] = [
+    (0, 4),
+    (1, 2),
+    (2, 1),
+    (6, 1),
+    (7, 1),
+    (8, 2),
+    (9, 4),
+    (10, 6),
+    (11, 7),
+    (12, 8),
+    (13, 8),
+    (14, 9),
+    (15, 10),
+    (16, 12),
+    (17, 10),
+    (18, 8),
+    (19, 7),
+    (20, 8),
+    (21, 9),
+    (22, 8),
+    (23, 6),
+];
+
+/// How much the made-up person works; every total follows from these two.
+const BLOCKS_PER_DAY: u64 = 5;
+const MOST_AT_ONCE: u64 = 7;
 
 struct Rng(u64);
 
@@ -72,455 +103,417 @@ impl Rng {
     const fn chance(&mut self, percent: u64) -> bool {
         self.next() % 100 < percent
     }
-}
 
-fn pick_skill(rng: &mut Rng, progress: f64) -> Option<String> {
-    if progress < 0.4 || !rng.chance(35) {
-        return None;
+    /// Mixes the seed: a copied state would replay this generator's own numbers.
+    const fn fork(&mut self) -> Self {
+        Self(self.next().wrapping_mul(0x9E37_79B9_7F4A_7C15))
     }
-    let skill = match rng.range(0, 100) {
-        0..=29 => SKILLS[0],
-        30..=54 => SKILLS[1],
-        55..=74 => SKILLS[2],
-        75..=86 => SKILLS[3],
-        87..=94 => SKILLS[4],
-        _ => SKILLS[5],
-    };
-    Some(skill.to_owned())
-}
 
-fn pick_hour(rng: &mut Rng) -> u8 {
-    let total: u64 = HOUR_WEIGHTS.iter().sum();
-    let mut roll = rng.range(0, total);
-    for (hour, weight) in HOUR_WEIGHTS.iter().enumerate() {
-        if roll < *weight {
-            return u8::try_from(hour).unwrap_or(0);
+    fn pick<T: Copy>(&mut self, options: &[(T, u64)]) -> Option<T> {
+        let mut roll = self.range(0, options.iter().map(|&(_, weight)| weight).sum());
+        for &(option, weight) in options {
+            if roll < weight {
+                return Some(option);
+            }
+            roll = roll.saturating_sub(weight);
         }
-        roll = roll.saturating_sub(*weight);
+        None
     }
-    20
 }
 
-fn pick_project(rng: &mut Rng) -> String {
-    let project = match rng.range(0, 100) {
-        0..=39 => PROJECTS[0],
-        40..=64 => PROJECTS[1],
-        65..=79 => PROJECTS[2],
-        80..=89 => PROJECTS[3],
-        90..=95 => PROJECTS[4],
-        _ => PROJECTS[5],
-    };
-    project.to_owned()
+/// One conversation. Its tokens follow from its clock: a turn takes time, the
+/// calls land inside it, and every call rereads the context built so far.
+/// Drawing time and tokens separately once showed a rate no agent can reach.
+struct Session {
+    id: String,
+    project: Option<String>,
+    model: &'static str,
+    clock: OffsetDateTime,
+    context: u64,
+    /// Where the conversation is compacted.
+    limit: u64,
 }
 
-fn pick_claude_model(rng: &mut Rng, progress: f64) -> &'static str {
-    if rng.chance(5) {
-        return "claude-haiku-4-5";
-    }
-    if rng.chance(4) {
-        return "claude-sonnet-5";
-    }
-    if progress < 0.35 {
-        if rng.chance(70) {
-            "claude-opus-4-7"
+fn millis(value: u64) -> Duration {
+    Duration::milliseconds(i64::try_from(value).unwrap_or(0))
+}
+
+fn pick_model(rng: &mut Rng, provider: Provider, progress: f64) -> &'static str {
+    let changeover = progress > 0.4 && (progress > 0.55 || rng.chance(50));
+    if provider == Provider::Codex {
+        if rng.chance(25) {
+            "gpt-6.2-sol"
+        } else if changeover {
+            "gpt-6.3-astra"
         } else {
-            "claude-opus-5"
+            "gpt-6.2-astra"
         }
-    } else if progress < 0.7 {
-        if rng.chance(55) {
-            "claude-fable-5"
-        } else {
-            "claude-opus-5"
-        }
-    } else if rng.chance(75) {
-        "claude-fable-5-1"
+    } else if rng.chance(28) {
+        "claude-fable-5-2"
+    } else if changeover {
+        "claude-opus-5-6"
     } else {
-        "claude-opus-5"
+        "claude-opus-5-5"
     }
 }
 
-fn usage_block(rng: &mut Rng, volume: u64) -> TokenUsage {
-    let cache_read = (volume / 100).saturating_mul(92);
-    let cache_creation = (volume / 100).saturating_mul(5);
-    let output = (volume / 100).saturating_mul(2);
-    let input = volume.saturating_sub(
-        cache_read
-            .saturating_add(cache_creation)
-            .saturating_add(output),
-    );
-    let five_minute = (cache_creation / 100).saturating_mul(rng.range(60, 95));
-    TokenUsage {
-        input_tokens: input,
-        output_tokens: output,
-        cache_creation_input_tokens: cache_creation,
-        cache_read_input_tokens: cache_read,
-        cache_creation_ephemeral_5m_input_tokens: five_minute,
-        cache_creation_ephemeral_1h_input_tokens: cache_creation.saturating_sub(five_minute),
-        ..TokenUsage::default()
+/// How far apart model calls land while the agent works.
+const fn call_ms(provider: Provider) -> u64 {
+    if matches!(provider, Provider::Codex) {
+        18_000
+    } else {
+        30_000
     }
 }
 
-fn turn_duration_ms(rng: &mut Rng) -> u64 {
+fn turn_ms(rng: &mut Rng) -> u64 {
     match rng.range(0, 100) {
-        0..=34 => rng.range(20_000, 120_000),
-        35..=69 => rng.range(120_000, 360_000),
-        70..=89 => rng.range(360_000, 1_080_000),
-        90..=95 => rng.range(1_200_000, 2_400_000),
-        96..=98 => rng.range(2_400_000, 3_600_000),
+        0..=43 => rng.range(12_000, 120_000),
+        44..=76 => rng.range(120_000, 420_000),
+        77..=90 => rng.range(420_000, 1_140_000),
+        91..=96 => rng.range(1_200_000, 2_400_000),
+        97..=98 => rng.range(2_400_000, 3_600_000),
         _ => rng.range(3_600_000, 5_400_000),
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "Synthetic noise factor is below 200; no precision at stake."
-)]
-fn daily_volume(rng: &mut Rng, progress: f64, weekday: Weekday) -> u64 {
-    if progress < 0.18 {
-        return 0;
-    }
-    if progress < 0.3 && rng.chance(55) {
-        return 0;
-    }
-    let ramp = 160_000_000.0 + 1_450_000_000.0 * progress * progress;
-    let noise = rng.range(50, 160) as f64 / 100.0;
-    let weekend = matches!(weekday, Weekday::Saturday | Weekday::Sunday);
-    let weekend_factor = if weekend { 0.35 } else { 1.0 };
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "Synthetic volumes are small positive numbers."
-    )]
-    {
-        (ramp * noise * weekend_factor) as u64
+/// What one call reads and writes. `cold` rereads everything uncached.
+fn call_usage(rng: &mut Rng, provider: Provider, context: &mut u64, cold: bool) -> TokenUsage {
+    let added = rng.range(1_500, 9_000);
+    let cached = if cold { 0 } else { *context };
+    let fresh = if cold {
+        context.saturating_add(added)
+    } else {
+        added
+    };
+    *context = context.saturating_add(added);
+    let usage = TokenUsage {
+        output_tokens: rng.range(150, 2_400),
+        cache_read_input_tokens: cached,
+        ..TokenUsage::default()
+    };
+    if provider == Provider::Claude {
+        TokenUsage {
+            input_tokens: rng.range(2, 400),
+            cache_creation_input_tokens: fresh,
+            cache_creation_ephemeral_1h_input_tokens: fresh,
+            ..usage
+        }
+    } else {
+        TokenUsage {
+            input_tokens: fresh,
+            ..usage
+        }
     }
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "Day indices are tiny; precision is irrelevant for fake data."
-)]
-fn claude_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection {
-    let mut collection = Collection::new(Provider::Claude, PathBuf::from("demo data"));
-    let total_days = i64::from(days.max(1));
-
-    for day_index in 0..total_days {
-        let date = now
-            .saturating_sub(Duration::days(
-                total_days.saturating_sub(1).saturating_sub(day_index),
-            ))
-            .date();
-        let progress = day_index as f64 / total_days as f64;
-        let volume = daily_volume(rng, progress, date.weekday());
-        if volume == 0 {
-            continue;
-        }
-
-        let sessions = rng.range(1, 4);
-        for session_index in 0..sessions {
-            let session_id = format!("demo-claude-{day_index}-{session_index}");
-            let session_volume = volume.checked_div(sessions).unwrap_or(0);
-            let chunks = rng.range(2, 5);
-            let mut first_time: Option<OffsetDateTime> = None;
-            let mut last_time: Option<OffsetDateTime> = None;
-
-            for _ in 0..chunks {
-                let hour = pick_hour(rng);
-                let time = Time::from_hms(hour, u8::try_from(rng.range(0, 60)).unwrap_or(0), 0)
-                    .unwrap_or(Time::MIDNIGHT);
-                let timestamp = date.with_time(time).assume_offset(now.offset());
-                first_time =
-                    Some(first_time.map_or(timestamp, |first_time| first_time.min(timestamp)));
-                last_time = Some(last_time.map_or(timestamp, |last_time| last_time.max(timestamp)));
-
-                collection.usage_events.push(UsageEvent {
-                    timestamp: Some(timestamp),
-                    session_id: Some(session_id.clone()),
-                    model: Some(pick_claude_model(rng, progress).to_owned()),
-                    source_kind: SourceKind::Main,
-                    attribution_agent: None,
-                    attribution_skill: pick_skill(rng, progress),
-                    project: Some(pick_project(rng)),
-                    usage: usage_block(rng, session_volume.checked_div(chunks).unwrap_or(0)),
-                    granularity: UsageGranularity::Aggregate,
-                    billing: Billing::default(),
-                });
-                collection.mode_events.push(ModeEvent {
-                    timestamp: Some(timestamp),
-                    has_thinking: rng.chance(52),
-                    fast: false,
-                });
-
-                push_claude_tool_calls(&mut collection, rng, timestamp, &session_id);
-
-                let turns = rng.range(2, 7);
-                for _ in 0..turns {
-                    let duration_ms = turn_duration_ms(rng);
-                    collection.duration_events.push(DurationEvent {
-                        timestamp: Some(timestamp),
-                        session_id: Some(session_id.clone()),
-                        duration_ms,
-                        human_wait_ms: 0,
-                        model_ms: Some(duration_ms.saturating_mul(11) / 20),
-                        status: Some("turn".to_owned()),
-                    });
-                    collection.pace_events.push(PaceEvent {
-                        timestamp: Some(timestamp),
-                        gap_ms: rng.range(8, 600).saturating_mul(1_000),
-                    });
-                }
-            }
-
-            if let (Some(first), Some(last)) = (first_time, last_time) {
-                collection.session_touches.push(SessionTouch {
-                    timestamp: first,
-                    session_id: session_id.clone(),
-                });
-                collection.session_touches.push(SessionTouch {
-                    timestamp: last.saturating_add(Duration::minutes(
-                        i64::try_from(rng.range(20, 150)).unwrap_or(30),
-                    )),
-                    session_id,
-                });
-            }
-        }
-    }
-
-    collection.stats.files_seen = 412;
-    collection.stats.lines_seen = 184_309;
-    collection.stats.usage_events = collection.usage_events.len();
-    collection.stats.tool_events = collection.tool_events.len();
-    collection.stats.duration_events = collection.duration_events.len();
-    collection
-}
-
-fn push_claude_tool_calls(
+fn push_turn(
     collection: &mut Collection,
     rng: &mut Rng,
-    timestamp: OffsetDateTime,
-    session_id: &str,
+    session: &mut Session,
+    duration_ms: u64,
+    mut cold: bool,
 ) {
-    for (tool, weight) in CLAUDE_TOOLS {
-        let calls = rng.range(0, (weight / 2).saturating_add(2));
-        for _ in 0..calls {
-            let subagent = (tool == "Task")
-                .then(|| usize::try_from(rng.range(0, 3)).unwrap_or(0))
-                .and_then(|index| SUBAGENTS.get(index))
-                .map(|&name| name.to_owned());
-            collection.tool_events.push(ToolEvent {
-                timestamp: Some(timestamp),
-                session_id: Some(session_id.to_owned()),
-                tool_name: tool.to_owned(),
-                subagent_type: subagent,
-                source_kind: SourceKind::Main,
-            });
+    let provider = collection.provider;
+    let claude = provider == Provider::Claude;
+    let tools: &[(&str, u64)] = if claude { &CLAUDE_TOOLS } else { &CODEX_TOOLS };
+    let skill = (claude && rng.chance(30))
+        .then(|| rng.pick(&SKILLS))
+        .flatten()
+        .map(str::to_owned);
+    let calls = duration_ms
+        .checked_div(call_ms(provider))
+        .unwrap_or(0)
+        .saturating_add(1);
+    let step = millis(
+        duration_ms
+            .checked_div(calls.saturating_add(1))
+            .unwrap_or(0),
+    );
+    let mut at = session.clock;
+    push_touch(collection, session, at);
+    for _ in 0..calls {
+        at = at.saturating_add(step);
+        push_touch(collection, session, at);
+        if session.context > session.limit {
+            session.context = rng.range(30_000, 50_000);
+            cold = true;
         }
-    }
-}
-
-fn pick_codex_model(rng: &mut Rng, progress: f64) -> &'static str {
-    if progress > 0.75 && rng.chance(80) {
-        "gpt-6-astra"
-    } else if rng.chance(90) {
-        "gpt-5.6-sol"
-    } else {
-        "gpt-5.6-terra"
-    }
-}
-
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "Day indices are tiny; precision is irrelevant for fake data."
-)]
-fn codex_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection {
-    let mut collection = Collection::new(Provider::Codex, PathBuf::from("demo data"));
-    let total_days = i64::from(days.max(1));
-
-    for day_index in 0..total_days {
-        let date = now
-            .saturating_sub(Duration::days(
-                total_days.saturating_sub(1).saturating_sub(day_index),
-            ))
-            .date();
-        let progress = day_index as f64 / total_days as f64;
-        let volume = (daily_volume(rng, progress, date.weekday()) / 10).saturating_mul(7);
-        if volume == 0 || rng.chance(10) {
-            continue;
-        }
-
-        let session_id = format!("demo-codex-{day_index}");
-        let hour = pick_hour(rng);
-        let time = Time::from_hms(hour, u8::try_from(rng.range(0, 60)).unwrap_or(0), 0)
-            .unwrap_or(Time::MIDNIGHT);
-        let timestamp = date.with_time(time).assume_offset(now.offset());
-
         collection.usage_events.push(UsageEvent {
-            timestamp: Some(timestamp),
-            session_id: Some(session_id.clone()),
-            model: Some(pick_codex_model(rng, progress).to_owned()),
+            timestamp: Some(at),
+            session_id: Some(session.id.clone()),
+            model: Some(session.model.to_owned()),
             source_kind: SourceKind::Main,
             attribution_agent: None,
-            attribution_skill: None,
-            project: Some(pick_project(rng)),
-            usage: usage_block(rng, volume),
-            granularity: UsageGranularity::Aggregate,
+            attribution_skill: skill.clone(),
+            project: session.project.clone(),
+            usage: call_usage(rng, provider, &mut session.context, cold),
+            granularity: UsageGranularity::Call,
             billing: Billing::default(),
         });
-        collection.effort_events.push(EffortEvent {
-            timestamp: Some(timestamp),
-            effort: if rng.chance(88) { "xhigh" } else { "low" }.to_owned(),
-        });
-        let used_percent = if day_index == total_days / 2 {
-            100.0
-        } else {
-            rng.range(2, 65) as f64
-        };
-        collection.rate_limit_samples.push(RateLimitSample {
-            timestamp,
-            used_percent,
-        });
-        collection.session_touches.push(SessionTouch {
-            timestamp,
-            session_id: session_id.clone(),
-        });
-        collection.session_touches.push(SessionTouch {
-            timestamp: timestamp.saturating_add(Duration::minutes(
-                i64::try_from(rng.range(15, 90)).unwrap_or(30),
-            )),
-            session_id: session_id.clone(),
-        });
+        cold = false;
+        if claude {
+            collection.mode_events.push(ModeEvent {
+                timestamp: Some(at),
+                has_thinking: rng.chance(46),
+                fast: false,
+            });
+        }
+        for _ in 0..rng.range(0, 4) {
+            push_tool(collection, session, at, rng.pick(tools), None);
+        }
+    }
+    if claude && duration_ms > 180_000 && rng.chance(45) {
+        for _ in 0..rng.range(1, 4) {
+            push_subagent(collection, rng, session, duration_ms);
+        }
+    }
 
-        for (tool, weight) in CODEX_TOOLS {
-            let calls = rng.range(0, (weight / 6).saturating_add(2));
-            for _ in 0..calls {
-                collection.tool_events.push(ToolEvent {
-                    timestamp: Some(timestamp),
-                    session_id: Some(session_id.clone()),
-                    tool_name: tool.to_owned(),
-                    subagent_type: None,
-                    source_kind: SourceKind::Main,
-                });
+    let end = session.clock.saturating_add(millis(duration_ms));
+    collection.effort_events.push(EffortEvent {
+        timestamp: Some(end),
+        effort: if rng.chance(70) { "xhigh" } else { "high" }.to_owned(),
+    });
+    collection.duration_events.push(DurationEvent {
+        timestamp: Some(end),
+        session_id: Some(session.id.clone()),
+        duration_ms,
+        human_wait_ms: 0,
+        model_ms: Some(duration_ms.saturating_mul(rng.range(48, 66)) / 100),
+        status: Some("turn".to_owned()),
+    });
+    push_touch(collection, session, end);
+    session.clock = end;
+}
+
+fn push_touch(collection: &mut Collection, session: &Session, at: OffsetDateTime) {
+    collection.session_touches.push(SessionTouch {
+        timestamp: at,
+        session_id: session.id.clone(),
+    });
+}
+
+fn push_tool(
+    collection: &mut Collection,
+    session: &Session,
+    at: OffsetDateTime,
+    name: Option<&str>,
+    subagent: Option<&str>,
+) {
+    collection.tool_events.push(ToolEvent {
+        timestamp: Some(at),
+        session_id: Some(session.id.clone()),
+        tool_name: name.unwrap_or("Bash").to_owned(),
+        subagent_type: subagent.map(str::to_owned),
+        source_kind: SourceKind::Main,
+    });
+}
+
+/// A subagent works inside the turn that started it, on its own context.
+fn push_subagent(collection: &mut Collection, rng: &mut Rng, session: &Session, turn: u64) {
+    let Some((name, model)) = rng.pick(&SUBAGENTS) else {
+        return;
+    };
+    push_tool(
+        collection,
+        session,
+        session.clock,
+        Some("Agent"),
+        Some(name),
+    );
+    let mut context = rng.range(18_000, 30_000);
+    let work_ms = (turn / 100).saturating_mul(rng.range(25, 80));
+    let call_ms = call_ms(collection.provider);
+    for call in 1..=work_ms.checked_div(call_ms).unwrap_or(0) {
+        let at = session
+            .clock
+            .saturating_add(millis(call.saturating_mul(call_ms)));
+        push_touch(collection, session, at);
+        collection.usage_events.push(UsageEvent {
+            timestamp: Some(at),
+            session_id: Some(session.id.clone()),
+            model: Some(model.to_owned()),
+            source_kind: SourceKind::Subagent,
+            attribution_agent: Some(name.to_owned()),
+            attribution_skill: None,
+            project: session.project.clone(),
+            usage: call_usage(rng, collection.provider, &mut context, call == 1),
+            granularity: UsageGranularity::Call,
+            billing: Billing::default(),
+        });
+    }
+}
+
+/// Takes its own `rng`: a session cut short at `now` must not change the ones
+/// generated after it.
+fn push_session(
+    collection: &mut Collection,
+    mut rng: Rng,
+    model: &'static str,
+    start: OffsetDateTime,
+    now: OffsetDateTime,
+) {
+    let mut session = Session {
+        id: format!(
+            "demo-{}-{:08x}",
+            collection.provider.label().to_lowercase(),
+            rng.next() >> 32
+        ),
+        project: rng.pick(&PROJECTS).map(str::to_owned),
+        model,
+        clock: start,
+        context: rng.range(24_000, 42_000),
+        limit: if collection.provider == Provider::Claude {
+            rng.range(260_000, 760_000)
+        } else {
+            rng.range(180_000, 260_000)
+        },
+    };
+    let mut gap_ms = u64::MAX;
+    for turn in 0..rng.range(3, 13) {
+        let duration_ms = turn_ms(&mut rng);
+        if session.clock.saturating_add(millis(duration_ms)) > now {
+            break;
+        }
+        if turn == 0 {
+            collection.stats.files_seen = collection.stats.files_seen.saturating_add(1);
+        }
+        // WORKING TIME leaves out longer breaks.
+        if gap_ms < 1_800_000 {
+            collection.pace_events.push(PaceEvent {
+                timestamp: Some(session.clock),
+                gap_ms,
+            });
+        }
+        push_turn(
+            collection,
+            &mut rng,
+            &mut session,
+            duration_ms,
+            gap_ms > 3_600_000,
+        );
+        // Usually a quick answer, now and then a break long enough to lose the cache.
+        gap_ms = match rng.range(0, 100) {
+            0..=69 => rng.range(8_000, 150_000),
+            70..=95 => rng.range(150_000, 780_000),
+            _ => rng.range(3_700_000, 5_400_000),
+        };
+        session.clock = session.clock.saturating_add(millis(gap_ms));
+    }
+}
+
+/// Days a person works, each with how busy it was in percent.
+#[expect(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "Day counts and percentages are tiny."
+)]
+fn work_days(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Vec<(OffsetDateTime, f64, u64)> {
+    let total = i64::from(days.max(30));
+    let mut work = Vec::new();
+    for index in 0..total {
+        let day = now
+            .saturating_sub(Duration::days(
+                total.saturating_sub(index).saturating_sub(1),
+            ))
+            .replace_time(Time::MIDNIGHT);
+        let progress = index as f64 / total as f64;
+        let weekend = matches!(day.weekday(), Weekday::Saturday | Weekday::Sunday);
+        if progress < 0.1 || (weekend && rng.chance(40)) {
+            continue;
+        }
+        let busy = (55.0 + 55.0 * progress) as u64;
+        let busy = busy.saturating_mul(rng.range(65, 135)) / 100;
+        work.push((day, progress, if weekend { busy / 2 } else { busy }));
+    }
+    work
+}
+
+/// The weekly plan limit fills up with use and resets; the heaviest week hits it.
+fn push_limits(collection: &mut Collection) {
+    let mut calls: Vec<(OffsetDateTime, u64)> = collection
+        .usage_events
+        .iter()
+        .filter_map(|event| Some((event.timestamp?, event.usage.token_volume())))
+        .collect();
+    calls.sort_unstable();
+    let mut week = 0;
+    let mut used: u64 = 0;
+    for (at, tokens) in &mut calls {
+        let this_week = at.date().to_julian_day().div_euclid(7);
+        if this_week != week {
+            week = this_week;
+            used = 0;
+        }
+        used = used.saturating_add(*tokens);
+        *tokens = used;
+    }
+    let limit = calls.iter().map(|&(_, total)| total).max().unwrap_or(0);
+    collection.rate_limit_samples = calls
+        .into_iter()
+        .map(|(timestamp, total)| {
+            let percent = total.saturating_mul(100).checked_div(limit).unwrap_or(0);
+            RateLimitSample {
+                timestamp,
+                used_percent: f64::from(u8::try_from(percent).unwrap_or(100)),
             }
-        }
+        })
+        .collect();
+}
 
-        let tasks = rng.range(1, 4);
-        for _ in 0..tasks {
-            let duration_ms = turn_duration_ms(rng);
-            collection.duration_events.push(DurationEvent {
-                timestamp: Some(timestamp),
-                session_id: Some(session_id.clone()),
-                duration_ms,
-                human_wait_ms: 0,
-                model_ms: Some(duration_ms.saturating_mul(11) / 20),
-                status: Some("task_complete".to_owned()),
-            });
-        }
-    }
-
-    collection.stats.files_seen = 96;
-    collection.stats.lines_seen = 41_877;
-    collection.stats.usage_events = collection.usage_events.len();
-    collection.stats.tool_events = collection.tool_events.len();
-    collection.stats.duration_events = collection.duration_events.len();
+const fn finish(mut collection: Collection) -> Collection {
+    let stats = &mut collection.stats;
+    stats.usage_events = collection.usage_events.len();
+    stats.tool_events = collection.tool_events.len();
+    stats.duration_events = collection.duration_events.len();
+    stats.lines_seen = stats
+        .usage_events
+        .saturating_add(stats.tool_events.saturating_mul(2))
+        .saturating_add(stats.duration_events.saturating_mul(3));
     collection
 }
 
-#[cfg(test)]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "Day indices are tiny; precision is irrelevant for fake data."
-)]
-fn copilot_collection(now: OffsetDateTime, days: u16, rng: &mut Rng) -> Collection {
-    let mut collection = Collection::new(Provider::Copilot, PathBuf::from("demo data"));
-    let total_days = i64::from(days.max(1));
-
-    for day_index in 0..total_days {
-        let date = now
-            .saturating_sub(Duration::days(
-                total_days.saturating_sub(1).saturating_sub(day_index),
-            ))
-            .date();
-        let progress = day_index as f64 / total_days as f64;
-        let volume = daily_volume(rng, progress, date.weekday()) / 12;
-        if volume == 0 || rng.chance(45) {
-            continue;
-        }
-
-        let session_id = format!("demo-copilot-{day_index}");
-        let hour = pick_hour(rng);
-        let time = Time::from_hms(hour, u8::try_from(rng.range(0, 60)).unwrap_or(0), 0)
-            .unwrap_or(Time::MIDNIGHT);
-        let timestamp = date.with_time(time).assume_offset(now.offset());
-
-        collection.usage_events.push(UsageEvent {
-            timestamp: Some(timestamp),
-            session_id: Some(session_id.clone()),
-            model: Some(
-                if rng.chance(60) {
-                    "gpt-5-mini"
-                } else {
-                    "claude-sonnet-4.6"
-                }
-                .to_owned(),
-            ),
-            source_kind: SourceKind::Main,
-            attribution_agent: None,
-            attribution_skill: None,
-            project: Some(pick_project(rng)),
-            usage: usage_block(rng, volume),
-            granularity: UsageGranularity::Aggregate,
-            billing: Billing::default(),
-        });
-        let credits = if day_index == total_days.saturating_mul(2) / 3 {
-            rng.range(4_000, 6_000)
-        } else {
-            rng.range(50, 1_500)
-        };
-        collection.credit_samples.push(CreditSample {
-            timestamp,
-            nano_aiu: credits.saturating_mul(1_000_000),
-        });
-        collection.session_touches.push(SessionTouch {
-            timestamp,
-            session_id: session_id.clone(),
-        });
-        collection.session_touches.push(SessionTouch {
-            timestamp: timestamp.saturating_add(Duration::minutes(
-                i64::try_from(rng.range(10, 60)).unwrap_or(20),
-            )),
-            session_id: session_id.clone(),
-        });
-        let turns = rng.range(1, 3);
-        for _ in 0..turns {
-            let duration_ms = turn_duration_ms(rng);
-            collection.duration_events.push(DurationEvent {
-                timestamp: Some(timestamp),
-                session_id: Some(session_id.clone()),
-                duration_ms,
-                human_wait_ms: 0,
-                model_ms: Some(duration_ms.saturating_mul(11) / 20),
-                status: Some("turn".to_owned()),
-            });
-        }
-    }
-
-    collection.stats.files_seen = 18;
-    collection.stats.lines_seen = 4_112;
-    collection.stats.usage_events = collection.usage_events.len();
-    collection.stats.duration_events = collection.duration_events.len();
-    collection
+fn new_collection(provider: Provider) -> Collection {
+    Collection::new(provider, PathBuf::from("demo data"))
 }
 
 #[cfg(test)]
 pub(crate) fn copilot_collection_for_tests(now: OffsetDateTime, days: u16) -> Collection {
     let mut rng = Rng(0x5EED_CAFE_F00D_0002);
-    copilot_collection(now, days, &mut rng)
+    let mut collection = new_collection(Provider::Copilot);
+    for (day, _, _) in work_days(now, days, &mut rng) {
+        let start = day.saturating_add(Duration::hours(10));
+        push_session(&mut collection, rng.fork(), "gpt-5-mini", start, now);
+        collection.credit_samples.push(CreditSample {
+            timestamp: start,
+            nano_aiu: rng.range(50, 1_500).saturating_mul(1_000_000),
+        });
+    }
+    finish(collection)
 }
 
 pub(crate) fn demo_collections(now: OffsetDateTime, days: u16) -> Vec<Collection> {
-    let mut rng = Rng(0x5EED_CAFE_F00D_0001);
-    vec![
-        claude_collection(now, days, &mut rng),
-        codex_collection(now, days, &mut rng),
-    ]
+    let mut rng = Rng(0x5EED_CAFE_F00D_000A);
+    let mut claude = new_collection(Provider::Claude);
+    let mut codex = new_collection(Provider::Codex);
+    for (day, progress, busy) in work_days(now, days, &mut rng) {
+        // A block of work: a few sessions started close together.
+        for _ in 0..(busy.saturating_mul(BLOCKS_PER_DAY) / 100).max(1) {
+            let hour = rng.pick(&HOUR_WEIGHTS).unwrap_or(12);
+            let start = day.saturating_add(Duration::hours(i64::from(hour)));
+            for _ in 0..rng.range(1, MOST_AT_ONCE) {
+                let collection = if rng.chance(68) {
+                    &mut claude
+                } else {
+                    &mut codex
+                };
+                let model = pick_model(&mut rng, collection.provider, progress);
+                let start = start.saturating_add(millis(rng.range(0, 3_000_000)));
+                push_session(collection, rng.fork(), model, start, now);
+            }
+        }
+    }
+    push_limits(&mut codex);
+    vec![finish(claude), finish(codex)]
 }
