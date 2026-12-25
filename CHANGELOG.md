@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## [0.24.3] - 2026-12-25
+
+### Changed
+
+- `agent-walker session` and the Session tab in Claude Code now show the tokens used, with the cost beside them.
+  `session --json` includes the token total too.
+
 ## [0.24.2] - 2026-12-22
 
 ### Fixed
@@ -558,6 +565,7 @@ First public release, with the codename system and the shareable stats card.
 
 Initial npm packaging.
 
+[0.24.3]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.2...v0.24.3
 [0.24.2]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/miiiiiiich/agent-walker/compare/v0.23.3...v0.24.0
