@@ -9,7 +9,7 @@
     "test": "claude plugin validate . && claude plugin test ."
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.341",
+    "@anthropic-ai/claude-code": "2.1.345",
     "@biomejs/biome": "2.6.10",
     "typescript": "7.0.2"
   },
