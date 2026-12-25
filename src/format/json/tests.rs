@@ -673,12 +673,14 @@ fn the_session_holds_only_what_it_shows() {
             "models",
             "skills",
             "subagents",
+            "tokens",
             "tools",
             "turn_length",
             "working_time"
         ]
     );
     assert_eq!(value["schema_version"], 3);
+    assert!(value["total"]["tokens"]["total"].is_u64());
     assert_eq!(value["session"]["id"], "s1");
     assert_eq!(value["session"]["first_at"], "2026-11-03T17:43:00+09:00");
     assert_eq!(

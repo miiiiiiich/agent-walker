@@ -66,6 +66,7 @@ try {
   assert.ok(current, 'The mod rejected session --json')
   checkMetrics(current)
   assert.equal(current.id, 'example')
+  assert.equal(current.tokens, 70)
   assert.deepEqual(current.lengthsMs, [60_000, 120_000])
   assert.deepEqual(current.tools, [{ name: 'Agent', calls: 2 }])
   assert.deepEqual(current.subagents, [{ name: 'Explore', calls: 2 }])

@@ -50,6 +50,7 @@ export interface SessionStats {
   id: string
   firstAt: string
   lastAt: string
+  tokens?: number
   costUsd?: number
   unpricedTokens?: number
   workingMs?: number

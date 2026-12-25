@@ -54,6 +54,7 @@ const SESSION_DOC = {
     last_at: '2026-11-06T00:53:11.978+09:00',
   },
   total: {
+    tokens: { total: 144_318_207 },
     cost: { estimated_usd: 106.31 },
     working_time: {
       active_ms: 18_538_917,
@@ -312,7 +313,8 @@ test('the session tab asks for this session and draws it', async ($, on) => {
   for (const words of [
     'Session 232f4aab',
     'Nov 3 17:42 – Nov 6 00:53',
-    '$106',
+    'Tokens',
+    '144.3M ($106)',
     'Working time',
     'model 33%',
     'Your pace',
@@ -325,7 +327,6 @@ test('the session tab asks for this session and draws it', async ($, on) => {
   ]) {
     expect(shown).toContain(words)
   }
-  expect(shown).not.toContain('Tokens')
   await ui.unmount()
 })
 
@@ -382,7 +383,7 @@ test('shares of a partly measured session say so, and an unpriced model shows', 
   const shown = (await ui.findAll({ type: 'Text' })).map(text => text.text).join('\n')
   expect(shown).toContain('model 100% of 1h 00m')
   expect(shown).not.toContain('tools 0%')
-  expect(shown).toContain('5.0K tokens unpriced')
+  expect(shown).toContain('5.0K unpriced')
   await ui.unmount()
 })
 
@@ -436,8 +437,8 @@ for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
   test(`${surface} lays the session out for the app, its details whole at any width`, async ($, on) => {
     const { clock } = setup(on)
     const ui = await openSession($, clock, 40, surface)
-    const [cost] = (await ui.findAll({ type: 'Text' })).filter(text => text.text === '$106')
-    expect(cost?.props.size).toBe('title')
+    const [tokens] = (await ui.findAll({ type: 'Text' })).filter(text => text.text === '144.3M ($106)')
+    expect(tokens?.props.size).toBe('title')
     expect(await hasText(ui, 'TURN LENGTH')).toBe(true)
     expect(await hasText(ui, 'expired 10 · cold start 1')).toBe(true)
     expect(await hasText(ui, 'p50 2m · p90 13m · max 1h 5m')).toBe(true)
@@ -448,8 +449,8 @@ for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
 test('the terminal keeps the session in cells, not in app type sizes', async ($, on) => {
   const { clock } = setup(on)
   const ui = await openSession($, clock, 100)
-  const [cost] = (await ui.findAll({ type: 'Text' })).filter(text => text.text === '$106')
-  expect(cost?.props.size).toBeUndefined()
+  const [tokens] = (await ui.findAll({ type: 'Text' })).filter(text => text.text === '144.3M ($106)')
+  expect(tokens?.props.size).toBeUndefined()
   await ui.unmount()
 })
 

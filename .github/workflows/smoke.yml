@@ -121,7 +121,7 @@ jobs:
           "$BIN" session "$id" > "$OUT/session.txt"
           grep -q "Working time" "$OUT/session.txt"
           "$BIN" session "$id" --json > "$OUT/session.json"
-          node -e 'const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (d.total.tokens !== undefined || !d.total.turn_length.lengths_ms.length) process.exit(1)' "$OUT/session.json"
+          node -e 'const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (!d.total.tokens.total || !d.total.turn_length.lengths_ms.length) process.exit(1)' "$OUT/session.json"
           if "$BIN" session no-such-session; then exit 1; fi
 
       - name: Render the share card (demo data)

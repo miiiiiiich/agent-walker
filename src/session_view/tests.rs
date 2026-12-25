@@ -5,7 +5,7 @@ use time::{OffsetDateTime, UtcOffset};
 
 use super::lines;
 use crate::analyzer::{SessionModel, SessionReport};
-use crate::model::{AgentStat, SkillStat, TokenUsage, ToolStat};
+use crate::model::{AgentStat, CostTally, ModelDailyStat, SkillStat, TokenUsage, ToolStat};
 use crate::share::fixtures::sample_summary;
 use crate::ui::{BLUE, GOLD};
 
@@ -62,18 +62,18 @@ fn a_wide_terminal_puts_the_graph_beside_the_numbers() {
         "{wide:#?}"
     );
     assert!(wide[0].contains("TURN LENGTH"), "{wide:#?}");
-    assert!(wide[1].starts_with("Cost"), "{wide:#?}");
+    assert!(wide[1].starts_with("Tokens"), "{wide:#?}");
 
     let narrow = plain(&report(), 60);
     let title = narrow
         .iter()
         .position(|line| line.contains("TURN LENGTH"))
         .unwrap();
-    let cost = narrow
+    let tokens = narrow
         .iter()
-        .position(|line| line.starts_with("Cost"))
+        .position(|line| line.starts_with("Tokens"))
         .unwrap();
-    assert!(cost < title, "{narrow:#?}");
+    assert!(tokens < title, "{narrow:#?}");
 }
 
 #[test]
@@ -105,13 +105,13 @@ fn nothing_passes_the_width() {
 }
 
 #[test]
-fn the_rows_are_the_tuis_and_none_is_about_tokens() {
+fn the_rows_use_the_tuis_words() {
     let report = report();
     let labels: Vec<&str> = lines::rows(&report).iter().map(|row| row.label).collect();
     assert_eq!(
         labels,
         [
-            "Cost",
+            "Tokens",
             "Working time",
             "On you",
             "Turns",
@@ -124,7 +124,6 @@ fn the_rows_are_the_tuis_and_none_is_about_tokens() {
     );
     let text = plain(&report, 100).join("\n");
     assert!(text.contains("ran ≥20m"), "{text}");
-    assert!(!text.contains("Tokens"), "{text}");
 }
 
 #[test]
@@ -137,7 +136,10 @@ fn a_row_with_nothing_to_say_is_left_out() {
         time.pace_gaps_ms.clear();
     }
     let labels: Vec<&str> = lines::rows(&report).iter().map(|row| row.label).collect();
-    assert_eq!(labels, ["Cost", "Working time", "Turns", "Tools", "Models"]);
+    assert_eq!(
+        labels,
+        ["Tokens", "Working time", "Turns", "Tools", "Models"]
+    );
 }
 
 #[test]
@@ -167,15 +169,52 @@ fn shares_of_a_partly_measured_session_say_so() {
     assert!(!line.contains("tools"), "{line}");
 }
 
+fn tokens_line(report: &SessionReport) -> String {
+    plain(report, 80)
+        .into_iter()
+        .find(|line| line.starts_with("Tokens"))
+        .unwrap()
+}
+
+fn cost_tally(report: &mut SessionReport, priced_usd: f64, unpriced_volume: u64) {
+    report.summary.model_daily = vec![ModelDailyStat {
+        date: AT.date(),
+        model: "claude-opus-5-5".to_owned(),
+        usage: TokenUsage::default(),
+        estimated: CostTally {
+            priced_usd,
+            unpriced_volume,
+        },
+    }];
+}
+
+#[test]
+fn the_cost_sits_beside_the_tokens() {
+    let mut report = report();
+    cost_tally(&mut report, 476.2, 0);
+    let line = tokens_line(&report);
+    assert!(line.contains("21.5M ($476)"), "{line}");
+}
+
 #[test]
 fn an_unpriced_model_shows_beside_the_cost() {
     let mut report = report();
     report.summary.models[0].estimated.unpriced_volume = 5_000;
-    let line = plain(&report, 80)
-        .into_iter()
-        .find(|line| line.starts_with("Cost"))
-        .unwrap();
-    assert!(line.contains("5.0K tokens unpriced"), "{line}");
+    let line = tokens_line(&report);
+    assert!(line.contains("5.0K unpriced"), "{line}");
+}
+
+#[test]
+fn unknown_tokens_and_cost_are_never_a_zero() {
+    let mut report = report();
+    cost_tally(&mut report, 0.0, 5_000);
+    let unpriced = tokens_line(&report);
+    assert!(unpriced.contains("21.5M"), "{unpriced}");
+    assert!(!unpriced.contains('$'), "{unpriced}");
+
+    report.summary.total_usage = TokenUsage::default();
+    let unused = tokens_line(&report);
+    assert!(unused.trim_end().ends_with('—'), "{unused}");
 }
 
 #[test]
