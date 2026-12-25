@@ -116,10 +116,10 @@ fn time_rows(summary: &Summary) -> Vec<Row> {
     });
     let mut rows = vec![
         row(
-            "Cost",
-            card.cost.as_deref().unwrap_or(DASH),
+            "Tokens",
+            tokens_and_cost(summary, &card),
             if unpriced > 0 {
-                vec![format!("{} tokens unpriced", format_tokens(unpriced))]
+                vec![format!("{} unpriced", format_tokens(unpriced))]
             } else {
                 Vec::new()
             },
@@ -163,6 +163,17 @@ fn time_rows(summary: &Summary) -> Vec<Row> {
         ));
     }
     rows
+}
+
+/// An unknown cost is left out: the row's detail already says what is unpriced.
+fn tokens_and_cost(summary: &Summary, card: &ShareCard) -> String {
+    if summary.total_usage.token_volume() == 0 {
+        return DASH.to_owned();
+    }
+    card.cost.as_ref().map_or_else(
+        || card.tokens.clone(),
+        |cost| format!("{} ({cost})", card.tokens),
+    )
 }
 
 /// When only part of the time was measured, the shares describe that part, as

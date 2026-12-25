@@ -6,6 +6,7 @@ use crate::model::DurationSummary;
 use crate::timestamp::to_local;
 
 use super::SCHEMA_VERSION;
+use super::brief::TokensDto;
 use super::panels::{PaceDto, TurnStats, cached_share};
 use super::summary::{CostDto, ratio};
 
@@ -31,6 +32,7 @@ struct SessionSpanDto {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 struct TotalDto {
+    tokens: TokensDto,
     cost: CostDto,
     working_time: Option<WorkingTimeDto>,
     turn_length: TurnLengthDto,
@@ -116,6 +118,9 @@ impl SessionDocDto {
                 last_at: to_local(*last_at, offset).unwrap_or(*last_at),
             },
             total: TotalDto {
+                tokens: TokensDto {
+                    total: summary.total_usage.token_volume(),
+                },
                 cost: CostDto::new(summary),
                 working_time: summary.active_time.as_ref().map(|working| WorkingTimeDto {
                     active_ms: working.active_ms,

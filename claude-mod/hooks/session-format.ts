@@ -66,11 +66,22 @@ const madeOf = ({ modelShare, measuredMs, workingMs }: SessionStats): string[] =
   return [`model ${formatPercent(modelShare)}`, `tools ${formatPercent(1 - modelShare)}`]
 }
 
+// An unknown cost is left out: the row's detail already says what is unpriced.
+const tokensAndCost = ({ tokens, costUsd }: SessionStats): string => {
+  if (tokens === undefined || tokens <= 0) {
+    return DASH
+  }
+  if (costUsd === undefined) {
+    return formatTokens(tokens)
+  }
+  return `${formatTokens(tokens)} (${formatUsd(costUsd)})`
+}
+
 const unpricedDetails = (unpricedTokens: number | undefined): string[] => {
   if (unpricedTokens === undefined || unpricedTokens <= 0) {
     return []
   }
-  return [`${formatTokens(unpricedTokens)} tokens unpriced`]
+  return [`${formatTokens(unpricedTokens)} unpriced`]
 }
 
 const turnsRow = (session: SessionStats): DetailedRow => {
@@ -89,9 +100,9 @@ const turnsRow = (session: SessionStats): DetailedRow => {
 }
 
 const timeRows = (session: SessionStats): DetailedRow[] => {
-  const { costUsd, unpricedTokens, workingMs, onYouMs, paceP50Ms, paceP90Ms, paceAvgMs } = session
+  const { unpricedTokens, workingMs, onYouMs, paceP50Ms, paceP90Ms, paceAvgMs } = session
   const rows: DetailedRow[] = [
-    { label: 'Cost', value: orDash(costUsd, formatUsd), details: unpricedDetails(unpricedTokens) },
+    { label: 'Tokens', value: tokensAndCost(session), details: unpricedDetails(unpricedTokens) },
     { label: 'Working time', value: orDash(workingMs, formatHours), details: madeOf(session) },
   ]
   if (onYouMs !== undefined && onYouMs > 0) {

@@ -35,8 +35,8 @@ struct TotalDto {
 
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
-struct TokensDto {
-    total: u64,
+pub(super) struct TokensDto {
+    pub(super) total: u64,
 }
 
 #[derive(Serialize)]

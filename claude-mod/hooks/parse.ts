@@ -180,6 +180,7 @@ const parseSessionTimes = (total: Record<string, unknown>): Partial<SessionStats
   const working = record(total.working_time)
   const pace = record(working.pace)
   const length = record(total.turn_length)
+  const tokens = numberOr(record(total.tokens).total)
   const costUsd = numberOr(record(total.cost).estimated_usd)
   const unpricedTokens = numberOr(record(total.cost).unpriced_tokens)
   const workingMs = numberOr(working.active_ms)
@@ -193,6 +194,7 @@ const parseSessionTimes = (total: Record<string, unknown>): Partial<SessionStats
   const p90Ms = numberOr(length.p90_ms)
   const maxMs = numberOr(length.max_ms)
   return {
+    ...(tokens !== undefined && { tokens }),
     ...(costUsd !== undefined && { costUsd }),
     ...(unpricedTokens !== undefined && { unpricedTokens }),
     ...(workingMs !== undefined && { workingMs }),

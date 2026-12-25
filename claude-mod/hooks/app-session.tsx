@@ -7,7 +7,7 @@ import { contextRow, sessionHeading, sessionRows } from './session-format'
 import { GRAPH_TITLE, graphAnnotation, graphSvg } from './session-graph'
 
 // What a glance at the session is for, drawn large above the graph; the rest is listed below it.
-const HEADLINE = new Set(['Cost', 'Working time', 'Turns'])
+const HEADLINE = new Set(['Tokens', 'Working time', 'Turns'])
 const LABEL_WIDTH = 14
 
 type Table = Pick<ElementTable, 'Box' | 'Text'>
