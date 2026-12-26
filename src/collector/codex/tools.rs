@@ -6,7 +6,7 @@ use time::OffsetDateTime;
 
 use crate::collector::ident::ident;
 use crate::collector::json::parse_bounded;
-use crate::collector::{FileEvents, KeyedToolEvent};
+use crate::collector::{FileEvents, KeyedToolEvent, log_name};
 use crate::model::ToolEvent;
 
 use super::fork::Origin;
@@ -180,7 +180,7 @@ fn collect_command_item(
 fn fallback_key(path: &Path, line_index: usize, tool_name: &str) -> String {
     format!(
         "{}:{}:{}",
-        path.display(),
+        log_name(path),
         line_index.saturating_add(1),
         tool_name
     )
@@ -217,10 +217,37 @@ fn command_tokens(command: &Value) -> Option<Vec<&str>> {
             .filter_map(Value::as_str)
             .take(MAX_COMMAND_TOKENS)
             .collect(),
-        Value::String(text) => text.split_whitespace().take(MAX_COMMAND_TOKENS).collect(),
+        Value::String(text) => shell_words(text).take(MAX_COMMAND_TOKENS).collect(),
         Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => return None,
     };
     (!tokens.is_empty()).then_some(tokens)
+}
+
+/// Split only outside quotes and brackets: of `NOTE="a b" cargo test`, `b"`
+/// read as the program.
+fn shell_words(command: &str) -> impl Iterator<Item = &str> {
+    let mut quote = None;
+    let mut depth = 0_usize;
+    let mut escaped = false;
+    command
+        .split(move |ch: char| {
+            if escaped {
+                escaped = false;
+                // A command continued on the next line.
+                return ch == '\n' && quote.is_none() && depth == 0;
+            }
+            match (quote, ch) {
+                (Some('"') | None, '\\') => escaped = true,
+                (Some(open), _) if ch == open => quote = None,
+                (None, '"' | '\'') => quote = Some(ch),
+                (None, '(' | '{') => depth = depth.saturating_add(1),
+                (None, ')' | '}') => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            let between_words = matches!(ch, ' ' | '\t' | '\n' | ';' | '&' | '|');
+            quote.is_none() && depth == 0 && between_words
+        })
+        .filter(|word| !matches!(*word, "" | "\\"))
 }
 
 fn is_shell_command_flag(token: &str) -> bool {
@@ -242,23 +269,59 @@ fn effective_command<'src>(tokens: &[&'src str]) -> Option<&'src str> {
         basename(first).as_deref(),
         Some("bash" | "sh" | "zsh" | "dash")
     );
-    if is_shell
-        && let Some(flag_index) = tokens
-            .iter()
-            .skip(1)
-            .position(|token| is_shell_command_flag(token))
-    {
-        // `position` is relative to the skipped slice; +1 realigns to `tokens`,
-        // and the script string is the token right after the flag.
-        let script = tokens.get(flag_index.saturating_add(2))?;
-        return script.split_whitespace().next().map(trim_quotes);
+    if is_shell && let Some(script) = shell_script(tokens) {
+        return trim_quotes(script).split_whitespace().next();
     }
 
-    let effective = tokens.iter().find(|token| {
+    for token in tokens {
         let bare = trim_quotes(token);
-        !is_var_assignment(bare) && !RUN_PREFIXES.contains(&basename(bare).as_deref().unwrap_or(""))
-    })?;
-    Some(trim_quotes(effective))
+        if is_var_assignment(bare) {
+            if is_cut_short(bare) {
+                return None;
+            }
+        } else if !RUN_PREFIXES.contains(&bare.rsplit('/').next().unwrap_or(bare)) {
+            return Some(bare);
+        }
+    }
+    None
+}
+
+/// Whether the value goes on past what `shell_words` took for its end: on the
+/// next line, or in a form it does not follow, such as quotes inside quotes.
+/// What comes next is then no program.
+fn is_cut_short(assignment: &str) -> bool {
+    let unbalanced = |text: &str| {
+        [('(', ')'), ('{', '}')]
+            .iter()
+            .any(|&(open, close)| text.matches(open).count() != text.matches(close).count())
+    };
+    assignment.ends_with('\\')
+        || assignment.contains('`')
+        || assignment.contains("$'")
+        || unbalanced(assignment)
+        || assignment.split('"').skip(1).step_by(2).any(unbalanced)
+}
+
+/// What `-c` is given, among the options before a script file or a comment.
+fn shell_script<'src>(tokens: &[&'src str]) -> Option<&'src str> {
+    let mut words = tokens.iter().skip(1);
+    while let Some(option) = words.next().filter(|word| word.starts_with('-')) {
+        if is_shell_command_flag(option) {
+            return words.next().copied();
+        }
+        // `-o pipefail`
+        if option.ends_with('o') {
+            words.next();
+        }
+    }
+    None
+}
+
+const fn ends_a_shell_word(ch: char) -> bool {
+    matches!(
+        ch,
+        '<' | '>' | '|' | '&' | ';' | '(' | ')' | '$' | '`' | '"' | '\''
+    )
 }
 
 fn trim_quotes(token: &str) -> &str {
@@ -275,10 +338,14 @@ fn trim_quotes(token: &str) -> &str {
 
 fn basename(command: &str) -> Option<String> {
     let command = trim_quotes(command);
-    if command.is_empty() || command.starts_with('(') || command.contains('=') {
+    if command.is_empty() || command.starts_with(['(', '#']) || command.contains('=') {
         return None;
     }
-    let base = command.rsplit('/').next()?;
+    // `cat<notes.txt` and `cd;` are one word to a whitespace split. Whatever
+    // the shell would cut off there is not the program, and may be a file name.
+    let program = command.split(ends_a_shell_word).next()?;
+    let base = program.rsplit(['/', '\\']).next()?;
+    let base = base.split(char::is_whitespace).next()?;
     (!base.is_empty())
         .then_some(base)
         .and_then(ident)
@@ -368,6 +435,54 @@ mod tests {
                 "ls",           // {"cmd":"ls -la"} -> cmd fallback field
             ]
         );
+    }
+
+    /// A name shown and sent to other machines is the program's: what the
+    /// shell reads as the next word may be a file name.
+    #[test]
+    fn a_tool_is_named_by_its_program_alone() {
+        for (command, name) in [
+            ("cat<private-notes.txt", "cat"),
+            ("cat\u{a0}private-notes.txt", "cat"),
+            ("pwd;ls", "pwd"),
+            ("date;", "date"),
+            ("/opt/tools/deploy>log.txt", "deploy"),
+            ("NOTE=1;cat private.txt", "cat"),
+            ("NOTE=1&&cat private.txt", "cat"),
+            ("NOTE=a\u{a0}b cargo test", "cargo"),
+            ("NOTE=a\rb cargo test", "cargo"),
+            ("env> private.txt", "env"),
+            ("HOME=${TMP} LEVEL=\"debug\" cargo test", "cargo"),
+            (r#"NOTE="a private meeting" cargo test"#, "cargo"),
+            (r#"NOTE="a \" private meeting" cargo test"#, "cargo"),
+            (r"NOTE='a \' cargo test", "cargo"),
+            ("AUTH=$(printf 'private' | base64) cargo test", "cargo"),
+            ("TITLE=${TITLE:-Review private} ./publish.sh", "publish.sh"),
+            ("bash -euo pipefail -c 'cargo test'", "cargo"),
+            ("RUST_LOG=debug \\\n  cargo test", "cargo"),
+            ("bash scripts/test.sh # or -c private.yaml", "bash"),
+            ("bash -euo pipefail -c 'cargo test'", "cargo"),
+            (r"C:\Windows\System32\cmd.exe", "cmd.exe"),
+        ] {
+            let named = super::command_name(&serde_json::json!(command));
+            assert_eq!(named.as_deref(), Some(name), "{command}");
+        }
+        let argv = serde_json::json!(["/home/me/private work/bin/cargo", "test"]);
+        assert_eq!(super::command_name(&argv).as_deref(), Some("cargo"));
+        for unnamed in [
+            "$(which private)",
+            "(cd private && cargo test)",
+            "#private note",
+            "NOTE=1 \\\n#private-ticket\ncargo test",
+            r#"NOTE="`printf "%s private" x`" cargo test"#,
+            r#"NOTE="$(printf "%s private" x)" cargo test"#,
+            r#"NOTE="$(printf "1) private")" cargo test"#,
+            r"BODY=$'It\'s private pricing.' ./publish.sh",
+            "NO_PROXY=localhost,\\\nprivate.example.com pytest",
+        ] {
+            let named = super::command_name(&serde_json::json!(unnamed));
+            assert_eq!(named, None, "{unnamed}");
+        }
     }
 
     /// Code Mode's `exec` names no command; the shell commands it starts are

@@ -49,11 +49,10 @@ pub(crate) fn collect(
     // archived logs under CODEX_HOME, never next to the link target.
     let archived = root.parent().map(|parent| parent.join("archived_sessions"));
 
-    // Parse one physical file per plain file name (docs/codex.md) so Codex
-    // durations (emitted without keys) and session touches are not
-    // duplicated during merging. `archived_sessions/` keeps no date
-    // directories, so a relative path never matched the `sessions/` copy of
-    // the same rollout; the name carries its start time and thread id.
+    // Parse one physical file per plain file name (docs/codex.md):
+    // `archived_sessions/` keeps no date directories, so a relative path never
+    // matched the `sessions/` copy of the same rollout; the name carries its
+    // start time and thread id.
     let mut chosen: HashMap<OsString, PathBuf> = HashMap::new();
     for dir in iter::once(root).chain(archived.as_deref()) {
         if !dir.exists() {
@@ -239,6 +238,7 @@ fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
             &value,
             timestamp,
             session_id.as_ref(),
+            key_session_id.as_ref(),
             &mut turn_items,
             &mut events,
         );

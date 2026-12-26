@@ -278,6 +278,7 @@ pub(super) fn collect_duration_event(
     value: &Value,
     timestamp: Option<OffsetDateTime>,
     session_id: Option<&String>,
+    key_session_id: Option<&String>,
     turn_items: &mut TurnItems,
     events: &mut FileEvents,
 ) {
@@ -300,8 +301,15 @@ pub(super) fn collect_duration_event(
     let Some(duration_ms) = u64_path(value, &["payload", "duration_ms"]) else {
         return;
     };
+    // A session carried to another machine brings its finished turns along;
+    // unkeyed, each counted once per machine. A row that names no turn is told
+    // by when it ended and how long it took, which a copied file repeats.
+    let turn = string_path(value, &["payload", "turn_id"])
+        .or_else(|| timestamp.map(|at| format!("{}:{duration_ms}", at.unix_timestamp_nanos())));
     events.duration_events.push(KeyedDurationEvent {
-        key: None,
+        key: key_session_id
+            .zip(turn)
+            .map(|(session, turn)| format!("codex-turn:{session}:{turn}")),
         event: DurationEvent {
             timestamp,
             session_id: session_id.cloned(),
