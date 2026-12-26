@@ -58,7 +58,9 @@ pub(in crate::collector::claude) fn uncounted_calls(
 
 /// Every session's rows from one file. A session whose rows are in more than
 /// one file keeps the file that wrote last: the totals are cumulative, and
-/// adding two files' would count their shared part twice.
+/// adding two files' would count their shared part twice. Of a session copied
+/// to another machine and continued on both, the other copy's uncounted part is
+/// lost; telling the two apart was not worth it for how rarely that happens.
 fn log_per_session(
     per_file: &[(PathBuf, Option<FileEvents>)],
 ) -> BTreeMap<&str, Vec<CostStateRow>> {
@@ -75,10 +77,12 @@ fn log_per_session(
                 .push(row);
         }
         for (session, rows) in by_session {
+            // Of equal totals, the one with calls after it: those are not in
+            // the total, and the copy that ends with it cannot tell.
             let rank = |candidate: &[&CostStateRow]| {
                 candidate
                     .last()
-                    .map(|row| (row.before, row.volume()))
+                    .map(|row| (row.before, row.volume(), row.stale))
                     .unwrap_or_default()
             };
             match logs.get(session) {
