@@ -5,7 +5,7 @@ use time::OffsetDateTime;
 
 use crate::collector::{
     FileEvents, KeyedEffortEvent, KeyedInterruptEvent, KeyedModeEvent, KeyedPermissionEvent,
-    KeyedToolEvent, KeyedUsageEvent,
+    KeyedToolEvent, KeyedUsageEvent, log_name,
 };
 use crate::model::{
     Billing, EffortEvent, InterruptEvent, ModeEvent, PermissionEvent, ServiceTier, SessionTouch,
@@ -300,7 +300,7 @@ fn collect_tool_events(
             || {
                 format!(
                     "{}:{}:{block_index}",
-                    path.display(),
+                    log_name(path),
                     line_index.saturating_add(1)
                 )
             },

@@ -5,7 +5,7 @@ use std::time::SystemTime;
 use anyhow::{Result, anyhow};
 use time::UtcOffset;
 
-use crate::collector::{agy, claude, codex, copilot, grok, opencode};
+use crate::collector::{ParsedFile, agy, claude, codex, copilot, grok, opencode};
 use crate::model::Collection;
 use crate::paths;
 
@@ -14,19 +14,23 @@ type Collector = fn(&Path, Option<SystemTime>, bool, UtcOffset) -> Collection;
 #[derive(Debug, Clone)]
 pub(super) struct Sources {
     claude_dir: PathBuf,
+    codex_dir: PathBuf,
     workers: Vec<(&'static str, Option<PathBuf>, Collector)>,
+}
+
+/// The logs of the added machines, as they were read there.
+#[derive(Default)]
+pub(super) struct Elsewhere {
+    pub(super) claude: Vec<ParsedFile>,
+    pub(super) codex: Vec<ParsedFile>,
 }
 
 impl Sources {
     pub(super) fn resolve() -> Result<Self> {
         Ok(Self {
             claude_dir: paths::claude_home()?.join("projects"),
+            codex_dir: paths::codex_home()?.join("sessions"),
             workers: vec![
-                (
-                    "Codex",
-                    Some(paths::codex_home()?.join("sessions")),
-                    codex::collect,
-                ),
                 ("Antigravity", paths::agy_home().ok(), agy::collect),
                 ("OpenCode", paths::opencode_home().ok(), opencode::collect),
                 ("Copilot", paths::copilot_home().ok(), copilot::collect),
@@ -40,9 +44,19 @@ impl Sources {
         mtime_floor: Option<SystemTime>,
         use_cache: bool,
         local_offset: UtcOffset,
+        elsewhere: Elsewhere,
     ) -> Result<Vec<Collection>> {
         thread::scope(|scope| {
-            let mut handles = Vec::new();
+            let codex = scope.spawn(|| {
+                codex::collect_with(
+                    &self.codex_dir,
+                    mtime_floor,
+                    use_cache,
+                    local_offset,
+                    elsewhere.codex,
+                )
+            });
+            let mut handles = vec![("Codex", codex)];
             for (name, root, collect) in &self.workers {
                 if let Some(root) = root {
                     let handle =
@@ -50,11 +64,12 @@ impl Sources {
                     handles.push((name, handle));
                 }
             }
-            let mut collections = vec![claude::collect(
+            let mut collections = vec![claude::collect_with(
                 &self.claude_dir,
                 mtime_floor,
                 use_cache,
                 local_offset,
+                elsewhere.claude,
             )];
             // Join every worker before propagating a panic so scope cannot rethrow a second one.
             let results: Vec<_> = handles

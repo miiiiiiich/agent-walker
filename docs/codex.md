@@ -64,12 +64,14 @@ path longer than 4,096, is treated as missing.
 - **Tools** from `response_item` payloads (`exec_command`, `apply_patch`,
   `write_stdin`, …). Shell executions (`exec_command` and friends) are
   decomposed to the real command basename (`grep`, `cargo`, …) so the tool list
-  reflects what actually ran, not one undifferentiated shell bucket. Code
-  Mode's `exec` runs a script instead; the shell commands it starts are
-  recorded as `CommandExecution` items, and each counts as a tool named the
-  same way.
+  reflects what actually ran, not one undifferentiated shell bucket. Only a
+  program's name is taken: a command whose program cannot be told from a value
+  set before it keeps the tool's own name. Code Mode's `exec` runs a script
+  instead; the shell commands it starts are recorded as `CommandExecution`
+  items, and each counts as a tool named the same way.
 - **Durations** from `task_complete` events (`duration_ms`) → the TURN LENGTH
-  section.
+  section. Keyed by session and `turn_id`, so a session carried to another
+  machine counts the turns both logs hold once.
 - **Pace** in main sessions: from a `task_complete` to the next prompt.
   Legacy rollouts record the prompt as an `event_msg` `user_message`;
   paginated ones write no `user_message`, so the prompt is the completed

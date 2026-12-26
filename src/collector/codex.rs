@@ -20,9 +20,9 @@ use crate::collector::ident::ident;
 use crate::collector::json::parse_line;
 use crate::collector::read::Lines;
 use crate::collector::{
-    FileEvents, list_files_matching, merge_into, parse_files_cached, project_from_cwd,
+    FileEvents, ParsedFile, list_files_matching, merge_into, parse_files_cached, project_from_cwd,
 };
-use crate::model::{Billing, Collection, Provider, SessionTouch, SourceKind};
+use crate::model::{Billing, Collection, Provider, ScanStats, SessionTouch, SourceKind};
 use crate::timestamp::parse_rfc3339;
 
 use billing::applied_tier;
@@ -37,29 +37,59 @@ use turns::{
 };
 use usage::{UsageContext, collect_usage_event, collect_usage_record, session_model};
 
+#[cfg(test)]
 pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     use_cache: bool,
     local_offset: UtcOffset,
 ) -> Collection {
-    let mut collection = Collection::new(Provider::Codex, root.to_path_buf());
+    collect_with(root, mtime_floor, use_cache, local_offset, Vec::new())
+}
 
+/// `elsewhere`: see `claude::collect_with`.
+pub(crate) fn collect_with(
+    root: &Path,
+    mtime_floor: Option<SystemTime>,
+    use_cache: bool,
+    local_offset: UtcOffset,
+    elsewhere: Vec<ParsedFile>,
+) -> Collection {
+    let mut collection = Collection::new(Provider::Codex, root.to_path_buf());
+    let mut per_file = parse_root(
+        root,
+        mtime_floor,
+        use_cache,
+        local_offset,
+        &mut collection.stats,
+    );
+    per_file.extend(elsewhere);
+    merge_into(&mut collection, per_file);
+    collection
+}
+
+/// This machine's own rollouts, each parsed on its own.
+pub(crate) fn parse_root(
+    root: &Path,
+    mtime_floor: Option<SystemTime>,
+    use_cache: bool,
+    local_offset: UtcOffset,
+    stats: &mut ScanStats,
+) -> Vec<ParsedFile> {
     // A linked sessions directory may live on a different disk. Codex moves
     // archived logs under CODEX_HOME, never next to the link target.
     let archived = root.parent().map(|parent| parent.join("archived_sessions"));
 
-    // Parse one physical file per plain file name (docs/codex.md) so Codex
-    // durations (emitted without keys) and session touches are not
-    // duplicated during merging. `archived_sessions/` keeps no date
-    // directories, so a relative path never matched the `sessions/` copy of
-    // the same rollout; the name carries its start time and thread id.
+    // Parse one physical file per plain file name (docs/codex.md):
+    // `archived_sessions/` keeps no date directories, so a relative path never
+    // matched the `sessions/` copy of the same rollout; the name carries its
+    // start time and thread id.
     let mut chosen: HashMap<OsString, PathBuf> = HashMap::new();
     for dir in iter::once(root).chain(archived.as_deref()) {
         if !dir.exists() {
             continue;
         }
-        for path in list_files_matching(dir, &is_rollout_file, mtime_floor, &mut collection.stats) {
+        for path in list_files_matching(dir, &is_rollout_file, mtime_floor, stats) {
             let Some(name) = plain_rollout_path(&path).file_name().map(ToOwned::to_owned) else {
                 continue;
             };
@@ -72,9 +102,6 @@ pub(crate) fn collect(
             }
         }
     }
-    if chosen.is_empty() {
-        return collection;
-    }
     let mut files: Vec<PathBuf> = chosen.into_values().collect();
     files.sort();
 
@@ -83,8 +110,7 @@ pub(crate) fn collect(
             parse_file(path, local_offset)
         });
     settle(&files, &mut per_file);
-    merge_into(&mut collection, per_file);
-    collection
+    per_file
 }
 
 #[expect(
@@ -239,6 +265,7 @@ fn parse_file(path: &Path, local_offset: UtcOffset) -> Option<FileEvents> {
             &value,
             timestamp,
             session_id.as_ref(),
+            key_session_id.as_ref(),
             &mut turn_items,
             &mut events,
         );

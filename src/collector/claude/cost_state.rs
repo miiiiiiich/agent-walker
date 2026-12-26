@@ -106,6 +106,15 @@ impl CostStateLog {
         true
     }
 
+    /// For rows parsed elsewhere, which `observe` has not judged.
+    pub(in crate::collector) fn within_bounds(&self) -> bool {
+        self.rows.iter().all(|row| {
+            row.models.len() <= MAX_MODELS
+                && ident(&row.session_id).is_some()
+                && row.models.keys().all(|model| ident(model).is_some())
+        })
+    }
+
     /// The earliest `startTime` among the processes whose totals it holds.
     pub(in crate::collector::claude) fn earliest_start(&self) -> Option<i64> {
         self.rows.iter().filter_map(|row| row.start_time).min()

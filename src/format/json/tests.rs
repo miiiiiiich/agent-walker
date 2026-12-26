@@ -32,6 +32,7 @@ fn report() -> AppSummary {
         load_duration_ms: 7,
         combined: summary.clone(),
         providers: vec![summary],
+        machines: Vec::new(),
     }
 }
 

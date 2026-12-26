@@ -6,6 +6,7 @@ use clap::{Parser, Subcommand};
 use time::UtcOffset;
 
 use super::collect::Sources;
+use crate::machines::Name;
 use crate::session_view::SessionArgs;
 use crate::summary_view::SummaryArgs;
 
@@ -77,6 +78,26 @@ pub(crate) enum Command {
     Session(SessionArgs),
     /// Print a README badge of the codename as Markdown, and exit.
     Badge,
+    /// Count another machine of yours too, read over ssh.
+    // Told only that `<NAME>` is missing, one does not know whose name.
+    #[command(arg_required_else_help = true)]
+    Add {
+        /// What you type after `ssh`: `mac-mini` if `ssh mac-mini` gets you there.
+        name: Name,
+    },
+    /// Stop counting a machine added with `add`.
+    #[command(arg_required_else_help = true)]
+    Remove {
+        /// The name it was added by.
+        name: Name,
+    },
+    /// Run by `add` on the other machine.
+    #[command(hide = true)]
+    Export {
+        /// Seconds east of UTC where the days are cut.
+        #[arg(long, allow_hyphen_values = true)]
+        utc_offset: i32,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -88,6 +109,10 @@ pub(crate) struct Config {
 }
 
 impl Config {
+    pub(crate) const fn offset(&self) -> UtcOffset {
+        self.local_offset
+    }
+
     pub(super) fn from_args(args: &Args) -> Result<Self> {
         // The local offset must be resolved before any worker threads start.
         let local_offset = UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC);
@@ -147,6 +172,30 @@ mod tests {
             Args::try_parse_from(["agent-walker", "--json", "--days", invalid])
                 .expect_err("--days out of range should be rejected");
         }
+    }
+
+    #[test]
+    fn add_without_a_name_says_which_name_it_wants() {
+        let answer = Args::try_parse_from(["agent-walker", "add"]).unwrap_err();
+        assert!(answer.to_string().contains("What you type after `ssh`"));
+    }
+
+    #[test]
+    fn a_machine_is_added_by_name_and_asked_in_any_time_zone() {
+        let parsed = Args::try_parse_from(["agent-walker", "add", "me@server"]).unwrap();
+        assert!(
+            matches!(parsed.command, Some(Command::Add { name }) if name.as_str() == "me@server")
+        );
+        for name in ["-oProxyCommand=x", "../server"] {
+            Args::try_parse_from(["agent-walker", "add", name]).unwrap_err();
+        }
+        let west = ["agent-walker", "export", "--utc-offset", "-18000"];
+        assert!(matches!(
+            Args::try_parse_from(west).unwrap().command,
+            Some(Command::Export {
+                utc_offset: -18_000
+            })
+        ));
     }
 
     #[test]

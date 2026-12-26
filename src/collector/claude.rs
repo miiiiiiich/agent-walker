@@ -14,7 +14,8 @@ use crate::collector::ident::ident;
 use crate::collector::json::parse_line as parse_json_line;
 use crate::collector::read::{Lines, open_regular};
 use crate::collector::{
-    FileEvents, KeyedPaceEvent, list_files, merge_into, parse_files_cached, project_from_cwd,
+    FileEvents, KeyedPaceEvent, ParsedFile, list_files, merge_into, parse_files_cached,
+    project_from_cwd,
 };
 use crate::model::{Collection, PaceEvent, Provider, ScanStats, SourceKind};
 use crate::paths;
@@ -29,20 +30,59 @@ use turns::{TurnState, is_human_turn};
 /// tokens and cost; kept whole, they inflated sessions and active days.
 const BACKGROUND_DIR_MARKER: &str = "claude-mem-observer";
 
+#[cfg(test)]
 pub(crate) fn collect(
     root: &Path,
     mtime_floor: Option<SystemTime>,
     use_cache: bool,
     local_offset: UtcOffset,
 ) -> Collection {
+    collect_with(root, mtime_floor, use_cache, local_offset, Vec::new())
+}
+
+/// `elsewhere` holds what other machines parsed of their own logs: it joins
+/// before the copies collapse, so a session carried from one machine to
+/// another counts each call once.
+pub(crate) fn collect_with(
+    root: &Path,
+    mtime_floor: Option<SystemTime>,
+    use_cache: bool,
+    local_offset: UtcOffset,
+    elsewhere: Vec<ParsedFile>,
+) -> Collection {
     let mut collection = Collection::new(Provider::Claude, root.to_path_buf());
+    let mut per_file = parse_root(
+        root,
+        mtime_floor,
+        use_cache,
+        local_offset,
+        &mut collection.stats,
+    );
+    per_file.extend(elsewhere);
+    // Totals are per session across its files, so they are compared with
+    // the transcript after every file is read, before the copies collapse.
+    let uncounted = cost_state::uncounted_calls(&per_file, local_offset);
+    merge_into(&mut collection, per_file);
+    collection.usage_events.extend(uncounted);
+    collection.stats.usage_events = collection.usage_events.len();
+    collection
+}
+
+/// This machine's own files, each parsed on its own.
+pub(crate) fn parse_root(
+    root: &Path,
+    mtime_floor: Option<SystemTime>,
+    use_cache: bool,
+    local_offset: UtcOffset,
+    stats: &mut ScanStats,
+) -> Vec<ParsedFile> {
     if !root.exists() {
-        return collection;
+        return Vec::new();
     }
 
-    let mut files = list_files(root, "jsonl", mtime_floor, &mut collection.stats);
+    let mut files = list_files(root, "jsonl", mtime_floor, stats);
     if mtime_floor.is_some() {
-        add_session_dirs(&mut files, &mut collection.stats);
+        add_session_dirs(&mut files, stats);
     }
     let parse = |path: &Path| {
         let events = parse_file(path, root, local_offset)?;
@@ -70,13 +110,7 @@ pub(crate) fn collect(
             per_file.sort_by(|(left, _), (right, _)| left.cmp(right));
         }
     }
-    // Totals are per session across its files, so they are compared with
-    // the transcript after every file is read, before the copies collapse.
-    let uncounted = cost_state::uncounted_calls(&per_file, local_offset);
-    merge_into(&mut collection, per_file);
-    collection.usage_events.extend(uncounted);
-    collection.stats.usage_events = collection.usage_events.len();
-    collection
+    per_file
 }
 
 /// A session's cost-state covers every call it made, so a long session's

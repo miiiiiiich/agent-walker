@@ -59,6 +59,14 @@ pub(crate) fn cache_dir() -> Result<PathBuf> {
     Ok(home_dir()?.join(".cache").join("agent-walker"))
 }
 
+/// What a cleared cache must not lose: the machines added by hand.
+pub(crate) fn data_dir() -> Result<PathBuf> {
+    Ok(home_dir()?
+        .join(".local")
+        .join("share")
+        .join("agent-walker"))
+}
+
 /// Use the OS-native Downloads resolver so localized and relocated folders resolve correctly.
 pub(crate) fn downloads_dir() -> Result<PathBuf> {
     let home = home_dir()?;

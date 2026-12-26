@@ -17,6 +17,7 @@ use crate::model::AppSummary;
 
 use super::draw::draw;
 use super::input::handle_key;
+use super::machines::{Machines, News, TICK};
 use super::state::UiState;
 
 /// Render one provider tab of an already-loaded report to plain text. Used by the
@@ -38,6 +39,7 @@ pub(crate) fn render_report_tab(
         scroll: 0,
         max_scroll: Cell::new(0),
         share: None,
+        machines: Machines::idle(),
     };
     let backend = TestBackend::new(width, height);
     let mut terminal = Terminal::new(backend).context("create test terminal backend")?;
@@ -68,10 +70,14 @@ pub(crate) fn run(config: Config) -> Result<()> {
         scroll: 0,
         max_scroll: Cell::new(0),
         share: None,
+        machines: Machines::idle(),
     };
 
     let mut terminal = setup_terminal()?;
     install_panic_hook();
+    state
+        .machines
+        .refresh(&state.config, &state.report.machines, false);
     let run_result = run_loop(&mut terminal, &mut state);
     let restore_result = restore_terminal(&mut terminal);
     run_result.and(restore_result)
@@ -124,9 +130,24 @@ fn run_loop(
         terminal
             .draw(|frame| draw(frame, state))
             .context("draw Agent Walker UI")?;
-        // Nothing on screen changes by itself, so block until the terminal
-        // delivers a key or a resize, then draw once.
+        // Nothing on screen changes by itself unless a machine is being read,
+        // so otherwise block until the terminal delivers a key or a resize,
+        // then draw once.
         loop {
+            match state.machines.poll() {
+                News::None => {}
+                News::Status => break,
+                News::Report(report) => {
+                    // A reload in the meantime has counted what this one did.
+                    if report.generated_at >= state.report.generated_at {
+                        state.show(*report);
+                    }
+                    break;
+                }
+            }
+            if state.machines.busy() && !event::poll(TICK).context("wait for the terminal")? {
+                break;
+            }
             #[expect(
                 clippy::wildcard_enum_match_arm,
                 reason = "Any other event (focus, mouse, paste, a key release) does nothing; paste exists only with a crossterm feature"
@@ -162,6 +183,7 @@ mod tests {
             scroll: 0,
             max_scroll: Cell::new(0),
             share: None,
+            machines: Machines::idle(),
         }
     }
 

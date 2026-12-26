@@ -106,7 +106,9 @@ usage, but not as calls.
   comes off them. When calls follow the last total, their process has
   recorded no total yet; the total is compared with the calls before it, and
   the later calls add nothing until their process writes one. If two main
-  files hold totals for the same session, only the one written last is used.
+  files hold totals for the same session, only the one written last is used:
+  a session copied to another machine and continued on both loses what the
+  other copy's total holds over its own calls.
 - **Forks.** A session forked from another starts from the other's total
   (with its `startTime`) and copies only part of its calls. The other
   session's last total written before the fork's first call of its own is

@@ -1,8 +1,8 @@
 """Build a release's npm packages from dist's platform archives.
 
 Each platform's binary ships in its own package, and `agent-walker` lists
-them all as optional dependencies; npm installs the one whose os, cpu and
-libc match. Nothing is fetched at install time, so the binary is covered by
+them all as optional dependencies; npm installs the one whose os and cpu
+match. Nothing is fetched at install time, so the binary is covered by
 the registry's integrity check and the package provenance, which a script
 downloading it from the GitHub Release never was.
 
@@ -12,6 +12,7 @@ Prints the package directories, absolute, in publish order: the platform
 packages first, `agent-walker` last.
 """
 
+import hashlib
 import json
 import shutil
 import sys
@@ -39,7 +40,6 @@ class Platform:
     # the launcher derives the package name from them
     os: str
     cpu: str
-    libc: str | None = None
 
     @property
     def suffix(self) -> str:
@@ -61,8 +61,8 @@ class Platform:
 # dist-workspace.toml's targets
 PLATFORMS = (
     Platform("aarch64-apple-darwin", "darwin", "arm64"),
-    Platform("x86_64-unknown-linux-gnu", "linux", "x64", "glibc"),
-    Platform("aarch64-unknown-linux-gnu", "linux", "arm64", "glibc"),
+    Platform("x86_64-unknown-linux-musl", "linux", "x64"),
+    Platform("aarch64-unknown-linux-musl", "linux", "arm64"),
     Platform("x86_64-pc-windows-msvc", "win32", "x64"),
 )
 
@@ -142,15 +142,15 @@ def build_platform(
         "os": [platform.os],
         "cpu": [platform.cpu],
     }
-    if platform.libc:
-        manifest["libc"] = [platform.libc]
     # Yarn Plug'n'Play would otherwise run the binary from inside a zip archive
     manifest["preferUnplugged"] = True
     write_manifest(directory, manifest)
     return directory
 
 
-def build_main(docs: dict[str, bytes], meta: dict, version: str, out: Path) -> Path:
+def build_main(
+    docs: dict[str, bytes], builds: dict[str, str], meta: dict, version: str, out: Path
+) -> Path:
     directory = out / NAME
     (directory / "bin").mkdir(parents=True)
     for command in COMMANDS:
@@ -159,6 +159,10 @@ def build_main(docs: dict[str, bytes], meta: dict, version: str, out: Path) -> P
         launcher.chmod(0o755)
     for name, content in docs.items():
         (directory / name).write_bytes(content)
+    # `agent-walker add` sends another machine the build for its platform,
+    # fetched when it is needed. Checked against this file, which npm verified
+    # with the rest of the package, it is the build published alongside.
+    (directory / "builds.json").write_text(json.dumps(builds, indent=2) + "\n")
     write_manifest(
         directory,
         {
@@ -185,15 +189,17 @@ def build(version: str, archives: Path, out: Path) -> list[Path]:
 
     directories = []
     docs: dict[str, bytes] = {}
+    builds: dict[str, str] = {}
     for platform in PLATFORMS:
         files = read_members(
             archives / platform.archive,
             {platform.executable, "README.md", *LICENSES, NOTICES},
         )
         directories.append(build_platform(platform, files, meta, version, out))
+        builds[platform.suffix] = hashlib.sha256(files[platform.executable]).hexdigest()
         # from the first archive: the Windows zip carries CRLF copies
         docs = docs or {name: files[name] for name in ("README.md", *LICENSES)}
-    directories.append(build_main(docs, meta, version, out))
+    directories.append(build_main(docs, builds, meta, version, out))
     return directories
 
 
