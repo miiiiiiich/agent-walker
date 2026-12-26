@@ -5,13 +5,20 @@ use anyhow::Result;
 use rayon::prelude::*;
 use time::OffsetDateTime;
 
-use super::{ANALYSIS_WINDOW_DAYS, Config};
+use super::collect::Elsewhere;
+use super::{ANALYSIS_WINDOW_DAYS, Config, machines};
 use crate::analyzer::summarize;
 use crate::collector::{agy, sweep_cache_dir};
 use crate::cost::spawn_pricing_refresh;
 use crate::demo::demo_collections;
-use crate::model::{ActiveTimeSummary, AppSummary, Collection, ContextSummary, Summary};
+use crate::model::{ActiveTimeSummary, AppSummary, Collection, ContextSummary, Machine, Summary};
 use crate::timestamp::now_local;
+
+pub(super) struct Loaded {
+    pub(super) now: OffsetDateTime,
+    pub(super) collections: Vec<Collection>,
+    pub(super) machines: Vec<Machine>,
+}
 
 pub(crate) fn load_report(config: &Config) -> Result<AppSummary> {
     Ok(load_report_with_collections(config, ANALYSIS_WINDOW_DAYS)?.0)
@@ -71,7 +78,11 @@ pub(super) fn load_report_with_collections(
     days: u16,
 ) -> Result<(AppSummary, Vec<Collection>)> {
     let started = Instant::now();
-    let (now, collections) = load_collections(config, days)?;
+    let Loaded {
+        now,
+        collections,
+        machines,
+    } = load_collections(config, days)?;
     let root = if config.sources.is_none() {
         "demo data"
     } else {
@@ -110,17 +121,20 @@ pub(super) fn load_report_with_collections(
             },
             combined,
             providers,
+            machines,
         },
         collections,
     ))
 }
 
-pub(super) fn load_collections(
-    config: &Config,
-    days: u16,
-) -> Result<(OffsetDateTime, Vec<Collection>)> {
+pub(super) fn load_collections(config: &Config, days: u16) -> Result<Loaded> {
     let pricing_refresh = config.refresh_prices.then(spawn_pricing_refresh);
     let now = now_local(config.local_offset);
+    let (machines, elsewhere) = if config.sources.is_some() {
+        machines::kept()
+    } else {
+        (Vec::new(), Elsewhere::default())
+    };
     let mut collections = if let Some(sources) = &config.sources {
         let mtime_floor = SystemTime::now().checked_sub(StdDuration::from_secs(
             history_days(days).saturating_mul(86_400),
@@ -129,7 +143,12 @@ pub(super) fn load_collections(
         if config.use_cache {
             sweep_cache_dir();
         }
-        sources.collect_all(mtime_floor, config.use_cache, config.local_offset)?
+        sources.collect_all(
+            mtime_floor,
+            config.use_cache,
+            config.local_offset,
+            elsewhere,
+        )?
     } else {
         demo_collections(now, days)
     };
@@ -140,7 +159,11 @@ pub(super) fn load_collections(
     for collection in &mut collections {
         agy::resolve_models(collection);
     }
-    Ok((now, collections))
+    Ok(Loaded {
+        now,
+        collections,
+        machines,
+    })
 }
 
 #[cfg(test)]

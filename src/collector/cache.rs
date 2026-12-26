@@ -14,8 +14,9 @@ use crate::owned_file;
 use crate::paths;
 
 /// Parsing, attribution, or encoding changes require a version bump so cached
-/// events are never read with old semantics.
-const CACHE_VERSION: u32 = 28;
+/// events, and records kept from other machines, are never read with old
+/// semantics.
+pub(crate) const CACHE_VERSION: u32 = 28;
 
 /// Far above what months of heavy use encode to; bounds what a crafted or
 /// runaway file can make a load read into memory.

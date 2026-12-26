@@ -5,6 +5,7 @@ mod collector;
 mod cost;
 mod demo;
 mod format;
+mod machines;
 mod model;
 mod owned_file;
 mod paths;

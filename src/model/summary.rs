@@ -598,6 +598,19 @@ pub(crate) struct AppSummary {
     pub load_duration_ms: u64,
     pub combined: Summary,
     pub providers: Vec<Summary>,
+    pub machines: Vec<Machine>,
+}
+
+/// A machine added with `agent-walker add`, as counted in this report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Machine {
+    pub name: String,
+    /// `None` while its record cannot be read, which leaves it uncounted.
+    pub taken_at: Option<OffsetDateTime>,
+    /// It turned the login down; it is not asked again until added anew.
+    pub refused: bool,
+    /// Its log files that could not be read there, and are not counted.
+    pub unreadable: usize,
 }
 
 #[cfg(test)]

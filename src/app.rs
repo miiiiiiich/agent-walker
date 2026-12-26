@@ -1,14 +1,18 @@
 mod collect;
 mod config;
+mod machines;
 mod report;
 
 use std::fs;
 use std::io::{self, BufWriter};
 
 use anyhow::{Context as _, Result};
+use time::UtcOffset;
 
 use crate::codename::for_summary;
 use crate::format::write_json;
+use crate::machines::export;
+use crate::model::{AppSummary, Collection};
 use crate::printed;
 use crate::session_view;
 use crate::share::{ShareCard, profile_badge_markdown, render_png};
@@ -28,10 +32,14 @@ pub(crate) use report::load_report;
 use report::{load_collections, load_report_with_collections};
 
 pub fn run(args: &Args) -> Result<()> {
+    if let Some(Command::Export { utc_offset }) = args.command {
+        return export(UtcOffset::from_whole_seconds(utc_offset)?);
+    }
+
     let config = Config::from_args(args)?;
 
     if let Some(path) = &args.share {
-        let report = load_report(&config)?;
+        let (report, _) = printed_report(&config, ANALYSIS_WINDOW_DAYS)?;
         let card = ShareCard::from_summary(&report.combined);
         let png = render_png(&card)?;
         fs::write(path, png).with_context(|| format!("write share card to {}", path.display()))?;
@@ -40,30 +48,39 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     if let Some(Command::Summary(summary)) = &args.command {
-        let report = load_report(&config)?;
+        let (report, _) = printed_report(&config, ANALYSIS_WINDOW_DAYS)?;
         return summary_view::run(summary, &report);
     }
 
     if matches!(&args.command, Some(Command::Badge)) {
-        let report = load_report(&config)?;
+        let (report, _) = printed_report(&config, ANALYSIS_WINDOW_DAYS)?;
         let codename = for_summary(&report.combined);
         let line = profile_badge_markdown(&codename)?;
         return printed::print_text(&format!("{line}\n"));
     }
 
+    if let Some(Command::Add { name }) = &args.command {
+        return machines::add(name, config.local_offset);
+    }
+
+    if let Some(Command::Remove { name }) = &args.command {
+        return machines::remove(name);
+    }
+
     if let Some(Command::Session(session)) = &args.command {
-        let (now, collections) = load_collections(&config, ANALYSIS_WINDOW_DAYS)?;
+        let loaded = load_collections(&config, ANALYSIS_WINDOW_DAYS)?;
+        printed::eprint_text(&machines::missing(&loaded.machines, ANALYSIS_WINDOW_DAYS))?;
         return session_view::run(
             session,
-            &collections,
-            now,
+            &loaded.collections,
+            loaded.now,
             ANALYSIS_WINDOW_DAYS,
             config.local_offset,
         );
     }
 
     if args.json {
-        let (report, collections) = load_report_with_collections(&config, args.days)?;
+        let (report, collections) = printed_report(&config, args.days)?;
         let stdout = io::stdout();
         return write_json(
             &mut BufWriter::new(stdout.lock()),
@@ -88,4 +105,10 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     ui::run(config)
+}
+
+fn printed_report(config: &Config, days: u16) -> Result<(AppSummary, Vec<Collection>)> {
+    let loaded = load_report_with_collections(config, days)?;
+    printed::eprint_text(&machines::missing(&loaded.0.machines, days))?;
+    Ok(loaded)
 }
