@@ -116,7 +116,7 @@ jobs:
       # image update cannot change its findings
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          tool: shellcheck@0.11.0
+          tool: shellcheck@0.12.0
       # not in install-action's manifest: the release archive is checked
       # against its published SHA-256 instead
       - name: Install actionlint
