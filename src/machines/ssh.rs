@@ -45,6 +45,17 @@ pub(crate) enum Stage {
     Reading,
 }
 
+impl Stage {
+    pub(crate) const fn doing(self) -> &'static str {
+        match self {
+            Self::Connecting | Self::Relayed => "connecting",
+            Self::SigningIn => "signing in",
+            Self::Preparing | Self::Sending => "sending agent-walker",
+            Self::Reading => "reading logs",
+        }
+    }
+}
+
 /// What the threads around one `ssh` tell the one that waits for it.
 enum Heard {
     /// Of what `ssh` itself says.
@@ -75,6 +86,12 @@ impl Default for Patience {
 }
 
 impl Patience {
+    /// With the person there, who can press Ctrl-C.
+    pub(super) const ENDLESS: Self = Self {
+        silence: Duration::MAX,
+        whole: Duration::MAX,
+    };
+
     fn left(self, waited: Duration, reached: Stage) -> Duration {
         let whole = self.whole.saturating_sub(waited);
         // What is silent then is this side.
@@ -91,7 +108,7 @@ pub(super) struct Call<'call> {
     pub program: &'call Path,
     pub name: &'call Name,
     pub utc_offset_seconds: i32,
-    /// Nobody is at a prompt: ask nothing, and say what is happening.
+    /// Ask nothing, as when nobody is at a prompt, and say what is happening.
     pub unattended: Option<Patience>,
     pub running: &'call Running,
 }
@@ -106,7 +123,7 @@ impl Call<'_> {
     ) -> Result<Vec<u8>, Failure> {
         stage(Stage::Connecting);
         let mut child = self
-            .command()
+            .command(&[])
             .spawn()
             .map_err(|error| Failure::Unusable(format!("could not start ssh: {error}")))?;
         let pipes = (child.stdin.take(), child.stdout.take(), child.stderr.take());
@@ -168,7 +185,26 @@ impl Call<'_> {
         outcome::outcome(answer, exit_code, given_up, said)
     }
 
-    fn command(&self) -> Command {
+    /// Whether nothing on the way can ask by itself: no jump host, whose own
+    /// `ssh` asks on the terminal before 8.4, and no program of the person's.
+    /// `ssh` reads its config for this and connects to nothing; one that
+    /// cannot tell, before 6.8, counts as not direct.
+    pub(super) fn is_direct(&self) -> bool {
+        const MAY_ASK: [&str; 3] = ["proxyjump ", "proxycommand ", "knownhostscommand "];
+        let config = self
+            .command(&["-G"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        config.is_ok_and(|config| {
+            config.status.success()
+                && !String::from_utf8_lossy(&config.stdout)
+                    .lines()
+                    .any(|line| MAY_ASK.iter().any(|option| line.starts_with(option)))
+        })
+    }
+
+    fn command(&self, more: &[&str]) -> Command {
         let mut command = Command::new(self.program);
         if let Some(path) = own_path() {
             command.env("PATH", path);
@@ -199,6 +235,7 @@ impl Call<'_> {
                 .stderr(Stdio::piped());
         }
         command
+            .args(more)
             .args(["--", self.name.as_str()])
             .arg(far_side::command_line(self.utc_offset_seconds));
         command
@@ -437,7 +474,7 @@ mod tests {
         let started = Instant::now();
         let send = |_: &str| Ok(Vec::new());
         let (answer, _) = call_with(patience, &program, &Running::default(), send);
-        assert_eq!(answer, Err(Failure::Offline));
+        assert_eq!(answer, Err(Failure::Offline(Vec::new())));
         assert!(started.elapsed() < Duration::from_secs(20));
     }
 
@@ -474,6 +511,29 @@ mod tests {
     }
 
     #[test]
+    fn a_relay_on_the_way_is_noticed_and_so_is_an_ssh_that_cannot_tell() {
+        let temp = tempfile::tempdir().unwrap();
+        for (config, expected) in [
+            ("echo hostname server; echo proxyusefdpass no", true),
+            ("echo hostname server; echo proxyjump jump", false),
+            ("echo 'proxycommand cloudflared access ssh'", false),
+            // A `Match command` in the config sees what is going to be run.
+            ("case $command in sh*) echo proxycommand relay; esac", false),
+            ("echo 'unknown option -- G' >&2; exit 255", false),
+        ] {
+            let program = ssh(temp.path(), config);
+            let call = Call {
+                program: &program,
+                name: &"server".parse().unwrap(),
+                utc_offset_seconds: 0,
+                unattended: Some(Patience::ENDLESS),
+                running: &Running::default(),
+            };
+            assert_eq!(call.is_direct(), expected, "{config}");
+        }
+    }
+
+    #[test]
     fn nothing_of_the_persons_is_lent_to_the_other_side() {
         let name: Name = "server".parse().unwrap();
         let call = Call {
@@ -483,7 +543,7 @@ mod tests {
             unattended: Some(Patience::default()),
             running: &Running::default(),
         };
-        let command = call.command();
+        let command = call.command(&[]);
         let arguments: Vec<_> = command
             .get_args()
             .map(|argument| argument.to_string_lossy())

@@ -12,6 +12,15 @@ use super::store::Store;
 
 pub(crate) use super::ssh::Stage;
 
+/// How to log in where a person is at the prompt.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Login {
+    /// What needs a question is refused, and so is what may ask by itself.
+    Quiet,
+    /// `ssh` may ask for a password, or whether the host is to be trusted.
+    Asking,
+}
+
 /// Reads machines and keeps what they answer.
 pub(crate) struct Fetcher {
     store: Store,
@@ -30,10 +39,21 @@ impl Fetcher {
         })
     }
 
-    /// With the person at the prompt: `ssh` may ask them for a password or
-    /// whether they trust the host. Nothing is kept unless it worked.
-    pub(crate) fn add(&self, name: &Name, stage: &dyn Fn(Stage)) -> Result<Record, Failure> {
-        let (packed, record) = self.fetch(name, None, stage)?;
+    /// Nothing is kept unless it worked.
+    pub(crate) fn add(
+        &self,
+        name: &Name,
+        login: Login,
+        stage: &dyn Fn(Stage),
+    ) -> Result<Record, Failure> {
+        let unattended = match login {
+            Login::Quiet => Some(Patience::ENDLESS),
+            Login::Asking => None,
+        };
+        if unattended.is_some() && !self.call(name, unattended).is_direct() {
+            return Err(Failure::Refused);
+        }
+        let (packed, record) = self.fetch(name, unattended, stage)?;
         self.store
             .add(name, packed, OffsetDateTime::now_utc())
             .map_err(|error| unusable(&error))?;
@@ -60,20 +80,23 @@ impl Fetcher {
         }
     }
 
+    fn call<'call>(&'call self, name: &'call Name, unattended: Option<Patience>) -> Call<'call> {
+        Call {
+            program: &self.ssh,
+            name,
+            utc_offset_seconds: self.offset.whole_seconds(),
+            unattended,
+            running: &self.running,
+        }
+    }
+
     fn fetch(
         &self,
         name: &Name,
         unattended: Option<Patience>,
         stage: &dyn Fn(Stage),
     ) -> Result<(Vec<u8>, Record), Failure> {
-        let call = Call {
-            program: &self.ssh,
-            name,
-            utc_offset_seconds: self.offset.whole_seconds(),
-            unattended,
-            running: &self.running,
-        };
-        let packed = call.run(stage, |uname| {
+        let packed = self.call(name, unattended).run(stage, |uname| {
             let platform = uname
                 .split_once(' ')
                 .and_then(|(system, processor)| Platform::from_uname(system, processor))

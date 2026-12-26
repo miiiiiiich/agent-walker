@@ -57,9 +57,22 @@ Claude Code / Codex CLI / OpenCode / GitHub Copilot CLI / Grok Build / Antigravi
 
 Each one has a page on what is read and how: [Claude Code](docs/claude.md) / [Codex](docs/codex.md) / [OpenCode](docs/opencode.md) / [Copilot](docs/copilot.md) / [Grok](docs/grok.md) / [Antigravity](docs/agy.md)
 
+## More than one machine
+
+```sh
+npx agent-walker add <name>
+npx agent-walker remove <name>
+```
+
+`<name>` is what you type after `ssh`: `mac-mini` for a machine you reach with `ssh mac-mini`.
+
+Claude Code and Codex usage on your home server or second Mac joins the same numbers. It is read again whenever you open the screen.
+
+Nothing to install there. agent-walker goes over your own ssh and brings back usage records, never conversations. Works with Linux and Apple silicon Macs.
+
 ## Privacy
 
-agent-walker reads only the logs your agents write on this machine, and sends them nowhere. The only network use is fetching the price table (kept for the day once it lands).
+agent-walker reads only the logs your agents write on this machine, and sends them nowhere. The only network use is fetching the price table (kept for the day once it lands). If you add another machine, it also connects to that machine over ssh and downloads the agent-walker build to run there.
 
 ## Keys
 
@@ -78,6 +91,8 @@ agent-walker reads only the logs your agents write on this machine, and sends th
 | `summary` | print the codename and numbers, and exit; add `--json` for JSON (experimental) |
 | `session <id>` | print how one session went, and exit; add `--json` for JSON (experimental) |
 | `badge` | generate a static badge for GitHub, and exit |
+| `add <name>` | count Claude Code and Codex usage on another machine too |
+| `remove <name>` | stop counting that machine |
 | `--share <path>` | write the share image to a PNG and exit |
 | `--json` | export the summary and dated events as JSON (experimental) |
 | `--days <N>` (with `--json` only) | window in days (default 30); TUI stays at 30 |

@@ -57,9 +57,22 @@ Claude Code / Codex CLI / OpenCode / GitHub Copilot CLI / Grok Build / Antigravi
 
 エージェントごとに、何をどう読んでいるかのドキュメントがあります: [Claude Code](docs/claude.md) / [Codex](docs/codex.md) / [OpenCode](docs/opencode.md) / [Copilot](docs/copilot.md) / [Grok](docs/grok.md) / [Antigravity](docs/agy.md)
 
+## 別のマシンの分も合わせる
+
+```sh
+npx agent-walker add <名前>
+npx agent-walker remove <名前>
+```
+
+`<名前>` は、ふだん `ssh` の後に打っている名前です。`ssh mac-mini` で入るマシンなら `mac-mini`。
+
+自宅のサーバーや 2 台目の Mac で使った Claude Code と Codex も、同じ数字に入ります。画面を開くたびに取り直します。
+
+相手に入れるものはありません。手元の ssh でつなぎ、使用記録だけを持ち帰ります。会話の中身は運びません。相手は Linux か Apple シリコンの Mac です。
+
 ## プライバシー
 
-agent-walker が読むのは、エージェントがこのマシンに書いたログだけです。ログはどこのサーバーにも送りません。ネットワークを使うのは、料金表の取得（取れたらその日は再利用）だけです。
+agent-walker が読むのは、エージェントがこのマシンに書いたログだけです。ログはどこのサーバーにも送りません。ネットワークを使うのは、料金表の取得（取れたらその日は再利用）だけです。別のマシンを足したときだけ、そのマシンへの ssh と、そこで動かす agent-walker のダウンロードが加わります。
 
 ## 操作
 
@@ -78,6 +91,8 @@ agent-walker が読むのは、エージェントがこのマシンに書いた�
 | `summary` | コードネームと数字を出力して終了。`--json` を付けると JSON で出力（試験的） |
 | `session <id>` | そのセッションの動きを出力して終了。`--json` を付けると JSON で出力（試験的） |
 | `badge` | GitHub 用の静的バッジを生成して終了 |
+| `add <名前>` | 別のマシンの Claude Code と Codex の使用量も合わせる |
+| `remove <名前>` | そのマシンを合わせるのをやめる |
 | `--share <path>` | share 画像を PNG に書き出して終了 |
 | `--json` | 集計と日時付きイベントを JSON に出力（試験的） |
 | `--days <N>`（`--json` のみ） | 集計日数（既定 30）。TUI は 30 日固定 |

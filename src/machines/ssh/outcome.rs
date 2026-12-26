@@ -24,13 +24,16 @@ const CHATTER: [&str; 5] = [
 /// command's.
 const OWN_FAILURE: i32 = 255;
 
+/// Lines of `ssh` kept, the last ones.
+const MAX_WORDS: usize = 10;
+
 const NO_SHELL: &str = "could not run `sh` there; only Linux and Apple silicon Macs can be added";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Failure {
     /// Nothing answered: asleep, switched off or on another network, which
-    /// look the same from here.
-    Offline,
+    /// look the same from here. With what `ssh` said, line by line.
+    Offline(Vec<String>),
     /// It answered and did not let us in.
     Refused,
     /// Signed in, but its logs could not be read.
@@ -42,7 +45,7 @@ pub(super) struct Said {
     relayed: bool,
     answered: bool,
     refused: bool,
-    last_words: Option<String>,
+    words: Vec<String>,
 }
 
 impl Said {
@@ -61,14 +64,18 @@ impl Said {
         self.refused |= REFUSALS.iter().any(|refusal| line.contains(refusal));
         let line = line.trim();
         if !line.is_empty() && !CHATTER.iter().any(|chatter| line.starts_with(chatter)) {
-            self.last_words = Some(one_line(line));
+            if self.words.len() >= MAX_WORDS {
+                self.words.remove(0);
+            }
+            self.words.push(one_line(line));
         }
         None
     }
 
-    fn lost(self) -> Failure {
+    fn lost(mut self) -> Failure {
         Failure::Unusable(
-            self.last_words
+            self.words
+                .pop()
                 .unwrap_or_else(|| "the connection was lost".to_owned()),
         )
     }
@@ -93,7 +100,7 @@ pub(super) fn outcome(
         }
         Err(Stop::Unheard) if said.refused => Failure::Refused,
         Err(Stop::Unheard) if !by_ssh => Failure::Unusable(NO_SHELL.to_owned()),
-        Err(Stop::Unheard) if !said.answered => Failure::Offline,
+        Err(Stop::Unheard) if !said.answered => Failure::Offline(said.words),
         Ok(_) | Err(Stop::Unheard | Stop::There(_)) => said.lost(),
     })
 }
@@ -122,10 +129,13 @@ mod tests {
             "ssh: connect to host server port 22: Operation timed out",
             "ssh: Could not resolve hostname server: nodename nor servname provided, or not known",
         ] {
-            assert_eq!(unheard(&[line], 255), Failure::Offline);
+            assert_eq!(
+                unheard(&[line], 255),
+                Failure::Offline(vec![line.to_owned()])
+            );
         }
         let waiting = outcome(Err(Stop::Unheard), None, true, said(&[]));
-        assert_eq!(waiting, Err(Failure::Offline), "given up on");
+        assert_eq!(waiting, Err(Failure::Offline(Vec::new())), "given up on");
     }
 
     #[test]
@@ -203,7 +213,7 @@ mod tests {
         assert_eq!(said.hear(ANSWERED), None);
         assert_eq!(
             outcome(Err(Stop::Unheard), Some(255), false, said),
-            Err(Failure::Offline)
+            Err(Failure::Offline(Vec::new()))
         );
     }
 }

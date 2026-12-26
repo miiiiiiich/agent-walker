@@ -19,7 +19,7 @@ mod store;
 mod tests;
 
 pub(crate) use export::export;
-pub(crate) use fetch::{Fetcher, Stage};
+pub(crate) use fetch::{Fetcher, Login, Stage};
 pub(crate) use name::Name;
 pub(crate) use record::{Folder, Record, WINDOW_DAYS};
 pub(crate) use ssh::{Failure, Running};

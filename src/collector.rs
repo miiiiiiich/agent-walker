@@ -10,6 +10,7 @@ mod events;
 mod ident;
 mod json;
 mod merge;
+mod progress;
 mod project;
 mod read;
 mod store;
@@ -27,6 +28,7 @@ pub(crate) use events::{
     KeyedUsageEvent,
 };
 pub(crate) use merge::merge_into;
+pub(crate) use progress::logs_read;
 pub(crate) use project::project_from_cwd;
 pub(crate) use walk::{list_files, list_files_matching};
 
