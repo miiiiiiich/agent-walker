@@ -51,7 +51,7 @@ jobs:
       # its own (SHA-pinned) manifest
       - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          tool: cargo-machete@0.9.2,typos@1.53.0
+          tool: cargo-machete@0.10.1,typos@1.53.0
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --all-features -- -D warnings
       - run: cargo doc --no-deps --all-features
