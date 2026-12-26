@@ -1,10 +1,27 @@
 mod json;
 mod model_label;
 
+use std::time::Duration;
+
 use time::Date;
 
 pub(crate) use json::{must_escape, write_json, write_json_session, write_json_summary};
 pub(crate) use model_label::short_model_name;
+
+/// How long one shape of the spinner stays.
+pub(crate) const SPIN: Duration = Duration::from_millis(80);
+
+const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+pub(crate) fn spinner(waited: Duration) -> &'static str {
+    let turns = waited
+        .as_millis()
+        .checked_div(SPIN.as_millis())
+        .and_then(|turns| usize::try_from(turns).ok())
+        .unwrap_or(0);
+    let shape = turns.checked_rem(SPINNER.len()).unwrap_or(0);
+    SPINNER.get(shape).copied().unwrap_or("·")
+}
 
 #[expect(
     clippy::cast_precision_loss,

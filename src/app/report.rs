@@ -6,6 +6,7 @@ use rayon::prelude::*;
 use time::OffsetDateTime;
 
 use super::collect::Elsewhere;
+use super::waiting::waiting_for_numbers;
 use super::{ANALYSIS_WINDOW_DAYS, Config, machines};
 use crate::analyzer::summarize;
 use crate::collector::{agy, sweep_cache_dir};
@@ -14,6 +15,13 @@ use crate::demo::demo_collections;
 use crate::model::{ActiveTimeSummary, AppSummary, Collection, ContextSummary, Machine, Summary};
 use crate::timestamp::now_local;
 
+/// What the numbers are still waiting for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Awaited {
+    Logs,
+    Prices,
+}
+
 pub(super) struct Loaded {
     pub(super) now: OffsetDateTime,
     pub(super) collections: Vec<Collection>,
@@ -21,7 +29,14 @@ pub(super) struct Loaded {
 }
 
 pub(crate) fn load_report(config: &Config) -> Result<AppSummary> {
-    Ok(load_report_with_collections(config, ANALYSIS_WINDOW_DAYS)?.0)
+    Ok(load_report_with_collections(config, ANALYSIS_WINDOW_DAYS, &|_| {})?.0)
+}
+
+/// `load_report` for someone who has nothing else on screen yet.
+pub(crate) fn load_first_report(config: &Config) -> Result<AppSummary> {
+    let load =
+        |now: &dyn Fn(Awaited)| load_report_with_collections(config, ANALYSIS_WINDOW_DAYS, now);
+    Ok(waiting_for_numbers(load)?.0)
 }
 
 /// Fill in the Total-tab fields that are sums over the provider summaries
@@ -76,13 +91,14 @@ fn history_days(days: u16) -> u64 {
 pub(super) fn load_report_with_collections(
     config: &Config,
     days: u16,
+    now_awaiting: &dyn Fn(Awaited),
 ) -> Result<(AppSummary, Vec<Collection>)> {
     let started = Instant::now();
     let Loaded {
         now,
         collections,
         machines,
-    } = load_collections(config, days)?;
+    } = load_collections(config, days, now_awaiting)?;
     let root = if config.sources.is_none() {
         "demo data"
     } else {
@@ -127,7 +143,11 @@ pub(super) fn load_report_with_collections(
     ))
 }
 
-pub(super) fn load_collections(config: &Config, days: u16) -> Result<Loaded> {
+pub(super) fn load_collections(
+    config: &Config,
+    days: u16,
+    now_awaiting: &dyn Fn(Awaited),
+) -> Result<Loaded> {
     let pricing_refresh = config.refresh_prices.then(spawn_pricing_refresh);
     let now = now_local(config.local_offset);
     let (machines, elsewhere) = if config.sources.is_some() {
@@ -154,6 +174,9 @@ pub(super) fn load_collections(config: &Config, days: u16) -> Result<Loaded> {
     };
     // Every summary, including a single session, must price against the same snapshot.
     if let Some(refresh) = pricing_refresh {
+        if !refresh.is_finished() {
+            now_awaiting(Awaited::Prices);
+        }
         _ = refresh.join();
     }
     for collection in &mut collections {

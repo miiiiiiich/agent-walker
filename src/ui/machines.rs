@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 
 use super::theme::{GOLD, GREEN, HOT, MUTED};
 use crate::app::{Config, load_report};
-use crate::format::format_count;
+use crate::format::{format_count, spinner};
 use crate::machines::{Failure, Fetcher, Name, Running, Stage, Store};
 use crate::model::{AppSummary, Machine};
 use crate::timestamp::elapsed;
@@ -26,10 +26,6 @@ const OFFLINE_AFTER: Duration = Duration::from_secs(1);
 
 /// Opening the screen again right away connects no second time.
 const FRESH_FOR: time::Duration = time::Duration::minutes(10);
-
-pub(super) const TICK: Duration = Duration::from_millis(80);
-
-const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 enum Update {
     Stage(Name, Stage),
@@ -323,23 +319,10 @@ fn status(machine: &Machine, live: Option<&Live>, now: OffsetDateTime) -> Status
         Some(Phase::Asking(Stage::Connecting)) if waited >= OFFLINE_AFTER => {
             return say("○", HOT, OFFLINE, showing);
         }
-        Some(Phase::Failed(Failure::Offline)) => return say("○", HOT, OFFLINE, showing),
-        Some(Phase::Asking(Stage::Connecting | Stage::Relayed)) => " connecting…",
-        Some(Phase::Asking(Stage::SigningIn)) => " signing in…",
-        Some(Phase::Asking(Stage::Preparing | Stage::Sending)) => " sending agent-walker…",
-        Some(Phase::Asking(Stage::Reading)) => " reading logs…",
+        Some(Phase::Failed(Failure::Offline(_))) => return say("○", HOT, OFFLINE, showing),
+        Some(Phase::Asking(stage)) => stage.doing(),
     };
-    say(spinner(waited), GOLD, doing, showing)
-}
-
-fn spinner(waited: Duration) -> &'static str {
-    let turns = waited
-        .as_millis()
-        .checked_div(TICK.as_millis())
-        .and_then(|turns| usize::try_from(turns).ok())
-        .unwrap_or(0);
-    let shape = turns.checked_rem(SPINNER.len()).unwrap_or(0);
-    SPINNER.get(shape).copied().unwrap_or("·")
+    say(spinner(waited), GOLD, &format!(" {doing}…"), showing)
 }
 
 fn age(taken_at: OffsetDateTime, now: OffsetDateTime) -> String {
@@ -450,7 +433,7 @@ mod tests {
                 "⠋ server connecting… · showing 2h ago",
             ),
             (
-                Phase::Failed(Failure::Offline),
+                Phase::Failed(Failure::Offline(Vec::new())),
                 0,
                 "○ server offline · showing 2h ago",
             ),
@@ -511,7 +494,7 @@ mod tests {
         assert_eq!(machines.live[0].phase, Phase::Counted);
         assert!(machines.busy(), "gpu has not answered");
         sender
-            .send(Update::Failed(name("gpu"), Failure::Offline))
+            .send(Update::Failed(name("gpu"), Failure::Offline(Vec::new())))
             .unwrap();
         assert!(matches!(machines.poll(), News::Status));
         assert!(!machines.busy());

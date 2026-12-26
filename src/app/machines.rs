@@ -2,33 +2,37 @@
 //! report.
 
 use std::fmt::Write as _;
-use std::io::{self, IsTerminal as _};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::sync::{Mutex, PoisonError};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Result, bail};
 use time::UtcOffset;
 
 use super::ANALYSIS_WINDOW_DAYS;
 use super::collect::Elsewhere;
+use super::waiting::waiting;
 use crate::analyzer::summarize;
 use crate::collector::{ParsedFile, claude, codex};
 use crate::format::{format_count, format_tokens};
-use crate::machines::{Failure, Fetcher, Folder, Name, Record, Running, Stage, Store, WINDOW_DAYS};
+use crate::machines::{
+    Failure, Fetcher, Folder, Login, Name, Record, Running, Stage, Store, WINDOW_DAYS,
+};
 use crate::model::{Collection, Machine, Summary};
 use crate::printed;
 use crate::timestamp::now_local;
 
 pub(super) fn add(name: &Name, offset: UtcOffset) -> Result<()> {
     let fetcher = Fetcher::new(Store::open()?, offset, Running::default())?;
-    let record = match waiting(name, |stage| fetcher.add(name, stage)) {
+    let record = match fetched(&fetcher, name) {
         Ok(record) => record,
         Err(Failure::Unusable(reason)) => bail!("{name} was not added: {reason}"),
-        // `ssh` has already said why, above.
-        Err(Failure::Offline | Failure::Refused) => {
+        // With what it said, unless that went to the terminal by itself.
+        Err(failure) => {
+            if let Failure::Offline(said) = failure {
+                for line in said {
+                    printed::eprint_text(&format!("{line}\n"))?;
+                }
+            }
             bail!("{name} was not added. `ssh {name}` has to work first")
         }
     };
@@ -124,52 +128,29 @@ fn summary_of(record: Record, offset: UtcOffset) -> Summary {
     )
 }
 
-/// Long logs take a while to read: a line that keeps moving says it is still
-/// at it. It starts once `ssh` has no more to ask, or it would run over the
-/// question.
-fn waiting<Answer>(name: &Name, work: impl FnOnce(&dyn Fn(Stage)) -> Answer) -> Answer {
-    if !io::stderr().is_terminal() {
-        return work(&|_| {});
+/// `ssh` does not tell when it is about to ask something, and a line that keeps
+/// moving would run over the question. So the login is tried without questions
+/// first, and again, under a line that stands still, only if that is refused.
+fn fetched(fetcher: &Fetcher, name: &Name) -> Result<Record, Failure> {
+    let line = |doing: Option<&str>, since: Duration| {
+        doing.map(|doing| format!("{name}: {doing}… {}s", since.as_secs()))
+    };
+    if !printed::can_redraw() {
+        return fetcher.add(name, Login::Asking, &|_| {});
     }
-    let now = Mutex::new((Stage::Connecting, Instant::now()));
-    let (finishing, finished) = mpsc::channel();
-    let ticking = &now;
-    thread::scope(|scope| {
-        scope.spawn(move || tick(name, ticking, &finished));
-        _ = printed::eprint_text(&format!("{name}: connecting…\n"));
-        let answer = work(&|stage| {
-            let mut now = now.lock().unwrap_or_else(PoisonError::into_inner);
-            let since = if doing(stage) == doing(now.0) {
-                now.1
-            } else {
-                Instant::now()
-            };
-            *now = (stage, since);
-        });
-        drop(finishing);
-        answer
+    let first = Some(Stage::Connecting.doing());
+    let quiet = waiting(Duration::ZERO, first, line, |now| {
+        fetcher.add(name, Login::Quiet, &|stage| now(Some(stage.doing())))
+    });
+    if !matches!(quiet, Err(Failure::Refused)) {
+        return quiet;
+    }
+    _ = printed::eprint_text(&format!("{name}: connecting…\n"));
+    waiting(Duration::ZERO, None, line, |now| {
+        fetcher.add(name, Login::Asking, &|stage| {
+            now((stage >= Stage::Preparing).then(|| stage.doing()));
+        })
     })
-}
-
-const fn doing(stage: Stage) -> Option<&'static str> {
-    match stage {
-        Stage::Connecting | Stage::Relayed | Stage::SigningIn => None,
-        Stage::Preparing | Stage::Sending => Some("sending agent-walker"),
-        Stage::Reading => Some("reading logs"),
-    }
-}
-
-fn tick(name: &Name, now: &Mutex<(Stage, Instant)>, finished: &Receiver<()>) {
-    const CLEAR: &str = "\r\x1b[2K";
-    while finished.recv_timeout(Duration::from_millis(100)) == Err(RecvTimeoutError::Timeout) {
-        let (stage, since) = *now.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(doing) = doing(stage) else {
-            continue;
-        };
-        let seconds = since.elapsed().as_secs();
-        _ = printed::eprint_text(&format!("{CLEAR}{name}: {doing}… {seconds}s"));
-    }
-    _ = printed::eprint_text(CLEAR);
 }
 
 /// What of the added machines the printed numbers lack. Left unsaid, a rank

@@ -9,8 +9,12 @@ use std::env;
 use std::io::{self, ErrorKind, IsTerminal as _, Write};
 
 use anyhow::{Context as _, Result};
-use crossterm::terminal;
+use crossterm::cursor::MoveToColumn;
+use crossterm::execute;
+use crossterm::style::Print;
+use crossterm::terminal::{self, Clear, ClearType};
 use ratatui::text::Line;
+use tracing::level_filters::LevelFilter;
 
 pub(crate) use clean::clean;
 
@@ -45,6 +49,30 @@ pub(crate) fn print_text(text: &str) -> Result<()> {
 
 pub(crate) fn eprint_text(text: &str) -> Result<()> {
     print_bytes(&mut io::stderr().lock(), text.as_bytes()).context("write to stderr")
+}
+
+/// Whether someone is looking at stderr, on a terminal that can draw over a
+/// line it has shown, and no log lines come in between (`--verbose`).
+pub(crate) fn can_redraw() -> bool {
+    LevelFilter::current() < LevelFilter::DEBUG
+        && text::color_allowed(
+            io::stderr().is_terminal(),
+            None,
+            env::var_os("TERM").as_deref(),
+        )
+}
+
+/// Puts `text` in place of the line the cursor is on. Cut to the terminal: the
+/// rows of one that wraps would pile up.
+pub(crate) fn redraw(text: &str) {
+    let room = usize::from(terminal_width(true)).saturating_sub(1);
+    let text: String = text.chars().take(room).collect();
+    _ = execute!(
+        io::stderr().lock(),
+        MoveToColumn(0),
+        Clear(ClearType::CurrentLine),
+        Print(text)
+    );
 }
 
 fn render(lines: &[Line<'_>], color: bool) -> Result<Vec<u8>> {

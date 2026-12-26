@@ -12,12 +12,13 @@ use crossterm::terminal::{
 use ratatui::Terminal;
 use ratatui::backend::{CrosstermBackend, TestBackend};
 
-use crate::app::{Config, load_report};
+use crate::app::{Config, load_first_report};
+use crate::format::SPIN;
 use crate::model::AppSummary;
 
 use super::draw::draw;
 use super::input::handle_key;
-use super::machines::{Machines, News, TICK};
+use super::machines::{Machines, News};
 use super::state::UiState;
 
 /// Render one provider tab of an already-loaded report to plain text. Used by the
@@ -61,7 +62,7 @@ pub(crate) fn render_report_tab(
 }
 
 pub(crate) fn run(config: Config) -> Result<()> {
-    let report = load_report(&config)?;
+    let report = load_first_report(&config)?;
     let mut state = UiState {
         config,
         report,
@@ -145,7 +146,7 @@ fn run_loop(
                     break;
                 }
             }
-            if state.machines.busy() && !event::poll(TICK).context("wait for the terminal")? {
+            if state.machines.busy() && !event::poll(SPIN).context("wait for the terminal")? {
                 break;
             }
             #[expect(
@@ -172,6 +173,7 @@ mod tests {
     use ratatui::buffer::Cell as BufferCell;
 
     use super::*;
+    use crate::app::load_report;
 
     fn state() -> UiState {
         let config = Config::demo();

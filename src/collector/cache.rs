@@ -10,6 +10,7 @@ use time::UtcOffset;
 use tracing::debug;
 
 use super::events::FileEvents;
+use super::progress::{LOGS, Progress};
 use crate::owned_file;
 use crate::paths;
 
@@ -170,13 +171,14 @@ pub(crate) fn parse_files_cached(
     parse: impl Fn(&Path) -> Option<FileEvents> + Sync,
 ) -> Vec<(PathBuf, Option<FileEvents>)> {
     let cache_file = cache_name.and_then(|name| Some(cache_file(&paths::cache_dir().ok()?, name)));
-    parse_files_with_cache(cache_file.as_deref(), files, local_offset, parse)
+    parse_files_with_cache(cache_file.as_deref(), files, local_offset, &LOGS, parse)
 }
 
 fn parse_files_with_cache(
     cache_file: Option<&Path>,
     files: &[PathBuf],
     local_offset: UtcOffset,
+    progress: &Progress,
     parse: impl Fn(&Path) -> Option<FileEvents> + Sync,
 ) -> Vec<(PathBuf, Option<FileEvents>)> {
     let offset_seconds = local_offset.whole_seconds();
@@ -201,19 +203,32 @@ fn parse_files_with_cache(
         .map(|path| cache.entries.remove(path))
         .collect();
 
-    let parsed: Vec<(PathBuf, Option<FileEvents>, Option<FileStamp>, bool)> = files
+    let looked_up: Vec<_> = files
         .par_iter()
         .zip(entries)
         .map(|(path, entry)| {
-            let stamp = cache_file.and_then(|_| file_stamp(path));
-            if let Some(stamp) = stamp
-                && let Some(entry) = entry
-                && entry.mtime_ns == stamp.mtime_ns
-                && entry.size == stamp.size
-            {
-                return (path.clone(), Some(entry.events), Some(stamp), true);
+            let stamp = file_stamp(path);
+            let kept = entry.filter(|entry| {
+                stamp.is_some_and(|stamp| {
+                    entry.mtime_ns == stamp.mtime_ns && entry.size == stamp.size
+                })
+            });
+            (path, stamp, kept)
+        })
+        .collect();
+    let size = |stamp: Option<FileStamp>| stamp.map_or(0, |stamp| stamp.size);
+    let unread = looked_up.iter().filter(|(_, _, kept)| kept.is_none());
+    progress.add_found(unread.map(|(_, stamp, _)| size(*stamp)).sum());
+
+    let parsed: Vec<(PathBuf, Option<FileEvents>, Option<FileStamp>, bool)> = looked_up
+        .into_par_iter()
+        .map(|(path, stamp, kept)| {
+            if let Some(kept) = kept {
+                return (path.clone(), Some(kept.events), stamp, true);
             }
-            (path.clone(), parse(path), stamp, false)
+            let events = parse(path);
+            progress.add_read(size(stamp));
+            (path.clone(), events, stamp, false)
         })
         .collect();
 
@@ -351,7 +366,9 @@ mod tests {
         fs::write(&cache, stale).unwrap();
         assert!(load_cache(&cache, 0).is_none());
 
-        parse_files_with_cache(Some(&cache), &[], UtcOffset::UTC, |_| None);
+        parse_files_with_cache(Some(&cache), &[], UtcOffset::UTC, &Progress::new(), |_| {
+            None
+        });
         assert!(
             load_cache(&cache, 0).is_some(),
             "rewritten with the current header"
@@ -364,9 +381,13 @@ mod tests {
         let cache = dir.path().join("test.bin");
         let files = [PathBuf::from("Cargo.toml")];
         let read = || {
-            parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, |_| {
-                Some(FileEvents::default())
-            })
+            parse_files_with_cache(
+                Some(&cache),
+                &files,
+                UtcOffset::UTC,
+                &Progress::new(),
+                |_| Some(FileEvents::default()),
+            )
         };
         read();
         let mut other = load_cache(&cache, 0).unwrap();
@@ -377,9 +398,13 @@ mod tests {
             load_cache(&cache, 0).unwrap().relative_base,
             Some(env::current_dir().unwrap())
         );
-        parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, |_| {
-            panic!("expected a cache hit")
-        });
+        parse_files_with_cache(
+            Some(&cache),
+            &files,
+            UtcOffset::UTC,
+            &Progress::new(),
+            |_| panic!("expected a cache hit"),
+        );
     }
 
     #[test]
@@ -391,12 +416,18 @@ mod tests {
             fs::write(path, "one").unwrap();
         }
         let read = |paths: &[PathBuf], lines_seen| {
-            parse_files_with_cache(Some(&cache), paths, UtcOffset::UTC, |_| {
-                Some(FileEvents {
-                    lines_seen,
-                    ..FileEvents::default()
-                })
-            })
+            parse_files_with_cache(
+                Some(&cache),
+                paths,
+                UtcOffset::UTC,
+                &Progress::new(),
+                |_| {
+                    Some(FileEvents {
+                        lines_seen,
+                        ..FileEvents::default()
+                    })
+                },
+            )
         };
         read(&files, 1);
         let [unchanged, removed, changed] = files;
@@ -410,6 +441,29 @@ mod tests {
             assert_eq!(events.as_ref().unwrap().lines_seen, expected);
             assert_eq!(saved.entries.get(path).unwrap().events.lines_seen, expected);
         }
+    }
+
+    #[test]
+    fn only_what_the_cache_does_not_hold_counts_as_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("test.bin");
+        let files = ["a", "b"].map(|name| dir.path().join(name));
+        for path in &files {
+            fs::write(path, "one").unwrap();
+        }
+        let read = || {
+            let progress = Progress::new();
+            parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, &progress, |_| {
+                let (read, found) = progress.so_far();
+                assert!(read < found, "all of it is found before any is read");
+                Some(FileEvents::default())
+            });
+            progress.so_far()
+        };
+        assert_eq!(read(), (6, 6));
+        assert_eq!(read(), (0, 0));
+        fs::write(&files[0], "one, two").unwrap();
+        assert_eq!(read(), (8, 8));
     }
 
     #[test]
@@ -427,7 +481,13 @@ mod tests {
         };
         let files = vec![log.clone()];
 
-        parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, parse);
+        parse_files_with_cache(
+            Some(&cache),
+            &files,
+            UtcOffset::UTC,
+            &Progress::new(),
+            parse,
+        );
         assert_eq!(parses.load(Ordering::SeqCst), 1);
         #[cfg(unix)]
         {
@@ -450,12 +510,24 @@ mod tests {
         let modified = || fs::metadata(&cache).unwrap().modified().unwrap();
         assert_eq!(modified(), sentinel);
 
-        parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, parse);
+        parse_files_with_cache(
+            Some(&cache),
+            &files,
+            UtcOffset::UTC,
+            &Progress::new(),
+            parse,
+        );
         assert_eq!(parses.load(Ordering::SeqCst), 1, "served from cache");
         assert_eq!(modified(), sentinel, "unchanged run must not rewrite");
 
         fs::write(&log, b"one\ntwo\n").unwrap();
-        parse_files_with_cache(Some(&cache), &files, UtcOffset::UTC, parse);
+        parse_files_with_cache(
+            Some(&cache),
+            &files,
+            UtcOffset::UTC,
+            &Progress::new(),
+            parse,
+        );
         assert_eq!(parses.load(Ordering::SeqCst), 2, "changed file re-parses");
         assert_ne!(modified(), sentinel, "changed run rewrites");
     }
@@ -579,7 +651,9 @@ mod tests {
         .unwrap();
         let cache = dir.path().join("claude.bin");
 
-        parse_files_with_cache(Some(&cache), &[], UtcOffset::UTC, |_| None);
+        parse_files_with_cache(Some(&cache), &[], UtcOffset::UTC, &Progress::new(), |_| {
+            None
+        });
 
         assert_eq!(fs::read(&victim).unwrap(), b"keep");
         assert_eq!(
@@ -598,7 +672,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let cache = dir.path().join("agent-walker").join("claude.bin");
 
-        parse_files_with_cache(Some(&cache), &[], UtcOffset::UTC, |_| None);
+        parse_files_with_cache(Some(&cache), &[], UtcOffset::UTC, &Progress::new(), |_| {
+            None
+        });
 
         let parent = fs::metadata(cache.parent().unwrap()).unwrap();
         assert_eq!(parent.permissions().mode() & 0o777, 0o700);

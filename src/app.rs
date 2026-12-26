@@ -2,6 +2,7 @@ mod collect;
 mod config;
 mod machines;
 mod report;
+mod waiting;
 
 use std::fs;
 use std::io::{self, BufWriter};
@@ -28,8 +29,9 @@ pub use config::Args;
 use config::Command;
 pub(crate) use config::{ANALYSIS_WINDOW_DAYS, Config};
 
-pub(crate) use report::load_report;
 use report::{load_collections, load_report_with_collections};
+pub(crate) use report::{load_first_report, load_report};
+use waiting::waiting_for_numbers;
 
 pub fn run(args: &Args) -> Result<()> {
     if let Some(Command::Export { utc_offset }) = args.command {
@@ -68,7 +70,8 @@ pub fn run(args: &Args) -> Result<()> {
     }
 
     if let Some(Command::Session(session)) = &args.command {
-        let loaded = load_collections(&config, ANALYSIS_WINDOW_DAYS)?;
+        let loaded =
+            waiting_for_numbers(|now| load_collections(&config, ANALYSIS_WINDOW_DAYS, now))?;
         printed::eprint_text(&machines::missing(&loaded.machines, ANALYSIS_WINDOW_DAYS))?;
         return session_view::run(
             session,
@@ -108,7 +111,7 @@ pub fn run(args: &Args) -> Result<()> {
 }
 
 fn printed_report(config: &Config, days: u16) -> Result<(AppSummary, Vec<Collection>)> {
-    let loaded = load_report_with_collections(config, days)?;
+    let loaded = waiting_for_numbers(|now| load_report_with_collections(config, days, now))?;
     printed::eprint_text(&machines::missing(&loaded.0.machines, days))?;
     Ok(loaded)
 }
