@@ -50,6 +50,10 @@ arboard = "3.6.1"
 # following a swapped-in link or blocking on a FIFO; std has no constants for them.
 libc = "0.2.186"
 
+[target.'cfg(target_env = "musl")'.dependencies]
+# The global allocator there (src/lib.rs).
+mimalloc = { version = "0.1.52", default-features = false }
+
 [dev-dependencies]
 # OpenCode collector tests build throwaway SQLite fixtures in a temp dir.
 tempfile = "=3.27.0"

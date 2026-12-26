@@ -2,7 +2,7 @@
 "use strict";
 
 // Runs the binary from the platform package npm installed for this machine
-// (@agent-walker/<platform>-<arch>, matched by its os/cpu/libc fields).
+// (@agent-walker/<platform>-<arch>, matched by its os/cpu fields).
 // Installed as bin/agent-walker.js and bin/agw.js, which run the same
 // binary: the Release's agw is an identical build under another name.
 
@@ -26,13 +26,20 @@ try {
     .map((name) => name.split("/")[1])
     .join(", ");
   fail(
-    `no binary for ${target} is installed. Builds exist for ${published} ` +
-      "(Linux needs glibc). Installs with --omit=optional or --no-optional " +
-      "skip them; reinstall without that flag.",
+    `no binary for ${target} is installed. Builds exist for ${published}. ` +
+      "Installs with --omit=optional or --no-optional skip them; reinstall " +
+      "without that flag.",
   );
 }
 
-const result = spawnSync(binary, process.argv.slice(2), { stdio: "inherit" });
+// `add` fetches the build for another machine and checks it against these.
+const builds = Object.entries(require("../builds.json"))
+  .map(([name, checksum]) => `${name}=${checksum}`)
+  .join(" ");
+const result = spawnSync(binary, process.argv.slice(2), {
+  stdio: "inherit",
+  env: { ...process.env, AGENT_WALKER_BUILDS: builds },
+});
 if (result.error) {
   fail(result.error.message);
 }

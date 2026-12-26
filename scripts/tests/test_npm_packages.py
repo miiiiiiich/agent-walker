@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import shutil
@@ -88,6 +89,10 @@ def test_platform_packages_come_first_and_main_pins_them(cargo, archives, tmp_pa
     assert main["bin"] == {"agent-walker": "bin/agent-walker.js", "agw": "bin/agw.js"}
     assert main["keywords"] == ["cli", "tui", "command-line-utilities"]
     assert "scripts" not in main, "nothing may run at install time"
+    builds = json.loads((directories[-1] / "builds.json").read_text())
+    assert builds == {
+        p.suffix: hashlib.sha256(f"binary {p.triple}".encode()).hexdigest() for p in PLATFORMS
+    }
     for command in ("agent-walker", "agw"):
         launcher = directories[-1] / "bin" / f"{command}.js"
         assert launcher.read_bytes() == npm_packages.LAUNCHER.read_bytes()
@@ -114,17 +119,15 @@ def test_platform_packages_carry_one_binary_and_their_npm_platform(cargo, archiv
         },
         "os": ["linux"],
         "cpu": ["x64"],
-        "libc": ["glibc"],
         "preferUnplugged": True,
     }
     binary = linux / "bin" / "agent-walker"
-    assert binary.read_bytes() == b"binary x86_64-unknown-linux-gnu"
+    assert binary.read_bytes() == b"binary x86_64-unknown-linux-musl"
     assert binary.stat().st_mode & 0o777 == 0o755
     assert (linux / "THIRD_PARTY_NOTICES").exists()
 
     darwin = manifest(by_name["darwin-arm64"])
     assert (darwin["os"], darwin["cpu"]) == (["darwin"], ["arm64"])
-    assert "libc" not in darwin
     windows = by_name["win32-x64"]
     assert (windows / "bin" / "agent-walker.exe").read_bytes() == b"binary x86_64-pc-windows-msvc"
     assert sorted(p.name for p in (windows / "bin").iterdir()) == ["agent-walker.exe"]
@@ -195,7 +198,7 @@ def install_layout(cargo_archives: Path, tmp_path: Path, with_binary: bool) -> P
     if with_binary:
         binary = modules / "@agent-walker" / target / "bin" / "agent-walker"
         binary.parent.mkdir(parents=True)
-        binary.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 3\n')
+        binary.write_text('#!/bin/sh\nprintf "%s\\n" "$@" "$AGENT_WALKER_BUILDS"\nexit 3\n')
         binary.chmod(0o755)
     return modules / "agent-walker" / "bin"
 
@@ -212,7 +215,10 @@ def test_launcher_runs_the_platform_binary_with_args_and_exit_code(cargo, archiv
     )
 
     assert result.returncode == 3
-    assert result.stdout == "--json\na b\n"
+    *args, builds = result.stdout.splitlines()
+    assert args == ["--json", "a b"]
+    linux = hashlib.sha256(b"binary x86_64-unknown-linux-musl").hexdigest()
+    assert f"linux-x64={linux}" in builds.split()
 
 
 @pytest.mark.skipif(not NODE, reason="needs node")
