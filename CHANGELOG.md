@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-26
+
+### Added
+
+- `agent-walker add <name>` counts Claude Code and Codex usage on your other machines too, read over your own ssh.
+  `<name>` is what you type after `ssh`. The dashboard reads them again whenever you open it; `agent-walker remove <name>` stops that.
+- The first start shows how much of your logs it has read instead of an empty terminal.
+
+### Changed
+
+- Linux builds no longer need the system's glibc, so they also start on Ubuntu 20.04, Debian 11, Amazon Linux 2023, Rocky Linux 9 and Alpine.
+
+### Fixed
+
+- Codex tool names no longer pick up other parts of a command, such as a file name or the `;` of `pwd;`.
+  Agent Walker rebuilds the cache on the first run after this update.
+- A session log kept in two places no longer counts its Codex turns twice or loses part of its Claude Code usage.
+
 ## [0.24.3] - 2026-12-25
 
 ### Changed
@@ -565,6 +583,7 @@ First public release, with the codename system and the shareable stats card.
 
 Initial npm packaging.
 
+[0.25.0]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.3...v0.25.0
 [0.24.3]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.2...v0.24.3
 [0.24.2]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.1...v0.24.2
 [0.24.1]: https://github.com/miiiiiiich/agent-walker/compare/v0.24.0...v0.24.1
