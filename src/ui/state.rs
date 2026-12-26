@@ -5,6 +5,7 @@ use ratatui::prelude::Color;
 use crate::app::Config;
 use crate::model::{AppSummary, Provider, Summary};
 
+use super::machines::Machines;
 use super::theme;
 
 pub(super) const SHARE_ACTIONS: [&str; 2] = ["Copy image", "Save image to Downloads"];
@@ -19,6 +20,7 @@ pub(super) struct UiState {
     pub(super) scroll: u16,
     pub(super) max_scroll: Cell<u16>,
     pub(super) share: Option<ShareModal>,
+    pub(super) machines: Machines,
 }
 
 pub(super) struct ShareModal {
@@ -65,6 +67,25 @@ impl UiState {
             .providers
             .get(self.tab_index)
             .unwrap_or(&self.report.combined)
+    }
+
+    /// Shows new numbers without moving the reader off the tab they are on.
+    pub(super) fn show(&mut self, report: AppSummary) {
+        if self.is_weekly() {
+            self.tab_index = report.providers.len().saturating_add(1);
+            self.report = report;
+            return;
+        }
+        let selected = self.current_summary().provider;
+        self.tab_index = report
+            .providers
+            .iter()
+            .position(|summary| summary.provider == selected)
+            .unwrap_or(report.providers.len());
+        if selected != report.combined.provider && self.tab_index == report.providers.len() {
+            self.scroll = 0;
+        }
+        self.report = report;
     }
 
     pub(super) const fn next_tab(&mut self) {

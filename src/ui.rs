@@ -4,6 +4,7 @@ mod charts;
 mod draw;
 mod hero;
 mod input;
+mod machines;
 mod modal;
 mod page;
 mod runtime;

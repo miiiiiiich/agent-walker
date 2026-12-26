@@ -39,8 +39,10 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &UiState) {
     } else {
         4
     };
-    let [header, body, message, footer] = Layout::vertical([
+    let machines = state.machines.line(&state.report.machines, width);
+    let [header, machine_row, body, message, footer] = Layout::vertical([
         Constraint::Length(1),
+        Constraint::Length(u16::from(!state.report.machines.is_empty())),
         Constraint::Min(4),
         Constraint::Length(status_height),
         Constraint::Length(1),
@@ -48,6 +50,7 @@ pub(super) fn draw(frame: &mut Frame<'_>, state: &UiState) {
     .areas(padded);
 
     frame.render_widget(Paragraph::new(hero::header_line(state, width)), header);
+    frame.render_widget(Paragraph::new(machines), machine_row);
     let lines = if state.is_weekly() {
         super::weekly::lines(&state.report, width)
     } else {
