@@ -59,8 +59,9 @@ fn every_badge_rasterizes() {
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">{}</svg>"#,
             art.replace("currentColor", "#000000")
         );
-        let tree = usvg::Tree::from_str(&doc, &usvg::Options::default())
-            .unwrap_or_else(|error| panic!("{animal} badge does not parse: {error}"));
+        let tree =
+            usvg::Tree::from_str(&doc, &usvg::Options::default(), &usvg::Resolvers::default())
+                .unwrap_or_else(|error| panic!("{animal} badge does not parse: {error}"));
         let scale = 256.0 / 1024.0;
         let mut pixmap = tiny_skia::Pixmap::new(256, 256).expect("allocate pixmap");
         resvg::render(

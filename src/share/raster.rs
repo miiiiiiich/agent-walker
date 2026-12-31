@@ -5,23 +5,20 @@ use super::card::ShareCard;
 use super::svg::svg;
 
 pub(crate) fn render_pixmap(card: &ShareCard) -> Result<tiny_skia::Pixmap> {
-    use std::sync::OnceLock;
+    use std::sync::LazyLock;
 
     use resvg::usvg;
-    use resvg::usvg::fontdb::Database;
 
     // Scanning system font directories is slow; do it once and reuse the index.
-    static FONT_DB: OnceLock<Database> = OnceLock::new();
-    let fontdb = FONT_DB.get_or_init(|| {
-        let mut db = Database::new();
-        db.load_system_fonts();
-        db
-    });
+    static FONTS: LazyLock<usvg::FontdbResolver> = LazyLock::new(usvg::FontdbResolver::system);
 
     let svg = svg(card);
-    let mut options = usvg::Options::default();
-    *options.fontdb_mut() = fontdb.clone();
-    let tree = usvg::Tree::from_str(&svg, &options).context("parse generated SVG")?;
+    let resolvers = usvg::Resolvers {
+        font: &*FONTS,
+        ..usvg::Resolvers::default()
+    };
+    let tree = usvg::Tree::from_str(&svg, &usvg::Options::default(), &resolvers)
+        .context("parse generated SVG")?;
 
     let scale = 2.0_f32;
     let size = tree.size();
