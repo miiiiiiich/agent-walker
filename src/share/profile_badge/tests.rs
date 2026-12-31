@@ -39,7 +39,8 @@ fn codename(ops: &'static str, animal: &'static str) -> Codename {
 /// animal past the bound with an unchanged path; the averaged render
 /// measures the shape, not the antialiasing.
 fn alpha(svg: &str) -> Vec<f64> {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).expect("parse SVG");
+    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
+        .expect("parse SVG");
     let view = tree.size();
     let big = PX * OVERSAMPLE;
     let mut pixmap = tiny_skia::Pixmap::new(u32::from(big), u32::from(big)).expect("pixmap");
