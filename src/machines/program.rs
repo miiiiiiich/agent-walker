@@ -242,7 +242,7 @@ mod tests {
         let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert_eq!(sha256(b"abc"), abc);
         assert!(matches(b"abc", &abc.to_uppercase()));
-        assert!(!matches(b"abd", abc));
+        assert!(!matches(b"abcd", abc));
     }
 
     #[test]
