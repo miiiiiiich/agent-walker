@@ -2,6 +2,7 @@
 //! sides mean the same by a record and nothing has to be installed there.
 
 use std::env;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::path::Path;
@@ -97,7 +98,15 @@ fn checksum<'builds>(builds: &'builds str, package: &str) -> Option<&'builds str
 }
 
 fn matches(program: &[u8], expected: &str) -> bool {
-    format!("{:x}", Sha256::digest(program)).eq_ignore_ascii_case(expected)
+    sha256(program).eq_ignore_ascii_case(expected)
+}
+
+fn sha256(program: &[u8]) -> String {
+    let mut hex = String::new();
+    for byte in Sha256::digest(program) {
+        _ = write!(hex, "{byte:02x}");
+    }
+    hex
 }
 
 fn pack(program: &[u8]) -> Result<Vec<u8>> {
@@ -173,14 +182,10 @@ mod tests {
         ])
     }
 
-    fn sum(program: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(program))
-    }
-
     #[test]
     fn a_build_is_downloaded_once_and_checked_every_time() {
         let temp = tempfile::tempdir().unwrap();
-        let expected = sum(b"the program");
+        let expected = sha256(b"the program");
         let downloads = Cell::new(0);
         let get = || {
             cached(temp.path(), "1.0.0", Platform::LinuxX64, &expected, || {
@@ -207,7 +212,7 @@ mod tests {
     #[test]
     fn a_download_with_another_checksum_is_refused_and_not_kept() {
         let temp = tempfile::tempdir().unwrap();
-        let expected = sum(b"the program");
+        let expected = sha256(b"the program");
         let error = cached(temp.path(), "1.0.0", Platform::LinuxX64, &expected, || {
             Ok(package(b"another program"))
         })
@@ -219,7 +224,7 @@ mod tests {
     #[test]
     fn a_new_version_drops_the_builds_of_the_old_one() {
         let temp = tempfile::tempdir().unwrap();
-        let expected = sum(b"the program");
+        let expected = sha256(b"the program");
         for version in ["1.0.0", "1.1.0"] {
             cached(temp.path(), version, Platform::LinuxX64, &expected, || {
                 Ok(package(b"the program"))
@@ -228,6 +233,16 @@ mod tests {
         }
         assert!(!temp.path().join("1.0.0").exists());
         assert!(temp.path().join("1.1.0").exists());
+    }
+
+    /// The launcher's values come from Python's hashlib, which writes every
+    /// byte as two digits.
+    #[test]
+    fn a_checksum_is_written_as_the_launcher_has_it() {
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert_eq!(sha256(b"abc"), abc);
+        assert!(matches(b"abc", &abc.to_uppercase()));
+        assert!(!matches(b"abcd", abc));
     }
 
     #[test]
