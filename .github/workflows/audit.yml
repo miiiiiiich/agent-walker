@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       # exact version: install-action verifies it against the checksum in
       # its own (SHA-pinned) manifest
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-deny@0.22.3
       - run: cargo deny check
